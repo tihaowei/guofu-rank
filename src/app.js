@@ -34,6 +34,7 @@ const SKELETON_ROWS = 8;
 const INSPECT_CACHE_MS = 15000;
 const PLAYER_NAME_MAX = 128;
 const inspectCache = new Map();
+let snapshotCache = null;
 
 const STORAGE_KEYS = Object.freeze({
   lang: 'roguofu.lang',
@@ -77,6 +78,7 @@ const state = {
     kind: null,
     data: null,
     emptyRaw: null,
+    source: null,
     loading: false,
     error: null,
     notice: null,
@@ -461,6 +463,67 @@ async function requestInspect(name, { signal } = {}) {
   return { kind, data };
 }
 
+function parseSnapshotTime(value) {
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
+  return toMillis(value);
+}
+
+function snapshotForPlayer(snapshot, name) {
+  if (!isPlainObject(snapshot) || !isPlainObject(snapshot.players)) return null;
+  if (!Object.prototype.hasOwnProperty.call(snapshot.players, name)) return null;
+  const entry = snapshot.players[name];
+  if (!isPlainObject(entry) || entry.name !== name) return null;
+  if (!isPlainObject(entry.look) || !isPlainObject(entry.p)) return null;
+  const capturedAt = parseSnapshotTime(entry.capturedAt);
+  if (!Number.isFinite(capturedAt) || capturedAt <= 0) return null;
+  return {
+    data: { name: entry.name, look: entry.look, p: entry.p },
+    capturedAt,
+  };
+}
+
+async function requestSnapshot({ signal } = {}) {
+  const url = new URL('data/profiles.json', document.baseURI);
+  url.searchParams.set('_', String(Date.now()));
+  const res = await fetch(url.href, {
+    method: 'GET',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw Object.assign(new Error('snapshot_request_failed'), {
+      status: res.status,
+      code: 'snapshot_request_failed',
+    });
+  }
+  let data;
+  try {
+    data = await res.json();
+  } catch (cause) {
+    throw Object.assign(new Error('bad_snapshot_json'), { code: 'bad_snapshot_json', cause });
+  }
+  if (!isPlainObject(data) || !isPlainObject(data.players)) {
+    throw Object.assign(new Error('bad_snapshot_shape'), { code: 'bad_snapshot_shape' });
+  }
+  return data;
+}
+
+async function loadSnapshot({ force = false, signal } = {}) {
+  if (!force && snapshotCache && snapshotCache.expiresAt > Date.now()) {
+    return snapshotCache.data;
+  }
+  const data = await requestSnapshot({ signal });
+  const now = Date.now();
+  snapshotCache = { data, fetchedAt: now, expiresAt: now + INSPECT_CACHE_MS };
+  return data;
+}
+
 function errorMessage(err) {
   if (err && err.status === 429) return rateLimitMessage(err);
   if (err && err.code === 'timeout') return t(state.lang, 'state.timeout');
@@ -798,12 +861,12 @@ const KNOWN_P_KEYS = new Set([
   'level', 'jobLevel', 'gs', 'reb', 'job', 'promotion', 'createdAt', 'exp', 'jobExp',
   'spec', 'specs', 'jobLvOf', 'talents', 'skills', 'stats', 'gear', 'record', 'pet', 'cos',
 ]);
-const KNOWN_LOOK_KEYS = new Set(['gender', 'hair', 'hairColor', 'cloth', 'job', 'promotion']);
+const KNOWN_LOOK_KEYS = new Set(['gender', 'hair', 'hairColor', 'cloth', 'job', 'promotion', 'pet']);
 const KNOWN_GEAR_KEYS = new Set([
   'slot', 'itemId', 'cards', 'quality', 'refine', 'star', 'affixes', 'ilvl', 'tier',
 ]);
 const KNOWN_RECORD_KEYS = new Set([
-  'bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvpsDefeated',
+  'stage', 'bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvps', 'mvpsDefeated',
 ]);
 const KNOWN_PET_KEYS = new Set(['id', 'acc']);
 const KNOWN_COS_KEYS = new Set(['head_top', 'head_mid', 'head_low']);
@@ -1204,20 +1267,24 @@ function buildTalentsSection(p) {
   return section;
 }
 
-function buildPetSection(p) {
+function buildPetSection(raw) {
   const lang = state.lang;
+  const p = raw.p;
+  const look = raw.look;
   const section = makeDrawerSection('pet');
 
+  const petValue = fieldPresent(p, 'pet') ? p.pet : (fieldPresent(look, 'pet') ? look.pet : null);
+  const petPresent = fieldPresent(p, 'pet') || fieldPresent(look, 'pet');
   section.appendChild(h('h4', 'drawer-subhead', fieldLabel('pet')));
   const petDl = h('dl', 'kv-list');
-  if (!fieldPresent(p, 'pet')) {
+  if (!petPresent) {
     appendFieldRow(petDl, fieldLabel('pet'), null, { present: false });
-  } else if (!isPlainObject(p.pet)) {
-    appendFieldRow(petDl, fieldLabel('pet'), p.pet, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
+  } else if (!isPlainObject(petValue)) {
+    appendFieldRow(petDl, fieldLabel('pet'), petValue, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
   } else {
-    appendKnownOrMissing(petDl, t(lang, 'field.petId'), p.pet, 'id');
-    appendKnownOrMissing(petDl, t(lang, 'field.petAcc'), p.pet, 'acc');
-    appendExtraRows(petDl, p.pet, KNOWN_PET_KEYS);
+    appendKnownOrMissing(petDl, t(lang, 'field.petId'), petValue, 'id');
+    appendKnownOrMissing(petDl, t(lang, 'field.petAcc'), petValue, 'acc');
+    appendExtraRows(petDl, petValue, KNOWN_PET_KEYS);
   }
   section.appendChild(petDl);
 
@@ -1228,7 +1295,7 @@ function buildPetSection(p) {
   } else if (!isPlainObject(p.record)) {
     appendFieldRow(recordDl, fieldLabel('record'), p.record, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
   } else {
-    for (const key of ['bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvpsDefeated']) {
+    for (const key of ['stage', 'bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvps', 'mvpsDefeated']) {
       appendKnownOrMissing(recordDl, fieldLabel(key), p.record, key, key === 'mvpsDefeated' ? {} : { numeric: true });
     }
     appendExtraRows(recordDl, p.record, KNOWN_RECORD_KEYS);
@@ -1328,11 +1395,14 @@ function appendDrawerNotice(parent) {
   const notice = state.drawer.notice;
   const err = notice && notice.error;
   if (!err) return;
+  const isSnapshot = state.drawer.source === 'snapshot';
   const copy = inspectErrorCopy(err);
   const box = h('div', 'drawer-notice');
   box.setAttribute('role', 'status');
-  box.appendChild(h('span', 'drawer-notice-text',
-    `${t(state.lang, 'drawer.refreshFailed')} · ${copy.title} ${copy.body}`));
+  const noticeText = isSnapshot
+    ? t(state.lang, 'drawer.refreshFailedSnapshot')
+    : `${t(state.lang, 'drawer.refreshFailed')} · ${copy.title} ${copy.body}`;
+  box.appendChild(h('span', 'drawer-notice-text', noticeText));
   const retry = h('button', 'drawer-retry', t(state.lang, 'drawer.retry'));
   retry.type = 'button';
   retry.addEventListener('click', () => {
@@ -1363,7 +1433,11 @@ function renderDrawer() {
   D.drawerRefreshLabel.textContent = t(lang, d.loading ? 'drawer.refreshing' : 'drawer.refresh');
   D.drawerRefresh.disabled = d.loading;
   D.drawerRefresh.classList.toggle('is-spinning', d.loading);
-  D.drawerRefresh.setAttribute('aria-label', t(lang, d.loading ? 'drawer.refreshing' : 'drawer.refresh'));
+  const refreshText = t(lang, d.loading ? 'drawer.refreshing' : 'drawer.refresh');
+  const refreshHint = d.source === 'snapshot' ? t(lang, 'drawer.refreshHintSnapshot') : '';
+  D.drawerRefresh.setAttribute('aria-label', refreshHint ? `${refreshText} · ${refreshHint}` : refreshText);
+  D.drawerRefresh.title = refreshHint;
+  D.playerDrawer.dataset.source = d.source || '';
   D.drawerUpdated.textContent = d.loadedAt
     ? t(lang, 'drawer.updated', { time: formatTimestamp(d.loadedAt) })
     : '';
@@ -1382,7 +1456,7 @@ function renderDrawer() {
     fragment.appendChild(buildGearSection(raw.p));
     fragment.appendChild(buildStatsSection(raw.p));
     fragment.appendChild(buildTalentsSection(raw.p));
-    fragment.appendChild(buildPetSection(raw.p));
+    fragment.appendChild(buildPetSection(raw));
     fragment.appendChild(buildAppearanceSection(raw));
   } else if (d.kind === 'empty') {
     appendDrawerState(fragment, t(lang, 'drawer.state.okOnly.title'), t(lang, 'drawer.state.okOnly.body'));
@@ -1467,6 +1541,7 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
     d.kind = null;
     d.data = null;
     d.emptyRaw = null;
+    d.source = null;
     d.error = null;
     d.notice = null;
     d.loadedAt = null;
@@ -1478,6 +1553,7 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
     d.kind = null;
     d.data = null;
     d.emptyRaw = null;
+    d.source = null;
     d.error = null;
     d.notice = null;
     d.loadedAt = null;
@@ -1498,7 +1574,8 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
     d.kind = cached.kind;
     d.data = cached.kind === 'full' ? cached.data : null;
     d.emptyRaw = cached.kind === 'empty' ? cached.data : null;
-    d.loadedAt = cached.fetchedAt;
+    d.source = cached.source || 'relay';
+    d.loadedAt = Number.isFinite(cached.loadedAt) ? cached.loadedAt : cached.fetchedAt;
     d.loading = false;
     d.error = null;
     d.notice = null;
@@ -1521,6 +1598,7 @@ function closeDrawer({ updateUrl = true, restoreFocus = true, silent = false } =
   d.kind = null;
   d.data = null;
   d.emptyRaw = null;
+  d.source = null;
   d.error = null;
   d.notice = null;
   d.loadedAt = null;
@@ -1540,6 +1618,31 @@ function closeDrawer({ updateUrl = true, restoreFocus = true, silent = false } =
   if (!silent) announceDrawer('');
 }
 
+function finishDrawerLoad(name, seq, { kind, data, source, loadedAt }) {
+  const d = state.drawer;
+  if (seq !== d.seq || !d.open || d.player !== name) return false;
+  const now = Date.now();
+  d.kind = kind;
+  d.data = kind === 'full' ? data : null;
+  d.emptyRaw = kind === 'empty' ? data : null;
+  d.source = source;
+  d.loadedAt = loadedAt;
+  d.loading = false;
+  d.error = null;
+  d.notice = null;
+  inspectCache.set(name, {
+    kind,
+    data: kind === 'full' ? d.data : d.emptyRaw,
+    source,
+    loadedAt,
+    fetchedAt: now,
+    expiresAt: now + INSPECT_CACHE_MS,
+  });
+  renderDrawer();
+  announceDrawer(t(state.lang, kind === 'full' ? 'live.inspectLoaded' : 'live.inspectEmpty', { name }));
+  return true;
+}
+
 function loadInspect(name, { force = false, reason = 'open' } = {}) {
   const d = state.drawer;
   if (!d.open || d.player !== name) return;
@@ -1556,6 +1659,7 @@ function loadInspect(name, { force = false, reason = 'open' } = {}) {
     d.timeoutId = null;
   }
 
+  const isForcedRefresh = force && reason !== 'open';
   const hadContent = d.kind !== null;
   d.loading = true;
   d.error = null;
@@ -1564,6 +1668,7 @@ function loadInspect(name, { force = false, reason = 'open' } = {}) {
     d.kind = null;
     d.data = null;
     d.emptyRaw = null;
+    d.source = null;
     d.loadedAt = null;
   }
   renderDrawer();
@@ -1579,30 +1684,67 @@ function loadInspect(name, { force = false, reason = 'open' } = {}) {
 
   (async () => {
     try {
-      const result = await requestInspect(name, { signal: controller.signal });
-      if (seq !== d.seq || !d.open || d.player !== name) return;
-      const now = Date.now();
-      if (result.kind === 'full') {
-        d.kind = 'full';
-        d.data = result.data;
-        d.emptyRaw = null;
-      } else {
-        d.kind = 'empty';
-        d.data = null;
-        d.emptyRaw = result.data;
+      if (!isForcedRefresh) {
+        let snapshotData = null;
+        try {
+          snapshotData = await loadSnapshot({ signal: controller.signal });
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          /* Snapshot unavailable: fall back to the read-only relay. */
+        }
+        if (seq !== d.seq || !d.open || d.player !== name) return;
+        const hit = snapshotForPlayer(snapshotData, name);
+        if (hit) {
+          finishDrawerLoad(name, seq, {
+            kind: 'full',
+            data: hit.data,
+            source: 'snapshot',
+            loadedAt: hit.capturedAt,
+          });
+          return;
+        }
+        const result = await requestInspect(name, { signal: controller.signal });
+        finishDrawerLoad(name, seq, {
+          kind: result.kind,
+          data: result.data,
+          source: 'relay',
+          loadedAt: Date.now(),
+        });
+        return;
       }
-      d.loadedAt = now;
-      d.loading = false;
-      d.error = null;
-      d.notice = null;
-      inspectCache.set(name, {
-        kind: d.kind,
-        data: d.kind === 'full' ? d.data : d.emptyRaw,
-        fetchedAt: now,
-        expiresAt: now + INSPECT_CACHE_MS,
-      });
-      renderDrawer();
-      announceDrawer(t(state.lang, d.kind === 'full' ? 'live.inspectLoaded' : 'live.inspectEmpty', { name }));
+
+      const [snapSettled, relaySettled] = await Promise.allSettled([
+        loadSnapshot({ force: true, signal: controller.signal }),
+        requestInspect(name, { signal: controller.signal }),
+      ]);
+      if (seq !== d.seq || !d.open || d.player !== name) return;
+      const snapOk = snapSettled.status === 'fulfilled';
+      const relayOk = relaySettled.status === 'fulfilled';
+      const hit = snapOk ? snapshotForPlayer(snapSettled.value, name) : null;
+      const wasSnapshot = d.source === 'snapshot';
+      if (wasSnapshot && (!snapOk || !relayOk)) {
+        throw (relayOk ? snapSettled.reason : relaySettled.reason)
+          || Object.assign(new Error('snapshot_refresh_failed'), { code: 'snapshot_refresh_failed' });
+      }
+      if (hit) {
+        finishDrawerLoad(name, seq, {
+          kind: 'full',
+          data: hit.data,
+          source: 'snapshot',
+          loadedAt: hit.capturedAt,
+        });
+        return;
+      }
+      if (relayOk) {
+        finishDrawerLoad(name, seq, {
+          kind: relaySettled.value.kind,
+          data: relaySettled.value.data,
+          source: 'relay',
+          loadedAt: Date.now(),
+        });
+        return;
+      }
+      throw relaySettled.reason || snapSettled.reason;
     } catch (err) {
       if (seq !== d.seq || !d.open || d.player !== name) return;
       if (err && err.name === 'AbortError' && !timedOut) return;

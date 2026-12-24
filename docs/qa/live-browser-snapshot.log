@@ -1,0 +1,28 @@
+live snapshot players=27 generatedAt=2026-12-24T11:19:09Z
+[ok] live.title
+[ok] live.rows_30
+[ok] live.snapshot_hit_present
+hit_player=Myth expected_time=2026-12-24 19:17:54 gs=18,060 miss_candidates=3
+[ok] live.open_snapshot_no_inspect
+[ok] live.open_six_sections
+[ok] live.open_snapshot_fields
+[ok] live.open_subtitle_kicker_time
+[ok] live.open_refresh_hint
+[ok] live.refresh_calls_snapshot_and_relay
+[ok] live.refresh_keeps_snapshot
+[ok] live.escape_restores_focus_url
+[ok] live.deeplink_reopens_snapshot
+[ok] live.keyboard_open_and_focus_trap
+[ok] live.keyboard_escape_restores
+[ok] live.snapshot_miss_falls_back_to_relay
+[ok] live.desktop_screenshot
+[ok] live.desktop_console_page_errors
+[ok] live.mobile_hant_dark_snapshot
+[ok] live.mobile_fullscreen_no_overflow
+[ok] live.mobile_screenshot
+[ok] live.mobile_console_page_errors
+[ok] live.only_pages_and_relay_hosts
+[ok] live.no_direct_upstream
+[ok] live.snapshot_requests_seen
+[ok] live.inspect_requests_seen_on_refresh_or_fallback
+LIVE_BROWSER CHECKS=25 FAILS=0

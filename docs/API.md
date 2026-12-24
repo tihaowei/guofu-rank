@@ -42,7 +42,7 @@
 ### 1.1 玩家详情 `GET /api/inspect?name=...`
 
 - 字段结构来自 GUOFU 官方前端 bundle 的 `RO_RKI_OPEN` / `RO_RKI_SHOW` 渲染链路（`RO_RKI_OPEN` 请求 `GET /api/inspect?name=...`，主包要求响应含 `{name, look, p}` 才渲染详情）。
-- 2026-12-24 实测：上游没有注册 `/api/inspect` HTTP 路由（未注册的 `/api/*` 一律返回 `200 {"ok":true}`），匿名与带测试账号 session 请求结果相同。官方主城 WebSocket 服务端广播的 `{"t":"profile","id","name","look","p"}` 帧含有实际完整资料，字段实测与采集方法见 [ws-profile-capture.md](ws-profile-capture.md) 与脱敏样例 [samples/ws-profile-sample.json](samples/ws-profile-sample.json)。站点与中继**不**携带、不保存、不转发任何 session/Cookie/Authorization，因此生产匿名访问只会得到 `{"ok":true}` 空态。
+- 2026-12-24 实测：上游没有注册 `/api/inspect` HTTP 路由（未注册的 `/api/*` 一律返回 `200 {"ok":true}`），匿名与带测试账号 session 请求结果相同。官方主城 WebSocket 服务端广播的 `{"t":"profile","id","name","look","p"}` 帧含有实际完整资料，字段实测与采集方法见 [ws-profile-capture.md](ws-profile-capture.md) 与脱敏样例 [samples/ws-profile-sample.json](samples/ws-profile-sample.json)。站点与中继**不**携带、不保存、不转发任何 session/Cookie/Authorization；未命中公开快照时生产匿名访问只会得到 `{"ok":true}` 空态。
 - 完整响应形状（实际抓取值，可选字段随玩家/装备缺省）：
 
 ```json
@@ -100,6 +100,30 @@ Origin: https://<pages-origin>
 - `name` 必填，首尾空白裁剪后 1–128 个字符，不允许控制字符；不合法返回 400 `invalid_player_name`。站点只允许当前榜单里的玩家名，不提供任意名字输入框。
 - 浏览器同样使用 `GET`、`mode: 'cors'`、`credentials: 'omit'`、`cache: 'no-store'`；只携带 `Accept`。点开玩家时请求，同一玩家 15 秒内复用客户端缓存；手动刷新强制重新请求；不自动轮询、不批量预取。
 - 详情响应成功后原样转发上游 JSON；`{ok:true}` 空态也是 200 成功，前端据此显示“官方未返回详情”。
+
+### 静态玩家资料快照
+
+站点同源发布只读文件 `data/profiles.json`（生产为 `https://tihaowei.github.io/guofu-rank/data/profiles.json`）：
+
+```json
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-24T11:19:00Z",
+  "players": {
+    "<精确玩家名>": {
+      "name": "<精确玩家名>",
+      "look": { "job": "...", "gender": "...", "equip": {} },
+      "p": { "level": 92, "gear": [], "stats": {}, "talents": {}, "record": {} },
+      "capturedAt": "2026-12-24T11:17:54.022Z"
+    }
+  }
+}
+```
+
+- 每项只允许 `name` / `look` / `p` / `capturedAt` 四个键；`look.cid`、WS 帧的 `t` / `id` 与所有会话凭据都不写入快照。`p` 与 `look` 的结构直接来自 GUOFU 主城广播的 `profile` 帧，字段清单见 [ws-profile-capture.md](ws-profile-capture.md)。
+- 快照按玩家名精确字符串累积合并（区分大小写，不合并 `CANGKU` 与 `cangku`）：同名新资料覆盖旧资料并更新该玩家的 `capturedAt`，本轮未抓到的老玩家继续保留。合并由 `scripts/update_profile_snapshot.py capture.json` 手动执行；`scripts/build_pages.py` 校验 schema 后复制到 `dist/data/profiles.json` 并把其字节计入构建版本与 `build.json` 哈希。
+- 浏览器点开玩家时先请求 `data/profiles.json`（`GET`、`credentials:'omit'`、`cache:'no-store'`）；命中则展示并把抽屉“更新于 …”改为该玩家快照的 `capturedAt`，未命中才请求中继 `/api/inspect`。命中/未命中结果都约 15 秒客户端复用。
+- 手动刷新时重新读取线上最新快照（URL 带 `?_=时间戳` 缓存破坏参数）并发起中继请求，不触发任何服务器抓取；若当前展示的是快照资料且任一刷新路径失败，保留已有资料并显示非阻塞提示“刷新失败，仍显示已缓存/已发布的资料”。页面不自动轮询、不预取、不自行更新快照文件。
 
 ### 成功响应
 

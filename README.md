@@ -9,7 +9,8 @@
 - 站点：https://tihaowei.github.io/guofu-rank/
 - 只读中转：https://guofu-rank-relay.pages.dev
 - 仓库：https://github.com/tihaowei/guofu-rank （`main` 源码与文档，`gh-pages` 发布产物）
-- 当前生产版本：`1716c9e60e`（2026-12-24 上线；线上与本地验收详见 `docs/qa/acceptance-2026-12-24-drawer.md`）
+- 当前生产版本：`1dd45a287c`（2026-12-24 快照优先上线；线上与本地验收详见 `docs/qa/acceptance-2026-12-24-snapshot.md`）
+- 已发布快照：`data/profiles.json` 累计 27 名玩家（2026-12-24 本轮抓取 17/30；未取得 `#21 来打来打`、`asd`（旧榜 `#25` / 本轮 `#26`）、`#30 ETJUN`，仅有被动监听期间进入大厅广播资料的 Top30 玩家可被捕获）
 
 ## 范围
 
@@ -17,7 +18,8 @@
 - 上游只返回前 30 名：保留榜单分页不做的限制，在页面上明确标注 `前 30 名 / 共 {total} 人`。
 - 首次打开、切换分类/职业、手动刷新时请求榜单；不做定时轮询，不做历史库、任意名字搜索、图鉴或计算器。
 - 玩家详情抽屉：仅当前榜单（Top 30）的玩家名可点（原生按钮，键盘可达）；桌面右侧抽屉，≤720px 全屏；`?player=名字` 保留 `cat`/`job` 深链；Esc 关闭、焦点循环并恢复到触发行、背景 `inert`。
-- 详情只经只读中继 `GET /api/inspect?name=...` 获取，按官方 `/api/inspect` 字段分组展示「总览 / 装备 / 素质 / 天赋与技能 / 宠物与战绩 / 外观」；官方未返回的字段显示“官方未返回”，`{ok:true}` 显示空态，不推测或补造数值；支持手动刷新/重试与约 15 秒客户端缓存，不自动轮询、不批量预取。
+- 详情优先读取随站点发布的公开累积快照 `data/profiles.json`（包含 `name` / `look` / `p` / `capturedAt`）；快照未命中时再经只读中继 `GET /api/inspect?name=...` 获取，按官方 `/api/inspect` 字段分组展示「总览 / 装备 / 素质 / 天赋与技能 / 宠物与战绩 / 外观」；官方未返回的字段显示“官方未返回”，`{ok:true}` 显示空态，不推测或补造数值。命中快照时，抽屉的“更新于 …”显示该玩家资料快照的抓取时间，副标题保持“只读 · 来自 GUOFU 官方详情接口”。
+- 详情支持手动刷新/重试与约 15 秒客户端缓存，不自动轮询、不批量预取。刷新会重新读取线上最新快照（带缓存破坏参数）并查询只读中继，不触发服务器抓取；若当前展示的是快照资料而刷新失败，保留已有资料并显示“刷新失败，仍显示已缓存/已发布的资料”，不替换成整块错误态。
 - 默认简体，支持繁简切换；默认跟随系统深浅色，可手动切换并记住选择。
 - 公开只读中继（生产用 Cloudflare Pages Functions；本地开发用 `scripts/dev_relay.mjs`，另保留 `worker/` 的 Worker 版本），浏览器不直接访问上游，不转发或保存任何 GUOFU 登录 session/Cookie。
 
@@ -25,9 +27,10 @@
 
 ```text
 src/              静态站源文件（index.html / styles.css / app.js / i18n.js / config.js / favicon.svg）
-dist/             构建产物（不手改；由 scripts/build_pages.py 生成）
+data/             公开累积玩家资料快照 profiles.json（仅 name/look/p/capturedAt）
+dist/             构建产物（不手改；由 scripts/build_pages.py 生成，包含 data/profiles.json）
 worker/           Cloudflare Worker 只读中继（src/index.js、wrangler.toml、test/worker.test.mjs）
-scripts/          构建、QA、本地开发中继
+scripts/          构建、QA、本地开发中继、WS 采集与快照合并脚本
 docs/             API 契约、历史模型设计、WS 资料抓取记录、脱敏样例与交接文档
 PRODUCT.md        产品定位与范围
 DESIGN.md         设计方向、tokens、组件规则
@@ -74,11 +77,11 @@ python scripts/qa_site.py
 
 1. 校验 `relayBase` 是纯 origin、无占位符、无凭据、生产环境必须是 HTTPS 且非 localhost。
 2. 把解析后的 `relayBase` 注入 `dist/config.js`，移除“本地开发”注释。
-3. 按源文件 + 最终配置计算 10 位构建版本；写入 `dist/build.json` 的文件大小与 SHA-256。
+3. 校验 `data/profiles.json` 的 schema 与公开字段（拒绝 `look.cid`），按源文件 + 最终配置 + 快照字节计算 10 位构建版本；写入 `dist/build.json` 的文件大小与 SHA-256。
 4. 给 HTML 的 CSS/favicon/config/app 引用和 `app.js` 里的 `i18n.js` 导入追加 `?v=<version>`，替换 `__BUILD_VERSION__`。
-5. 清空并重写 `dist/`，拒绝残留占位符或指向旧站的字符串。
+5. 清空并重写 `dist/`，把快照复制到 `dist/data/profiles.json`，拒绝残留占位符或指向旧站的字符串。
 
-发布 GitHub Pages 时，将 `dist/` 内容推到目标仓库的 Pages 分支。当前仓库为 `tihaowei/guofu-rank`：`main` 保存源码、文档与 QA 记录，`gh-pages` 只保存 `dist/` 的 7 个文件与 `.nojekyll`，Pages source 指向 `gh-pages /`，线上地址为 https://tihaowei.github.io/guofu-rank/ 。发布前必须运行 `scripts/qa_site.py` 与 `worker/test/worker.test.mjs`；发布后对真实 Pages URL 与中转 URL 做线上验收，并把记录与截图保存到 `docs/qa/`。
+发布 GitHub Pages 时，将 `dist/` 内容推到目标仓库的 Pages 分支。当前仓库为 `tihaowei/guofu-rank`：`main` 保存源码、文档与 QA 记录，`gh-pages` 只保存 `dist/` 的 8 个文件（含 `data/profiles.json`）与 `.nojekyll`，Pages source 指向 `gh-pages /`，线上地址为 https://tihaowei.github.io/guofu-rank/ 。发布前必须运行 `scripts/qa_site.py` 与 `worker/test/worker.test.mjs`；发布后对真实 Pages URL 与中转 URL 做线上验收，并把记录与截图保存到 `docs/qa/`。
 
 ## 中继部署
 
@@ -101,7 +104,7 @@ Cloudflare 无法 fetch 纯 IP 字面量（返回 403 `error code: 1003`），�
 ## QA 命令
 
 ```powershell
-python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.py scripts/qa_browser.py
+python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.py scripts/qa_browser.py scripts/update_profile_snapshot.py
 node --check worker/src/index.js
 node --check scripts/dev_relay.mjs
 node --check scripts/capture_ws_profiles.mjs
@@ -130,7 +133,7 @@ python scripts/qa_relay.py --base https://guofu-rank-relay.pages.dev --origin ht
 python scripts/qa_browser.py --node <node.exe 路径>
 ```
 
-当前本地验收共 147 项浏览器检查：真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、30 秒无自动轮询、XSS 文本渲染、带职业筛选的空态、加载骨架、首次/刷新失败恢复、429/超时、非法 URL 回退、触控尺寸、减少动态效果偏好、玩家详情抽屉（桌面/移动全屏、1440/390/320/768/1024、浅深色、简繁、键盘、焦点陷阱与恢复、长名字/长装备名无溢出、`?player=` 深链回退）、mock 完整六组字段与 `{ok:true}`、404、429、502、超时、非法响应、刷新失败、同玩家 15 秒缓存与手动刷新。另有 42 项静态站点检查、24 项 Worker 单测、21 项本地中继契约检查（低限流 429 场景 22 项）与 19 项生产浏览器烟雾检查（真实 Pages 页面 + 生产中转，含抽屉空态、深链、Esc 焦点恢复、移动端全屏无溢出、无直连上游）。记录见 `docs/qa/acceptance-2026-12-24-drawer.md`、`docs/qa/browser-qa.log`、`docs/qa/live-browser-qa-drawer.log`，截图在同目录。
+当前本地验收共 157 项浏览器检查：真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、30 秒无自动轮询、XSS 文本渲染、带职业筛选的空态、加载骨架、首次/刷新失败恢复、429/超时、非法 URL 回退、触控尺寸、减少动态效果偏好、玩家详情抽屉（桌面/移动全屏、1440/390/320/768/1024、浅深色、简繁、键盘、焦点陷阱与恢复、长名字/长装备名无溢出、`?player=` 深链回退）、mock 完整六组字段与 `{ok:true}`、404、429、502、超时、非法响应、刷新失败、同玩家 15 秒缓存与手动刷新、快照优先与未命中回退 relay、快照并行刷新与失败保留、快照 15 秒缓存与时间行。另有 46 项静态站点检查、24 项 Worker 单测、21 项本地中继契约检查（低限流 429 场景 22 项）；线上浏览器验收 25 项（快照优先、刷新并行读取与保留、未命中回退、深链、键盘、移动端全屏、简繁深浅色、无上游直连）记录见 `docs/qa/live-browser-snapshot.log`，截图见 `docs/qa/live-snapshot-desktop.png`、`docs/qa/live-snapshot-mobile.png`。本地 QA 日志见 `docs/qa/browser-qa.log`、`docs/qa/site-qa-snapshot.log`、`docs/qa/worker-tests.log`、`docs/qa/relay-qa-8787.log`、`docs/qa/prod-build-snapshot.log`，验收记录见 `docs/qa/acceptance-2026-12-24-snapshot.md`。
 
 中继使用 `caches.default` 做按玩家约 15 秒的短缓存，缓存是 Cloudflare 边缘节点本地的；连续请求偶尔落到不同 colo（`CF-Ray` 不同）时首次可能为 `MISS`，`scripts/qa_relay.py` 因此最多做 6 次探测，命中 `HIT` 且响应内容一致即通过。
 
@@ -138,7 +141,21 @@ python scripts/qa_browser.py --node <node.exe 路径>
 
 玩家详情使用与榜单相同的只读中转：`GET /api/inspect?name=<URL 编码玩家名>`。中继只校验 `name`（1–128 字符、非空白、无控制字符）、按该玩家做约 15 秒短缓存，并把上游的 `{ok:true}` 空态、404、429、502、超时、非法 JSON/形状映射为稳定错误码；不接受写方法，不接收或转发任何 Cookie / Authorization。
 
-上游当前没有注册 `/api/inspect` HTTP 路由（未注册的 `/api/*` 一律返回 `200 {"ok":true}`），带测试账号 session 请求也相同；官方前端主包要求 `{name, look, p}` 才显示详情，因此生产站匿名访问时抽屉如实显示“官方未返回详情”。本地完整详情验收使用 `scripts/qa_browser.py` 中注入的 mock fixture；任何 GUOFU session / Cookie / 密码都不进入站点、构建产物或仓库。
+## 已发布玩家资料快照
+
+`data/profiles.json` 是随站点发布的公开只读快照，结构为 `{"schemaVersion":1,"generatedAt":"...","players":{"<精确玩家名>":{"name","look","p","capturedAt"}}}`。每个玩家只保留公开展示字段：`name`、`look`（剔除 `look.cid`）、`p` 与各自的 ISO 8601 `capturedAt`；原始 WS 帧的 `t`、`id` 及浏览器会话凭据都不进入仓库或构建产物。前端先读取 `data/profiles.json`（带 `cache:'no-store'`/缓存破坏参数），命中后直接展示并把抽屉时间行显示为该玩家快照的 `capturedAt`；未命中时才走只读中继 `/api/inspect`。
+
+快照按精确名字累积合并，`CANGKU` 与 `cangku` 视为不同玩家；新抓到的同名玩家覆盖资料并更新 `capturedAt`，本轮未抓到的老玩家继续保留。手动发布流程是：重跑 `scripts/capture_ws_profiles.mjs` 得到原始 `capture.json` → 用 `scripts/update_profile_snapshot.py capture.json` 合并到 `data/profiles.json` → 生产构建 → `qa_site.py` → 发布 `gh-pages`。脚本与构建都不会触发服务器抓取、定时任务或写上游。
+
+```powershell
+python scripts/update_profile_snapshot.py captures\run1
+# 可一次传入多份 capture.json；已有 data/profiles.json 会自动作为基底保留
+python scripts/update_profile_snapshot.py captures\run1 captures\run2 --out data\profiles.json
+```
+
+玩家名等文本只用 `textContent` 渲染；任意榜单出现同名玩家时沿用同一份快照资料。原始抓取含真实昵称与角色 id，只留在私有工作目录，不提交仓库。
+
+上游当前没有注册 `/api/inspect` HTTP 路由（未注册的 `/api/*` 一律返回 `200 {"ok":true}`），带测试账号 session 请求也相同；官方前端主包要求 `{name, look, p}` 才显示详情，因此未命中快照的老玩家目前如实显示“官方未返回详情”。本地完整详情验收使用 `scripts/qa_browser.py` 中注入的 mock 快照与 mock 中继 fixture；任何 GUOFU session / Cookie / 密码都不进入站点、构建产物或仓库。
 
 ## 玩家资料采集（主城 WS 广播）
 
@@ -150,7 +167,7 @@ node scripts/capture_ws_profiles.mjs                 # 默认最长 900 秒，�
 node scripts/capture_ws_profiles.mjs captures\run1   # 指定输出目录
 ```
 
-可选环境变量：`RO_CHAR_NAME`（默认 `tihao11`）、`RO_CHAR_LOOK`（JSON 外观）、`RO_CAPTURE_SECONDS`、`RO_STOP_WHEN_COMPLETE`、`RO_PROGRESS_MS`。输出 `capture.json` 含榜单快照、覆盖/缺失与原始 profile 帧；真实抓取含玩家昵称和角色 id，默认输出目录 `docs/samples/ws-capture-*/` 已加入 `.gitignore`，不要提交。字段结构、方法、限制与 2026-12-24 实测覆盖率见 [docs/ws-profile-capture.md](docs/ws-profile-capture.md)，脱敏后的完整字段样例见 [docs/samples/ws-profile-sample.json](docs/samples/ws-profile-sample.json)。
+可选环境变量：`RO_CHAR_NAME`（默认 `tihao11`）、`RO_CHAR_LOOK`（JSON 外观）、`RO_CAPTURE_SECONDS`、`RO_STOP_WHEN_COMPLETE`、`RO_PROGRESS_MS`。输出 `capture.json` 含榜单快照、覆盖/缺失与原始 profile 帧；真实抓取含玩家昵称和角色 id，默认输出目录 `docs/samples/ws-capture-*/` 已加入 `.gitignore`，不要提交。字段结构、方法、限制与 2026-12-24 实测覆盖率见 [docs/ws-profile-capture.md](docs/ws-profile-capture.md)，脱敏后的完整字段样例见 [docs/samples/ws-profile-sample.json](docs/samples/ws-profile-sample.json)。采集完成后按上一节用 `scripts/update_profile_snapshot.py` 合并到公开快照并随站点发布；`capture.json` 本身不是发布产物。
 
 ## 数据与历史边界
 

@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 DEFAULT_DIST = ROOT / "dist"
+DATA_FILE = ROOT / "data" / "profiles.json"
+SNAPSHOT_ENTRY_KEYS = {"name", "look", "p", "capturedAt"}
 SOURCE_FILES = (
     "index.html",
     "styles.css",
@@ -90,6 +92,33 @@ def replace_relay_base(config_source: str, relay_base: str, dev: bool) -> str:
     return config_out
 
 
+def validate_profile_snapshot(raw: bytes) -> dict:
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(f"data/profiles.json is not valid UTF-8 JSON: {exc}")
+    if not isinstance(data, dict) or data.get("schemaVersion") != 1:
+        fail("data/profiles.json must have schemaVersion 1")
+    players = data.get("players")
+    if not isinstance(players, dict) or not players:
+        fail("data/profiles.json must contain a non-empty players map")
+    for key, entry in players.items():
+        if not isinstance(entry, dict) or set(entry) != SNAPSHOT_ENTRY_KEYS:
+            fail(f"profile snapshot entry {key!r} must have exactly {sorted(SNAPSHOT_ENTRY_KEYS)}")
+        if entry["name"] != key or not isinstance(entry["look"], dict) or not isinstance(entry["p"], dict):
+            fail(f"profile snapshot entry {key!r} has an invalid name/look/p")
+        if "cid" in entry["look"]:
+            fail(f"profile snapshot entry {key!r} leaks look.cid")
+        captured = entry.get("capturedAt")
+        if not isinstance(captured, str) or not captured:
+            fail(f"profile snapshot entry {key!r} is missing capturedAt")
+        try:
+            datetime.fromisoformat(captured.replace("Z", "+00:00"))
+        except ValueError:
+            fail(f"profile snapshot entry {key!r} has an invalid capturedAt")
+    return data
+
+
 def build(args: argparse.Namespace) -> int:
     dist: Path = Path(args.out) if args.out else DEFAULT_DIST
     if not dist.is_absolute():
@@ -98,6 +127,10 @@ def build(args: argparse.Namespace) -> int:
     missing = [name for name in SOURCE_FILES if not (SRC / name).is_file()]
     if missing:
         fail("missing source files: " + ", ".join(missing))
+    if not DATA_FILE.is_file():
+        fail(f"missing profile snapshot: {DATA_FILE}")
+    snapshot_bytes = DATA_FILE.read_bytes()
+    validate_profile_snapshot(snapshot_bytes)
 
     sources = {name: (SRC / name).read_bytes() for name in SOURCE_FILES}
     texts = {
@@ -124,6 +157,8 @@ def build(args: argparse.Namespace) -> int:
         version_hash.update(sources[name])
         version_hash.update(b"\0")
     version_hash.update(config_out.encode("utf-8"))
+    version_hash.update(b"data/profiles.json\0")
+    version_hash.update(snapshot_bytes)
     version = version_hash.hexdigest()[:10]
 
     index_out = texts["index.html"].replace("__BUILD_VERSION__", version)
@@ -146,9 +181,12 @@ def build(args: argparse.Namespace) -> int:
         "i18n.js": sources["i18n.js"],
         "config.js": config_out.encode("utf-8"),
         "favicon.svg": sources["favicon.svg"],
+        "data/profiles.json": snapshot_bytes,
     }
 
     for name, data in outputs.items():
+        if name == "data/profiles.json":
+            continue
         text = data.decode("utf-8", errors="ignore")
         for marker in PLACEHOLDER_MARKERS:
             if marker in text:
@@ -181,6 +219,7 @@ def build(args: argparse.Namespace) -> int:
     dist.mkdir(parents=True, exist_ok=True)
     for name, data in outputs.items():
         destination = dist / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(data)
         if not destination.is_file() or destination.stat().st_size != len(data):
             fail(f"failed to write {destination}")

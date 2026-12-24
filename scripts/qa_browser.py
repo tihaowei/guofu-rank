@@ -164,6 +164,29 @@ def inspect_fixture(name: str, *, long: bool = False, xss: bool = False) -> dict
     }
 
 
+def snapshot_fixture(name: str, captured_at: str = "2026-11-02T03:04:05.000Z") -> dict:
+    """Published-snapshot fixture with values distinct from the relay fixture."""
+    data = inspect_fixture(name)
+    data["look"]["promotion"] = "rune_knight"
+    data["p"]["level"] = 88
+    data["p"]["jobLevel"] = 66
+    data["p"]["gs"] = 54321
+    data["p"]["record"]["stage"] = 7
+    data["p"]["record"]["mvps"] = 4
+    return {
+        "schemaVersion": 1,
+        "generatedAt": "2026-12-24T11:20:00.000Z",
+        "players": {
+            name: {
+                "name": name,
+                "look": data["look"],
+                "p": data["p"],
+                "capturedAt": captured_at,
+            }
+        },
+    }
+
+
 class MockRelay:
     def __init__(self) -> None:
         self.mode = "ok"
@@ -173,6 +196,10 @@ class MockRelay:
         self.inspect_mode = "full"
         self.inspect_delay = 0.0
         self.inspect_calls: list[str] = []
+        self.snapshot_data = None
+        self.snapshot_mode = "ok"
+        self.snapshot_delay = 0.0
+        self.snapshot_calls: list[str] = []
 
     async def handle(self, route) -> None:
         q = parse_qs(urlparse(route.request.url).query)
@@ -264,6 +291,33 @@ class MockRelay:
             # fixture is still sleeping; expected for the timeout/abort cases.
             pass
 
+    async def handle_snapshot(self, route) -> None:
+        self.snapshot_calls.append(route.request.url)
+        if self.snapshot_data is None:
+            await route.continue_()
+            return
+        if self.snapshot_delay:
+            await asyncio.sleep(self.snapshot_delay)
+        headers = {
+            "content-type": "application/json; charset=utf-8",
+            "access-control-allow-origin": "*",
+            "cache-control": "no-store",
+        }
+        try:
+            if self.snapshot_mode == "fail":
+                await route.fulfill(status=500, headers=headers, body="snapshot unavailable")
+            elif self.snapshot_mode == "invalid":
+                await route.fulfill(status=200, headers=headers, body="not json at all")
+            else:
+                await route.fulfill(
+                    status=200,
+                    headers=headers,
+                    body=json.dumps(self.snapshot_data, ensure_ascii=False),
+                )
+        except Exception:
+            # Closing the dialog/context aborts a delayed snapshot request.
+            pass
+
 
 async def new_page(browser, *, mock: MockRelay | None = None, viewport=(1440, 900), color_scheme: str | None = None):
     context_kwargs = {"viewport": {"width": viewport[0], "height": viewport[1]}, "locale": "zh-CN"}
@@ -278,6 +332,7 @@ async def new_page(browser, *, mock: MockRelay | None = None, viewport=(1440, 90
     if mock is not None:
         await page.route("**/api/rank*", mock.handle)
         await page.route("**/api/inspect*", mock.handle_inspect)
+        await page.route("**/data/profiles.json*", mock.handle_snapshot)
     return context, page, page_errors, console_errors
 
 
@@ -1211,6 +1266,144 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
         await context.close()
 
 
+async def test_player_drawer_snapshot(browser, page_url: str) -> None:
+    mock = MockRelay()
+    mock.snapshot_data = snapshot_fixture("测试玩家1")
+    context, page, page_errors, _console = await new_page(browser, mock=mock)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
+        body = await text(page, "#drawerBody")
+        updated = await text(page, "#drawerUpdated")
+        subtitle = await text(page, "#drawerSubtitle")
+        refresh_aria = await page.get_attribute("#drawerRefresh", "aria-label") or ""
+        refresh_title = await page.get_attribute("#drawerRefresh", "title") or ""
+        check("drawer.snapshot_preferred_over_relay",
+              mock.inspect_calls == [] and len(mock.snapshot_calls) == 1
+              and await page.get_attribute("#playerDrawer", "data-source") == "snapshot"
+              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and "Gearscore\n54,321" in body and "Gearscore\n12,345" not in body
+              and "关卡进度" in body and "MVP 次数" in body,
+              f"inspect={mock.inspect_calls} snap={mock.snapshot_calls} body={body[:220]!r}")
+        check("drawer.snapshot_time_hint_and_subtitle",
+              "2026-11-02 11:04:05" in updated
+              and "来自 GUOFU 官方详情接口" in subtitle
+              and "重新读取已发布快照，不会触发服务器抓取" in refresh_aria
+              and "重新读取已发布快照，不会触发服务器抓取" in refresh_title
+              and await text(page, "#drawerTitle") == "测试玩家1",
+              f"updated={updated!r} subtitle={subtitle!r} aria={refresh_aria!r} title={refresh_title!r}")
+
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        check("drawer.snapshot_reopen_uses_15s_cache",
+              len(mock.snapshot_calls) == 1 and mock.inspect_calls == []
+              and await text(page, "#drawerUpdated") == updated
+              and await page.get_attribute("#playerDrawer", "data-source") == "snapshot",
+              f"snap={mock.snapshot_calls} inspect={mock.inspect_calls}")
+
+        refreshed = snapshot_fixture("测试玩家1", "2026-11-03T06:07:08.000Z")
+        refreshed["players"]["测试玩家1"]["p"]["gs"] = 65432
+        mock.snapshot_data = refreshed
+        await page.click("#drawerRefresh")
+        await page.wait_for_function(
+            "() => { const el = document.querySelector('#drawerUpdated'); return el && el.textContent.includes('2026-11-03 14:07:08'); }",
+            timeout=6000,
+        )
+        await wait_drawer_ready(page)
+        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
+        body = await text(page, "#drawerBody")
+        check("drawer.snapshot_refresh_reads_latest_and_relay",
+              len(mock.snapshot_calls) == 2 and mock.snapshot_calls[1] != mock.snapshot_calls[0]
+              and mock.inspect_calls == ["测试玩家1"]
+              and "2026-11-03 14:07:08" in await text(page, "#drawerUpdated")
+              and "Gearscore\n65,432" in body and "Gearscore\n54,321" not in body
+              and "Gearscore\n12,345" not in body
+              and await page.get_attribute("#playerDrawer", "data-source") == "snapshot",
+              f"snap={mock.snapshot_calls} inspect={mock.inspect_calls} body={body[:180]!r}")
+
+        mock.inspect_mode = "502"
+        updated_before = await text(page, "#drawerUpdated")
+        await page.click("#drawerRefresh")
+        await page.wait_for_selector("#drawerBody .drawer-notice", timeout=6000)
+        await wait_drawer_ready(page)
+        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
+        notice = await text(page, "#drawerBody .drawer-notice")
+        body = await text(page, "#drawerBody")
+        check("drawer.snapshot_refresh_failure_preserves_snapshot",
+              await page.locator("#drawerBody .drawer-section").count() == 6
+              and "刷新失败，仍显示已缓存/已发布的资料" in notice
+              and "65,432" in body
+              and await text(page, "#drawerUpdated") == updated_before
+              and await page.get_attribute("#playerDrawer", "data-source") == "snapshot",
+              f"notice={notice!r} updated={updated_before!r} body={body[:160]!r}")
+
+        mock.inspect_mode = "full"
+        await page.click("#drawerBody .drawer-notice .drawer-retry")
+        await page.wait_for_selector("#drawerBody .drawer-notice", state="detached", timeout=6000)
+        await wait_drawer_ready(page)
+        check("drawer.snapshot_retry_recovers",
+              await page.locator("#drawerBody .drawer-section").count() == 6
+              and await page.locator("#drawerBody .drawer-notice").count() == 0
+              and await page.get_attribute("#playerDrawer", "data-source") == "snapshot"
+              and mock.inspect_calls == ["测试玩家1", "测试玩家1", "测试玩家1"],
+              f"inspect={mock.inspect_calls}")
+
+        mock.snapshot_mode = "fail"
+        updated_before = await text(page, "#drawerUpdated")
+        await page.click("#drawerRefresh")
+        await page.wait_for_selector("#drawerBody .drawer-notice", timeout=6000)
+        await wait_drawer_ready(page)
+        notice = await text(page, "#drawerBody .drawer-notice")
+        check("drawer.snapshot_fetch_failure_preserves_snapshot",
+              await page.locator("#drawerBody .drawer-section").count() == 6
+              and "刷新失败，仍显示已缓存/已发布的资料" in notice
+              and await text(page, "#drawerUpdated") == updated_before
+              and await page.get_attribute("#playerDrawer", "data-source") == "snapshot",
+              f"notice={notice!r}")
+        mock.snapshot_mode = "ok"
+
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+        await page.locator("#rankBody button.player-open").nth(1).click()
+        await wait_drawer_ready(page)
+        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
+        body = await text(page, "#drawerBody")
+        check("drawer.snapshot_miss_falls_back_to_relay",
+              await page.get_attribute("#playerDrawer", "data-source") == "relay"
+              and await text(page, "#drawerTitle") == "测试玩家2"
+              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and "12,345" in body and mock.inspect_calls[-1] == "测试玩家2"
+              and "刷新失败，仍显示已缓存/已发布的资料" not in body,
+              f"inspect={mock.inspect_calls} body={body[:180]!r}")
+        check("drawer.snapshot_no_page_errors", not page_errors, f"{page_errors}")
+    finally:
+        await context.close()
+
+    mock_bad = MockRelay()
+    mock_bad.snapshot_data = {}
+    mock_bad.snapshot_mode = "invalid"
+    context, page, page_errors, _console = await new_page(browser, mock=mock_bad)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        check("drawer.snapshot_invalid_falls_back_to_relay",
+              await page.get_attribute("#playerDrawer", "data-source") == "relay"
+              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and mock_bad.inspect_calls == ["测试玩家1"]
+              and len(mock_bad.snapshot_calls) == 1
+              and not page_errors,
+              f"inspect={mock_bad.inspect_calls} snap={mock_bad.snapshot_calls} errors={page_errors}")
+    finally:
+        await context.close()
+
+
 async def test_player_drawer_states(browser, page_url: str) -> None:
     mock = MockRelay()
     context, page, page_errors, _console = await new_page(browser, mock=mock)
@@ -1394,6 +1587,7 @@ async def main() -> int:
             await test_mock_loading_and_failures(browser, page_url)
             await test_theme_auto(browser, page_url)
             await test_player_drawer_core(browser, page_url)
+            await test_player_drawer_snapshot(browser, page_url)
             await test_player_drawer_states(browser, page_url)
             await test_player_drawer_responsive_theme_i18n(browser, page_url)
             if not args.skip_real_429:

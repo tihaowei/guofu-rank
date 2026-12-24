@@ -99,6 +99,16 @@
 [ok] drawer.second_player_loaded
 [ok] drawer.close_aborts_inflight
 [ok] drawer.no_page_errors_core
+[ok] drawer.snapshot_preferred_over_relay
+[ok] drawer.snapshot_time_hint_and_subtitle
+[ok] drawer.snapshot_reopen_uses_15s_cache
+[ok] drawer.snapshot_refresh_reads_latest_and_relay
+[ok] drawer.snapshot_refresh_failure_preserves_snapshot
+[ok] drawer.snapshot_retry_recovers
+[ok] drawer.snapshot_fetch_failure_preserves_snapshot
+[ok] drawer.snapshot_miss_falls_back_to_relay
+[ok] drawer.snapshot_no_page_errors
+[ok] drawer.snapshot_invalid_falls_back_to_relay
 [ok] drawer.error.404
 [ok] drawer.error.retry_recovers
 [ok] drawer.error.429
@@ -145,4 +155,4 @@
 [ok] drawer.head.320.dark
 [ok] real429.browser_statuses
 [ok] real429.retry_after_cors_exposed
-BROWSER_QA CHECKS=147 FAILS=0
+BROWSER_QA CHECKS=157 FAILS=0

@@ -91,7 +91,7 @@ def main() -> int:
 
     required = [
         "index.html", "styles.css", "app.js", "i18n.js", "config.js",
-        "favicon.svg", "build.json",
+        "favicon.svg", "build.json", "data/profiles.json",
     ]
     missing = [name for name in required if not (dist / name).is_file()]
     check("dist.required_files", not missing, f"missing={missing}")
@@ -120,7 +120,10 @@ def main() -> int:
     manifest_files = {item.get("path"): item for item in manifest.get("files", [])}
     check(
         "build.file_list",
-        set(manifest_files) == {"index.html", "styles.css", "app.js", "i18n.js", "config.js", "favicon.svg"},
+        set(manifest_files) == {
+            "index.html", "styles.css", "app.js", "i18n.js", "config.js",
+            "favicon.svg", "data/profiles.json",
+        },
         f"files={sorted(manifest_files)}",
     )
     hash_ok = True
@@ -142,6 +145,49 @@ def main() -> int:
         if any(marker in text for marker in placeholders)
     ]
     check("build.no_placeholders", not found_placeholders, f"files={found_placeholders}")
+
+    snapshot_text = read("data/profiles.json")
+    try:
+        snapshot = json.loads(snapshot_text)
+    except json.JSONDecodeError as exc:
+        check("snapshot.json_parse", False, str(exc))
+        snapshot = {}
+    players = snapshot.get("players") if isinstance(snapshot, dict) else None
+    check(
+        "snapshot.schema",
+        isinstance(players, dict)
+        and bool(players)
+        and snapshot.get("schemaVersion") == 1
+        and isinstance(snapshot.get("generatedAt"), str),
+        f"players={len(players) if isinstance(players, dict) else 'invalid'}",
+    )
+    snapshot_bad = []
+    if isinstance(players, dict):
+        for key, entry in players.items():
+            if (
+                not isinstance(entry, dict)
+                or set(entry) != {"name", "look", "p", "capturedAt"}
+                or entry.get("name") != key
+                or not isinstance(entry.get("look"), dict)
+                or not isinstance(entry.get("p"), dict)
+                or "cid" in entry.get("look", {})
+                or not isinstance(entry.get("capturedAt"), str)
+                or not re.match(r"^\d{4}-\d{2}-\d{2}T", entry.get("capturedAt", ""))
+            ):
+                snapshot_bad.append(str(key))
+    check("snapshot.public_fields_only", not snapshot_bad, f"bad={snapshot_bad[:5]}")
+    check(
+        "snapshot.stable_public_shape",
+        all(
+            set(entry["look"]) <= {
+                "job", "promotion", "gender", "hair", "hairColor", "cloth",
+                "equip", "pet", "jl",
+            }
+            for entry in (players or {}).values()
+            if isinstance(entry, dict) and isinstance(entry.get("look"), dict)
+        ),
+        "unexpected look field in snapshot",
+    )
 
     check("html.lang_and_theme", 'lang="zh-Hans"' in index_text and 'data-theme="auto"' in index_text)
     ids = re.findall(r'\bid="([^"]+)"', index_text)
@@ -238,11 +284,12 @@ def main() -> int:
         "drawer.refreshing", "drawer.retry", "drawer.updated",
         "drawer.tab.overview", "drawer.tab.gear", "drawer.tab.stats",
         "drawer.tab.talents", "drawer.tab.pet", "drawer.tab.appearance",
-        "drawer.refreshFailed", "drawer.state.okOnly.title",
+        "drawer.refreshFailed", "drawer.refreshFailedSnapshot", "drawer.refreshHintSnapshot",
+        "drawer.state.okOnly.title",
         "drawer.state.notFound.title", "drawer.state.rateLimited.title",
         "drawer.state.timeout.title", "drawer.state.invalid.title",
         "drawer.state.upstream.title", "drawer.state.network.title",
-        "field.missing", "field.empty", "field.unknown",
+        "field.missing", "field.empty", "field.unknown", "field.stage", "field.mvps",
     }
     check("i18n.required_keys", required_i18n <= hans_keys,
           f"missing={sorted(required_i18n - hans_keys)[:8]}")
@@ -273,9 +320,20 @@ def main() -> int:
         "INSPECT_CACHE_MS = 15000", "openDrawer", "closeDrawer", "loadInspect",
         "syncDrawerAfterRank", "onDocumentKeydown", "handlePopState", "inert",
         "inspectCache", "drawerLayer", "field.missing", "textContent",
+        "data/profiles.json", "snapshotForPlayer", "requestSnapshot", "loadSnapshot",
+        "drawer.refreshHintSnapshot", "drawer.refreshFailedSnapshot", "Promise.allSettled",
+        "finishDrawerLoad",
     ]
     missing_app = [marker for marker in app_required if marker not in app_text]
     check("app.contract_markers", not missing_app, f"missing={missing_app}")
+    check(
+        "app.snapshot_contract",
+        "new URL('data/profiles.json', document.baseURI)" in app_text
+        and "cache: 'no-store'" in app_text
+        and "source: 'snapshot'" in app_text
+        and "wasSnapshot && (!snapOk || !relayOk)" in app_text,
+        "snapshot lookup, cache-busting or keep-snapshot-on-failure logic missing",
+    )
     check(
         "app.inspect_read_only_get",
         "fetch(`${RELAY_BASE}/api/inspect?" in app_text
@@ -379,10 +437,10 @@ def main() -> int:
     )
 
     docs_required = {
-        "docs/API.md": ["/api/rank", "/api/inspect", "CORS", "429", "X-Relay-Cache", "官方未返回"],
+        "docs/API.md": ["/api/rank", "/api/inspect", "data/profiles.json", "CORS", "429", "X-Relay-Cache", "官方未返回"],
         "docs/history-model.md": ["Snapshot", "HistoryStore", "rank_entries", "features.history"],
-        "README.md": ["guofu-rank", "build_pages.py", "qa_site.py", "玩家详情", "/api/inspect"],
-        "PRODUCT.md": ["玩家详情", "/api/inspect", "官方未返回"],
+        "README.md": ["guofu-rank", "build_pages.py", "qa_site.py", "玩家详情", "/api/inspect", "data/profiles.json", "update_profile_snapshot.py"],
+        "PRODUCT.md": ["玩家详情", "/api/inspect", "官方未返回", "data/profiles.json"],
         "DESIGN.md": ["抽屉", "drawer", "player"],
     }
     docs_missing = []
