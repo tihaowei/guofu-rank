@@ -1,28 +1,61 @@
 {
-  "version": "1dd45a287c",
-  "builtAt": "2026-12-24T11:29:31Z",
+  "version": "723ae7263f",
+  "builtAt": "2026-12-24T14:17:58Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
+  "wiki": {
+    "counts": {
+      "jobs": 40,
+      "skills": 297,
+      "talents": 3013,
+      "equipment": 846,
+      "items": 1137,
+      "cards": 3950,
+      "monsters": 384,
+      "stages": 97,
+      "maps": 45,
+      "pets": 56
+    },
+    "indexCount": 9865,
+    "files": 3419,
+    "bytes": 25765010,
+    "sha256": "4c873e6835b492bdb6ac092347a9e443360c56a9c741551e96035a6ce072a433"
+  },
   "files": [
     {
       "path": "index.html",
-      "bytes": 7617,
-      "sha256": "8c2171686c116b813b3e2656bd984d6e57741728447a54640cfdef137b7dcb94"
+      "bytes": 7835,
+      "sha256": "e7ec5ac061eac145007450b92138289007b7b4a7d8c64272c7762ee3cc7609be"
     },
     {
       "path": "styles.css",
-      "bytes": 26613,
-      "sha256": "af9a763769c0bbcc8d6ee5721eeba1fb782cc2b2961d2d0b3d9ab67849eaaa84"
+      "bytes": 27605,
+      "sha256": "8b4cce8ad58a8293dc11feb3821184e5feee4bd51ba68cc0a79f9bd945f2d354"
     },
     {
       "path": "app.js",
-      "bytes": 65791,
-      "sha256": "aa8e8237c2a1e4b4868657170e75537d5f7cd1d8b361deb702c6c4df46275602"
+      "bytes": 65914,
+      "sha256": "ebb663f324a866b57005ceccefe0204b12e674924e7eef42f11b69b540db5f6b"
     },
     {
       "path": "i18n.js",
-      "bytes": 21836,
-      "sha256": "26d823560996a9f9bab3d70c38bbb65c0e7e125aba30c9706e1f2edd4846925f"
+      "bytes": 30277,
+      "sha256": "f47504d82a73b8367f380b0d42e9690db23c856c20763cccba52874e512d829f"
+    },
+    {
+      "path": "wiki.html",
+      "bytes": 3264,
+      "sha256": "1cd16ca2b991343fcbb8e49da71e89a680be5ed2b04deae93352993f71268b33"
+    },
+    {
+      "path": "wiki.css",
+      "bytes": 18311,
+      "sha256": "79063fad54fcab34929b820e982cc3c7f14113e35ccdc26a3ce9320828412082"
+    },
+    {
+      "path": "wiki.js",
+      "bytes": 32001,
+      "sha256": "e8af179e061caaf5674498bf4d45ae76b5a2f7752ca30fb12df5042700c124f1"
     },
     {
       "path": "config.js",

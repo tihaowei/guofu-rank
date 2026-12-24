@@ -12,7 +12,7 @@ import {
   jobLabel,
   isCat,
   isJobFilter,
-} from './i18n.js?v=1dd45a287c';
+} from './i18n.js?v=723ae7263f';
 
 const CONFIG = Object.assign(
   {
@@ -109,7 +109,7 @@ const TIME_FORMATTER = new Intl.DateTimeFormat('en-CA', {
 });
 
 const DOM_IDS = [
-  'skipLink', 'brandLink', 'brandName', 'brandSub',
+  'skipLink', 'brandLink', 'brandName', 'brandSub', 'boardLink', 'wikiLink',
   'langGroup', 'langHans', 'langHansFull', 'langHansShort',
   'langHant', 'langHantFull', 'langHantShort',
   'themeLabel', 'themeSelect',
@@ -561,6 +561,8 @@ function renderStaticText() {
   D.brandLink.setAttribute('aria-label', t(lang, 'brand.name'));
   D.brandName.textContent = t(lang, 'brand.name');
   D.brandSub.textContent = t(lang, 'brand.sub');
+  D.boardLink.textContent = t(lang, 'nav.board');
+  D.wikiLink.textContent = t(lang, 'nav.wiki');
 
   D.skipLink.textContent = t(lang, 'a11y.skip');
 
