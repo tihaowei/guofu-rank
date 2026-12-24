@@ -1,0 +1,8 @@
+token source: dpapi
+main head 313e5e407ec9b42d37c9e8b43f51b25908fbd0c1; local files=3508; remote=65; known blobs=3157
+reuse=3480 upload=28
+  blobs cache-hit=0 pending=27
+  blobs 20/27 (17.8s)
+  blobs 27/27 (25.5s)
+MAIN_COMMIT 2c96c8818721747b996188ed31217441c339cd12
+MAIN_TREE 4d326e6d9a7e4594e06fdc51bd19d1766cba820a

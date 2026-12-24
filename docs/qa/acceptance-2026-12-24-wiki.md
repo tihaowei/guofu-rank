@@ -15,7 +15,7 @@
 
 - 生产构建版本：`24fd2291de`，`dev=false`，`relayBase=https://guofu-rank-relay.pages.dev`，产物 11 个文件（含 `wiki.html/css/js`、`data/profiles.json` 与 `data/wiki/` 3,419 文件）。
 - `gh-pages` 发布 commit：`0ae2d8d78a4e904b9414a73a3f37fe8d14ed52c8`，含 3,430 个 dist 文件 + `.nojekyll`。
-- `main` 提交：见本次发布提交（`feat: publish official wiki`）。
+- `main` 发布提交：`2c96c8818721747b996188ed31217441c339cd12`（源码、文档、QA 记录与 `data/wiki/`；其后仅补记本验收提交与部署日志）。
 - 中继 Worker 本轮未改动，沿用现有生产部署。
 
 ## 数据（官方公开静态包）
