@@ -1,0 +1,38 @@
+{
+  "version": "1fd76bb4b5",
+  "builtAt": "2026-12-24T07:41:47Z",
+  "relayBase": "https://guofu-rank-relay.pages.dev",
+  "dev": false,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 5932,
+      "sha256": "4b71c6889a60828e1ae254574aa870ca9596396ebf9004615326bcc66f06d42c"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 17663,
+      "sha256": "3af76b45f8873fabb418c198291ed1e35a9afeb3688a89abc36fb6a5dc84e9a2"
+    },
+    {
+      "path": "app.js",
+      "bytes": 25656,
+      "sha256": "b2d3199abb511855d037e01fc4045effd7e79ae41596a2be6d0c39c2cb54ea00"
+    },
+    {
+      "path": "i18n.js",
+      "bytes": 11521,
+      "sha256": "514e636cde3c14c213436521a29a3778eb270d240e9e6f4e351f8ae07a613f3f"
+    },
+    {
+      "path": "config.js",
+      "bytes": 192,
+      "sha256": "46e7cb1abd6e2b5dbc6c7033f4a8e0347f7814e67b079d09c78d3f253a8b33e6"
+    },
+    {
+      "path": "favicon.svg",
+      "bytes": 328,
+      "sha256": "d19a590f3639b08b5fe1ed0384d333751d8b3bd97d1a6cfcb7e1889f4be9a722"
+    }
+  ]
+}
