@@ -4,7 +4,7 @@ import {
   normalizeLang,
   normalizeTheme,
   t,
-} from './i18n.js?v=723ae7263f';
+} from './i18n.js?v=16228a285b';
 
 const CONFIG = Object.assign(
   {
@@ -127,8 +127,8 @@ function loc(rec, base) {
   if (!rec) return '';
   const s = rec[base + 'S'];
   const v = rec[base];
-  if (state.lang === 'zh-Hant') return s || v || '';
-  return v || s || '';
+  if (state.lang === 'zh-Hant') return v || s || '';
+  return s || v || '';
 }
 
 function missingZh(rec) {
@@ -237,7 +237,7 @@ function holdersPanel(rec) {
 function linkChip(cat, id) {
   const key = `${cat}:${id}`;
   const entry = state.indexMap.get(key);
-  const name = entry ? (state.lang === 'zh-Hant' ? entry.nameS || entry.name : entry.nameS || entry.name) : String(id);
+  const name = entry ? (state.lang === 'zh-Hant' ? entry.name || entry.nameS : entry.nameS || entry.name) : String(id);
   return h('a', { class: 'link-chip', href: pathFor(cat, id) },
     entry && entry.icon ? imgBlock(entry.icon, '', '') : null,
     h('span', null, name));
@@ -298,8 +298,8 @@ function extrasPanel(cat, rec) {
           h('dd', null,
             h('div', { class: 'value-list' },
               branch.icon ? imgBlock(branch.icon, '', '') : null,
-              h('strong', null, state.lang === 'zh-Hant' ? branch.nameS || branch.name : branch.name || branch.nameS)),
-            branch.desc ? h('p', { class: 'empty-note', style: 'margin-top:4px' }, state.lang === 'zh-Hant' ? branch.descS || branch.desc : branch.desc) : null))))));
+              h('strong', null, state.lang === 'zh-Hant' ? branch.name || branch.nameS : branch.nameS || branch.name)),
+            branch.desc ? h('p', { class: 'empty-note', style: 'margin-top:4px' }, state.lang === 'zh-Hant' ? branch.desc || branch.descS : branch.descS || branch.desc) : null))))));
   }
   if ((cat === 'equipment' || cat === 'cards') && Array.isArray(rec.bonuses) && rec.bonuses.length) {
     blocks.push(h('div', { class: 'relation-group' },
@@ -417,7 +417,7 @@ function usedCard(entry) {
   return h('a', { class: 'used-card', href: pathFor(entry.cat, entry.id) },
     imgBlock(entry.icon || entry.image, '', ''),
     h('span', { class: 'used-text' },
-      h('span', { class: 'used-name' }, state.lang === 'zh-Hant' ? entry.nameS || entry.name : entry.nameS || entry.name),
+      h('span', { class: 'used-name' }, state.lang === 'zh-Hant' ? entry.name || entry.nameS : entry.nameS || entry.name),
       h('span', { class: 'used-meta' }, catLabel(entry.cat))),
     h('span', { class: 'used-holders' }, t(state.lang, 'wiki.holderCount', { n: entry.holders.length })));
 }
@@ -473,7 +473,7 @@ function renderHome(view) {
 }
 
 function cardForEntry(entry) {
-  const name = state.lang === 'zh-Hant' ? entry.nameS || entry.name : entry.nameS || entry.name;
+  const name = state.lang === 'zh-Hant' ? entry.name || entry.nameS : entry.nameS || entry.name;
   const art = entry.image || entry.icon || null;
   if (entry.cat === 'cards') {
     return h('a', { class: 'wiki-card card-art', href: pathFor(entry.cat, entry.id) },
@@ -504,7 +504,7 @@ function sortEntries(list) {
   const collator = new Intl.Collator(state.lang === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans', { numeric: true, sensitivity: 'base' });
   const arr = list.slice();
   if (key === 'id') arr.sort((a, b) => collator.compare(String(a.id), String(b.id)));
-  else arr.sort((a, b) => collator.compare(a.nameS || a.name || '', b.nameS || b.name || '') || collator.compare(String(a.id), String(b.id)));
+  else arr.sort((a, b) => collator.compare(state.lang === 'zh-Hant' ? (a.name || a.nameS || '') : (a.nameS || a.name || ''), state.lang === 'zh-Hant' ? (b.name || b.nameS || '') : (b.nameS || b.name || '')) || collator.compare(String(a.id), String(b.id)));
   return arr;
 }
 
