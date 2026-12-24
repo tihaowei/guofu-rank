@@ -6,11 +6,12 @@
     "version": "20261224d",
     "main": "http://45.207.215.237:3002/build/main-BNOcv2PN.hzd7813b31p31.js?v=20261224d",
     "soul": "http://45.207.215.237:3002/build/soul_linker-DllBVIRO.hz46299086e.js?v=20261224d",
+    "officialNames": 2343,
     "public": true
   },
   "notes": {
-    "zh": "数据由官方公开静态模块与资源清单抽取；官方字段缺失时保留英文并标注，不进行机器翻译。",
-    "en": "Extracted from official public static modules and the asset manifest. Missing official Chinese text stays English."
+    "zh": "数据由官方公开静态模块与资源清单抽取；名称优先使用客户端内置官方繁体中文名表，未覆盖条目保留原文并标注「官方未译」，不进行机器翻译。",
+    "en": "Extracted from official public static modules and the asset manifest. Names prefer the client's built-in official zh-Hant table; uncovered names stay as-is and are marked untranslated, without machine translation."
   },
   "categories": {
     "jobs": {

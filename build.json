@@ -1,6 +1,6 @@
 {
-  "version": "7d7c4d8ff1",
-  "builtAt": "2026-12-24T16:38:34Z",
+  "version": "d9af7f0f61",
+  "builtAt": "2026-12-24T22:22:56Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
   "wiki": {
@@ -23,34 +23,34 @@
       "skills": 60
     },
     "files": 3420,
-    "bytes": 25884049,
-    "sha256": "df7118ad9fd685d15e8a6fa6ada09a33e622bf811b0a65fa91d5dbabc85ff2b9"
+    "bytes": 26104285,
+    "sha256": "d4dd313faa35b787adf4062897a3326d146dda93d7a09f3cd01e3a0129ec6f4a"
   },
   "files": [
     {
       "path": "index.html",
-      "bytes": 7835,
-      "sha256": "1204d0943d3aab74cfae188f4561918245c26f1f95568c61224192309bad4b9d"
+      "bytes": 7920,
+      "sha256": "9cac0554b5b30b111ab1368aa4b87041862b8f48732ecefc9ba6755046e3f71a"
     },
     {
       "path": "styles.css",
-      "bytes": 33450,
-      "sha256": "81df9e600d24fa2753336593a2c045d289106f5eee349d333517c8e21c5e80e7"
+      "bytes": 39014,
+      "sha256": "6aa1b207e7026f90e150ea5fda9e9081b480063f9940e640def01c2ed59b187b"
     },
     {
       "path": "app.js",
-      "bytes": 82611,
-      "sha256": "b3035f92168003fd06f3ba43c5ea8518c501777c3300b0a4176eef6b655cf8bb"
+      "bytes": 83525,
+      "sha256": "2af2c94be5b53abfd9fcbb6a41f146a0d56b7b73c171d9a3235cf6edfb036c36"
     },
     {
       "path": "i18n.js",
-      "bytes": 32915,
-      "sha256": "8694f19841abc503bddfb58ee6ec55beb257235c7a0b7d8a741240447eae4948"
+      "bytes": 32897,
+      "sha256": "76db1512eb0f822c78b9cb181ff6a4edfed9bc7a38328a643b4ba9e7df10a6e3"
     },
     {
       "path": "wiki.html",
       "bytes": 3264,
-      "sha256": "0b87c8a8c57f2587964cad93a5b1be4c96567138f53a6d1bba09ae03b5e60c19"
+      "sha256": "e949fe0458d9b58c737eb9c2febfa600782b2d57ba5cf151810a8ce97580e6dd"
     },
     {
       "path": "wiki.css",
@@ -59,8 +59,8 @@
     },
     {
       "path": "wiki.js",
-      "bytes": 32131,
-      "sha256": "a63beed9ccafab9bb2075efc7391925941b96f5306e3835021332061f53f1094"
+      "bytes": 32107,
+      "sha256": "95fc6771abacf4620b0b299e6246cdb74991c35c4a90e6e2a3498e74747cffc4"
     },
     {
       "path": "config.js",

@@ -4,7 +4,7 @@ import {
   normalizeLang,
   normalizeTheme,
   t,
-} from './i18n.js?v=7d7c4d8ff1';
+} from './i18n.js?v=d9af7f0f61';
 
 const CONFIG = Object.assign(
   {
@@ -133,8 +133,7 @@ function loc(rec, base) {
 
 function missingZh(rec) {
   if (!rec) return false;
-  const hasEn = rec.en && rec.en !== rec.name;
-  return !rec.nameS && !!rec.en && (hasEn || /[A-Za-z]/.test(String(rec.name || '')));
+  return !/[\u3400-\u9fff]/.test(String(rec.name || '')) && !/[\u3400-\u9fff]/.test(String(rec.nameS || ''));
 }
 
 function flagLabel(flag) {
