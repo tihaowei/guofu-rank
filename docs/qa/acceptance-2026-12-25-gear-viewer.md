@@ -7,7 +7,7 @@
 - 生产构建版本：`7d7c4d8ff1`
 - 构建命令：`python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev`
 - 构建输出：`files=11 wikiFiles=3420 wikiBytes=25884049`（日志 `docs/qa/prod-build-gear.log`）
-- 线上发布：`gh-pages` commit `dd9192468af2cd7d6d1711146e5e222aa854da9f`；`main` 发布提交 `__MAIN_COMMIT__`
+- 线上发布：`gh-pages` commit `dd9192468af2cd7d6d1711146e5e222aa854da9f`；`main` 发布提交 `258e39bf216758ab5e88b2c675b8aa563da00fc0`（源码、文档、QA 记录与 `data/wiki/`；其后仅补记本验收提交与部署日志）
 - 线上验收：188 项，失败 0；日志 `docs/qa/live-browser-gear.log`
 
 ## 数据
