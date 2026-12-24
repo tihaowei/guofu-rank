@@ -1,0 +1,20 @@
+LIVE_BROWSER QA 2026-12-24
+URL: https://tihaowei.github.io/guofu-rank/
+PASS live.rows_30 30
+PASS live.title RO-Guofu · 实时榜单
+PASS live.total_text 共 106 名玩家
+PASS live.build_version 版本 1fd76bb4b5
+PASS live.cat_tabs_10 10
+PASS live.all_10_cats_rows [('power', 30, True), ('kafra', 30, True), ('level', 30, True), ('job', 30, True), ('stage', 30, True), ('kills', 30, True), ('tower', 30, True), ('onlineD', 30, True), ('onlineW', 30, True), ('online', 30, True)]
+PASS live.job_options_11 11
+PASS live.all_11_jobs_no_error [('swordsman', 29), ('archer', 4), ('thief', 30), ('mage', 1), ('acolyte', 4), ('ninja', 0), ('gunslinger', 0), ('taekwon', 0), ('merchant', 1), ('super_novice', 0)]
+PASS live.refresh_ok 2026-12-24 15:48:33
+PASS live.lang_hant zh-Hant
+PASS live.lang_brand RO倖存者 · 即時榜單
+PASS live.theme_dark dark
+PASS live.no_direct_upstream []
+PASS live.relay_requests 28
+PASS live.console_errors []
+PASS live.mobile_no_overflow 0
+PASS live.mobile_rows 30
+CHECKS=17 FAILS=0
