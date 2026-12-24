@@ -12,7 +12,7 @@ import {
   jobLabel,
   isCat,
   isJobFilter,
-} from './i18n.js?v=24fd2291de';
+} from './i18n.js?v=7d7c4d8ff1';
 
 const CONFIG = Object.assign(
   {
@@ -88,6 +88,7 @@ const state = {
     timeoutId: null,
     returnFocus: null,
     renderedPlayer: null,
+    gearSlot: null,
   },
 };
 
@@ -1172,6 +1173,374 @@ function buildOverviewSection(raw) {
   return section;
 }
 
+const GEAR_SLOT_ORDER = [
+  'head_top', 'head_mid', 'head_low', 'armor', 'garment', 'weapon', 'shield', 'shoes', 'acc1', 'acc2',
+];
+const GEAR_BASE_ORDER = ['atk', 'matk', 'def', 'wlv', 'elv'];
+const GEAR_PERCENT_STATS = new Set(['cd', 'crit', 'flee', 'area', 'spd', 'pierce', 'skill']);
+const gearLookup = {
+  version: null,
+  status: 'idle',
+  data: null,
+  error: null,
+  promise: null,
+};
+
+function gearBuildVersion() {
+  return D.metaVersion && D.metaVersion.content ? D.metaVersion.content : 'dev';
+}
+
+function gearLookupReady() {
+  return gearLookup.version === gearBuildVersion() && gearLookup.status === 'ready' && isPlainObject(gearLookup.data)
+    ? gearLookup.data
+    : null;
+}
+
+function ensureGearLookup() {
+  const version = gearBuildVersion();
+  if (gearLookup.version === version && gearLookup.status === 'ready' && gearLookup.data) {
+    return Promise.resolve(gearLookup.data);
+  }
+  if (gearLookup.version === version && gearLookup.status === 'loading' && gearLookup.promise) {
+    return gearLookup.promise;
+  }
+  gearLookup.version = version;
+  gearLookup.status = 'loading';
+  gearLookup.error = null;
+  gearLookup.data = null;
+  const url = `./data/wiki/gear-lookup.json?v=${encodeURIComponent(version)}`;
+  gearLookup.promise = fetch(url, { cache: 'no-store' })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then((data) => {
+      if (!isPlainObject(data) || !isPlainObject(data.equipment) || !isPlainObject(data.cards) || !isPlainObject(data.skills)) {
+        throw new Error('invalid gear lookup');
+      }
+      if (gearLookup.version === version) {
+        gearLookup.status = 'ready';
+        gearLookup.data = data;
+        gearLookup.promise = null;
+      }
+      return data;
+    })
+    .catch((error) => {
+      if (gearLookup.version === version) {
+        gearLookup.status = 'error';
+        gearLookup.error = error;
+        gearLookup.data = null;
+        gearLookup.promise = null;
+      }
+      throw error;
+    });
+  return gearLookup.promise;
+}
+
+function loadGearLookupForDrawer() {
+  const d = state.drawer;
+  if (!d.open || d.kind !== 'full' || !isPlainObject(d.data)) return;
+  const version = gearBuildVersion();
+  if (gearLookup.version === version && (gearLookup.status === 'ready' || gearLookup.status === 'error')) return;
+  const player = d.player;
+  ensureGearLookup().then(() => {
+    if (!state.drawer.open || state.drawer.player !== player || state.drawer.kind !== 'full') return;
+    updateGearSectionInPlace();
+  }).catch(() => {
+    if (!state.drawer.open || state.drawer.player !== player || state.drawer.kind !== 'full') return;
+    updateGearSectionInPlace();
+  });
+}
+
+function updateGearSectionInPlace() {
+  const d = state.drawer;
+  if (!D.drawerBody || !d.open || d.kind !== 'full' || !isPlainObject(d.data) || !isPlainObject(d.data.p)) return;
+  const old = D.drawerBody.querySelector('[data-section="gear"]');
+  if (!old) return;
+  const active = document.activeElement;
+  const focusSlot = active && old.contains(active) && active.dataset ? active.dataset.gearSlot : null;
+  const fresh = buildGearSection(d.data.p);
+  old.replaceWith(fresh);
+  if (focusSlot) {
+    for (const button of fresh.querySelectorAll('.gear-slot-card')) {
+      if (button.dataset.gearSlot === focusSlot) {
+        button.focus({ preventScroll: true });
+        break;
+      }
+    }
+  }
+}
+
+function retryGearLookup() {
+  gearLookup.version = null;
+  gearLookup.status = 'idle';
+  gearLookup.error = null;
+  gearLookup.data = null;
+  gearLookup.promise = null;
+  updateGearSectionInPlace();
+  loadGearLookupForDrawer();
+}
+
+function gearHasChinese(text) {
+  return typeof text === 'string' && /[\u3400-\u9fff]/.test(text);
+}
+
+function gearName(record) {
+  if (!isPlainObject(record)) return '';
+  if (state.lang === 'zh-Hant') return record.name || record.nameS || record.en || '';
+  return record.nameS || record.name || record.en || '';
+}
+
+function gearQualityName(value) {
+  if (value === null || value === undefined || value === '') return t(state.lang, 'field.missing');
+  const key = `gear.quality.${String(value)}`;
+  return hasKey(state.lang, key) ? t(state.lang, key) : String(value);
+}
+
+function gearPercent(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return `${Math.round(n * 10000) / 100}%`;
+}
+
+function gearNumber(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return Number.isInteger(n) ? numberFormatter.format(n) : String(Math.round(n * 100) / 100);
+}
+
+function appendGearAffixes(parent, entry, lookup) {
+  const lang = state.lang;
+  if (!fieldPresent(entry, 'affixes')) {
+    parent.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
+    return;
+  }
+  if (!Array.isArray(entry.affixes)) {
+    parent.appendChild(rawNode(entry.affixes));
+    return;
+  }
+  if (entry.affixes.length === 0) {
+    parent.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
+    return;
+  }
+  const ul = h('ul', 'gear-affix-list');
+  for (const affix of entry.affixes) {
+    const li = h('li', 'gear-affix');
+    if (!isPlainObject(affix) || !fieldPresent(affix, 'stat')) {
+      li.appendChild(rawNode(affix));
+      ul.appendChild(li);
+      continue;
+    }
+    const stat = String(affix.stat);
+    let label;
+    if (stat === 'skill' && affix.skill) {
+      const skill = lookup && lookup.skills ? lookup.skills[String(affix.skill)] : null;
+      const skillName = skill ? gearName(skill) : String(affix.skill);
+      label = t(lang, 'gear.affix.skillNamed', { skill: skillName });
+    } else if (hasKey(lang, `stat.${stat}`)) {
+      label = statLabel(stat);
+    } else if (hasKey(lang, `gear.stat.${stat}`)) {
+      label = t(lang, `gear.stat.${stat}`);
+    } else {
+      label = stat;
+    }
+    li.appendChild(h('span', 'gear-affix-label', label));
+    const value = Number(affix.value);
+    if (Number.isFinite(value)) {
+      const text = GEAR_PERCENT_STATS.has(stat) ? `+${gearPercent(value)}` : `+${gearNumber(value)}`;
+      li.appendChild(h('span', 'gear-affix-value', text));
+    } else {
+      li.appendChild(document.createTextNode(': '));
+      li.appendChild(rawNode(affix.value));
+    }
+    ul.appendChild(li);
+  }
+  parent.appendChild(ul);
+}
+
+function appendGearCards(parent, entry, lookup) {
+  const lang = state.lang;
+  if (!fieldPresent(entry, 'cards')) {
+    parent.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
+    return;
+  }
+  if (!Array.isArray(entry.cards)) {
+    parent.appendChild(rawNode(entry.cards));
+    return;
+  }
+  const cards = entry.cards.filter((item) => item !== null && item !== undefined && item !== '');
+  if (cards.length === 0) {
+    parent.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
+    return;
+  }
+  const ul = h('ul', 'gear-card-list');
+  for (const card of cards) {
+    const li = h('li', 'gear-card');
+    let base = null;
+    if (typeof card === 'number' || (typeof card === 'string' && /^\d+$/.test(card))) {
+      const number = Number(card);
+      if (Number.isFinite(number) && number > 0) base = String(number % 10000);
+    }
+    const record = base && lookup && lookup.cards ? lookup.cards[base] : null;
+    if (record) {
+      const thumb = record.thumb || record.image;
+      if (thumb) {
+        const img = document.createElement('img');
+        img.className = 'gear-card-thumb';
+        img.src = `./data/wiki/${thumb}`;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        li.appendChild(img);
+      }
+      const body = h('div', 'gear-card-body');
+      const link = h('a', 'gear-card-name', gearName(record));
+      link.href = `wiki.html#wiki/cards/${encodeURIComponent(base)}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      body.appendChild(link);
+      const meta = h('div', 'gear-card-meta');
+      meta.appendChild(h('span', 'gear-id', `#${base}`));
+      if (!gearHasChinese(record.name) && !gearHasChinese(record.nameS)) {
+        meta.appendChild(h('span', 'gear-note', t(lang, 'wiki.notPublished')));
+      }
+      body.appendChild(meta);
+      li.appendChild(body);
+    } else {
+      li.appendChild(h('span', 'gear-card-name', `#${card}`));
+      if (base) li.appendChild(h('span', 'gear-note', t(lang, 'gear.unknown')));
+    }
+    ul.appendChild(li);
+  }
+  parent.appendChild(ul);
+}
+
+function renderGearDetail(container, entry, lookup) {
+  const lang = state.lang;
+  container.replaceChildren();
+  if (!entry) {
+    container.appendChild(h('p', 'gear-hint', t(lang, 'gear.selectHint')));
+    return;
+  }
+  if (!isPlainObject(entry)) {
+    container.appendChild(rawNode(entry));
+    return;
+  }
+  const id = fieldPresent(entry, 'itemId') ? String(entry.itemId) : '';
+  const item = id && lookup && lookup.equipment ? lookup.equipment[id] || null : null;
+  const head = h('div', 'gear-detail-head');
+  const icon = h('div', 'gear-detail-icon');
+  if (item && item.icon) {
+    const img = document.createElement('img');
+    img.src = `./data/wiki/${item.icon}`;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    icon.appendChild(img);
+  } else {
+    icon.classList.add('is-placeholder');
+    icon.textContent = item ? '?' : '—';
+  }
+  head.appendChild(icon);
+
+  const titles = h('div', 'gear-detail-titles');
+  const displayName = item ? gearName(item) : (id ? `#${id}` : t(lang, 'field.missing'));
+  titles.appendChild(h('div', 'gear-detail-name', displayName));
+  if (item && item.en && item.en !== displayName) titles.appendChild(h('div', 'gear-detail-en', item.en));
+  const badges = h('div', 'gear-badges');
+  if (id) badges.appendChild(h('span', 'gear-id', `#${id}`));
+  if (item && !gearHasChinese(item.name) && !gearHasChinese(item.nameS)) {
+    badges.appendChild(h('span', 'gear-note', t(lang, 'wiki.notPublished')));
+  }
+  if (!item) badges.appendChild(h('span', 'gear-note', t(lang, 'gear.unknown')));
+  titles.appendChild(badges);
+  if (!item && id) titles.appendChild(h('p', 'gear-hint', t(lang, 'gear.unknownHint')));
+  head.appendChild(titles);
+  container.appendChild(head);
+
+  const dl = h('dl', 'kv-list');
+  appendFieldRow(dl, fieldLabel('slot'), entry.slot, {
+    present: fieldPresent(entry, 'slot'),
+    formatter: (dd, value) => { dd.textContent = slotLabel(String(value)); },
+  });
+  for (const key of ['refine', 'quality', 'star', 'ilvl', 'tier']) {
+    if (key === 'quality') {
+      appendFieldRow(dl, fieldLabel('quality'), entry.quality, {
+        present: fieldPresent(entry, 'quality'),
+        formatter: (dd, value) => { dd.textContent = gearQualityName(value); },
+      });
+    } else {
+      appendKnownOrMissing(dl, fieldLabel(key), entry, key, { numeric: true });
+    }
+  }
+  container.appendChild(dl);
+
+  const baseBlock = h('div', 'gear-block');
+  baseBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.baseStats')));
+  const base = item && isPlainObject(item.base) ? item.base : null;
+  if (!base || Object.keys(base).length === 0) {
+    baseBlock.appendChild(h('p', 'field-empty', t(lang, 'gear.noBaseStats')));
+  } else {
+    const baseList = h('dl', 'kv-list');
+    const seen = new Set();
+    for (const key of GEAR_BASE_ORDER) {
+      if (!fieldPresent(base, key)) continue;
+      seen.add(key);
+      const label = (key === 'wlv' || key === 'elv') ? t(lang, `gear.base.${key}`) : statLabel(key);
+      appendFieldRow(baseList, label, base[key], { present: true, numeric: true });
+    }
+    for (const [key, value] of Object.entries(base)) {
+      if (!seen.has(key)) appendFieldRow(baseList, key, value, { present: true });
+    }
+    baseBlock.appendChild(baseList);
+  }
+  container.appendChild(baseBlock);
+
+  const affixBlock = h('div', 'gear-block');
+  affixBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.affixesTitle')));
+  appendGearAffixes(affixBlock, entry, lookup);
+  container.appendChild(affixBlock);
+
+  const cardBlock = h('div', 'gear-block');
+  cardBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.cardsTitle')));
+  appendGearCards(cardBlock, entry, lookup);
+  container.appendChild(cardBlock);
+
+  if (item) {
+    const desc = state.lang === 'zh-Hant'
+      ? (item.desc || item.descS || '')
+      : (item.descS || item.desc || '');
+    if (desc) {
+      const descBlock = h('div', 'gear-block');
+      descBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.description')));
+      descBlock.appendChild(h('p', 'gear-desc', desc));
+      container.appendChild(descBlock);
+    }
+    if (Array.isArray(item.jobs) && item.jobs.length > 0) {
+      const jobsBlock = h('div', 'gear-block');
+      jobsBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.jobs')));
+      const ul = h('ul', 'pill-list');
+      for (const job of item.jobs) ul.appendChild(h('li', 'pill', jobLabel(lang, String(job))));
+      jobsBlock.appendChild(ul);
+      container.appendChild(jobsBlock);
+    }
+    if (Array.isArray(item.flags) && item.flags.length > 0) {
+      const flagsBlock = h('div', 'gear-block');
+      flagsBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.flags')));
+      const ul = h('ul', 'pill-list');
+      for (const flag of item.flags) ul.appendChild(h('li', 'pill', String(flag)));
+      flagsBlock.appendChild(ul);
+      container.appendChild(flagsBlock);
+    }
+    const link = h('a', 'gear-wiki-link', `${t(lang, 'gear.viewWiki')} ↗`);
+    link.href = `wiki.html#wiki/equipment/${encodeURIComponent(id)}`;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    container.appendChild(link);
+  }
+  appendDetails(container, t(lang, 'gear.rawFallback'), entry);
+}
+
 function buildGearSection(p) {
   const lang = state.lang;
   const section = makeDrawerSection('gear');
@@ -1188,40 +1557,118 @@ function buildGearSection(p) {
     return section;
   }
 
-  const list = h('ul', 'gear-list');
+  const lookup = gearLookupReady();
+  const viewer = h('div', 'gear-viewer');
+  section.appendChild(viewer);
+  if (!lookup) {
+    const box = h('div', 'gear-state');
+    if (gearLookup.version === gearBuildVersion() && gearLookup.status === 'error') {
+      box.appendChild(h('p', 'gear-state-text', t(lang, 'gear.loadError')));
+      const retry = h('button', 'retry-btn', t(lang, 'gear.retry'));
+      retry.type = 'button';
+      retry.addEventListener('click', () => retryGearLookup());
+      box.appendChild(retry);
+    } else {
+      box.appendChild(h('p', 'gear-state-text', t(lang, 'gear.loading')));
+    }
+    viewer.appendChild(box);
+    appendDetails(section, t(lang, 'gear.rawFallback'), p.gear);
+    return section;
+  }
+
+  const bySlot = new Map();
+  const extras = [];
   for (const entry of p.gear) {
-    const li = h('li', 'gear-item');
     if (!isPlainObject(entry)) {
-      li.appendChild(rawNode(entry));
-      list.appendChild(li);
+      extras.push(entry);
       continue;
     }
-    const head = h('div', 'gear-head');
-    if (fieldPresent(entry, 'slot')) {
-      head.appendChild(h('span', 'gear-slot', slotLabel(String(entry.slot))));
-    } else {
-      head.appendChild(h('span', 'gear-slot', t(lang, 'field.missing')));
-    }
-    const idText = h('span', 'gear-item-id');
-    idText.appendChild(document.createTextNode(`${t(lang, 'field.itemId')} `));
-    const idValue = h('span');
-    if (fieldPresent(entry, 'itemId')) appendScalarValue(idValue, entry.itemId);
-    else idValue.textContent = t(lang, 'field.missing');
-    idText.appendChild(idValue);
-    head.appendChild(idText);
-    li.appendChild(head);
-
-    const dl = h('dl', 'kv-list');
-    for (const key of ['refine', 'quality', 'star', 'ilvl', 'tier']) {
-      appendKnownOrMissing(dl, fieldLabel(key), entry, key, { numeric: true });
-    }
-    appendKnownOrMissing(dl, fieldLabel('cards'), entry, 'cards', { formatter: formatCardsValue });
-    appendKnownOrMissing(dl, fieldLabel('affixes'), entry, 'affixes');
-    appendExtraRows(dl, entry, KNOWN_GEAR_KEYS);
-    li.appendChild(dl);
-    list.appendChild(li);
+    const slot = fieldPresent(entry, 'slot') ? String(entry.slot) : '';
+    if (GEAR_SLOT_ORDER.includes(slot) && !bySlot.has(slot)) bySlot.set(slot, entry);
+    else extras.push(entry);
   }
-  section.appendChild(list);
+
+  let selected = state.drawer.gearSlot;
+  if (!selected || !bySlot.has(selected)) selected = GEAR_SLOT_ORDER.find((slot) => bySlot.has(slot)) || null;
+  state.drawer.gearSlot = selected;
+
+  const layout = h('div', 'gear-layout');
+  const grid = h('div', 'gear-grid');
+  grid.setAttribute('role', 'group');
+  grid.setAttribute('aria-label', t(lang, 'gear.slots'));
+  const detail = h('div', 'gear-detail');
+
+  for (const slot of GEAR_SLOT_ORDER) {
+    const entry = bySlot.get(slot) || null;
+    const button = h('button', 'gear-slot-card');
+    button.type = 'button';
+    button.dataset.gearSlot = slot;
+    const isSelected = Boolean(entry) && slot === selected;
+    button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    if (isSelected) button.classList.add('is-selected');
+    if (!entry) {
+      button.classList.add('is-empty');
+      button.disabled = true;
+    }
+
+    const icon = h('span', 'gear-slot-icon');
+    let record = null;
+    let id = '';
+    if (entry) {
+      id = fieldPresent(entry, 'itemId') ? String(entry.itemId) : '';
+      record = id && lookup.equipment ? lookup.equipment[id] || null : null;
+      if (record && record.icon) {
+        const img = document.createElement('img');
+        img.src = `./data/wiki/${record.icon}`;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        icon.appendChild(img);
+      } else {
+        icon.classList.add('is-placeholder');
+        icon.textContent = record ? '?' : '—';
+      }
+    } else {
+      icon.classList.add('is-placeholder');
+      icon.textContent = '—';
+    }
+    button.appendChild(icon);
+
+    const text = h('span', 'gear-slot-text');
+    text.appendChild(h('span', 'gear-slot-label', slotLabel(slot)));
+    let nameText;
+    if (!entry) nameText = t(lang, 'gear.emptySlot');
+    else if (record) nameText = gearName(record);
+    else nameText = id ? `#${id}` : t(lang, 'field.missing');
+    text.appendChild(h('span', 'gear-slot-name', nameText));
+    if (entry) {
+      const meta = [];
+      if (fieldPresent(entry, 'refine') && Number(entry.refine) > 0) meta.push(`+${entry.refine}`);
+      if (fieldPresent(entry, 'quality')) meta.push(gearQualityName(entry.quality));
+      if (meta.length > 0) text.appendChild(h('span', 'gear-slot-meta', meta.join(' · ')));
+      if (!record && id) text.appendChild(h('span', 'gear-note', t(lang, 'gear.unknown')));
+    }
+    button.appendChild(text);
+    if (entry) {
+      button.addEventListener('click', () => {
+        state.drawer.gearSlot = slot;
+        for (const item of grid.querySelectorAll('.gear-slot-card')) {
+          const on = item.dataset.gearSlot === slot;
+          item.classList.toggle('is-selected', on);
+          item.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+        renderGearDetail(detail, entry, lookup);
+      });
+    }
+    grid.appendChild(button);
+  }
+
+  renderGearDetail(detail, selected ? bySlot.get(selected) : null, lookup);
+  layout.appendChild(grid);
+  layout.appendChild(detail);
+  viewer.appendChild(layout);
+  if (extras.length > 0) appendDetails(section, t(lang, 'gear.rawFallback'), extras);
+  appendDetails(section, t(lang, 'gear.rawFallback'), p.gear);
   return section;
 }
 
@@ -1476,6 +1923,7 @@ function renderDrawer() {
   if (samePlayer) D.drawerBody.scrollTop = previousScroll;
   else D.drawerBody.scrollTop = 0;
   d.renderedPlayer = d.player;
+  if (d.kind === 'full' && isPlainObject(d.data)) loadGearLookupForDrawer();
   if (focusWasInBody) D.drawerClose.focus({ preventScroll: true });
 }
 
@@ -1549,6 +1997,7 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
     d.loadedAt = null;
     d.loading = false;
     d.renderedPlayer = null;
+    d.gearSlot = null;
   } else {
     d.open = true;
     d.player = name;
@@ -1561,6 +2010,7 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
     d.loadedAt = null;
     d.loading = false;
     d.renderedPlayer = null;
+    d.gearSlot = null;
     d.returnFocus = trigger || findPlayerTrigger(name) || D.rankPanel;
     setBackgroundInert(true);
     D.drawerLayer.hidden = false;
@@ -1605,6 +2055,7 @@ function closeDrawer({ updateUrl = true, restoreFocus = true, silent = false } =
   d.notice = null;
   d.loadedAt = null;
   d.renderedPlayer = null;
+  d.gearSlot = null;
   d.returnFocus = null;
   if (D.drawerLayer) D.drawerLayer.hidden = true;
   if (D.drawerBody) D.drawerBody.replaceChildren();
