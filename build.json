@@ -1,28 +1,28 @@
 {
-  "version": "1fd76bb4b5",
-  "builtAt": "2026-12-24T07:41:47Z",
+  "version": "1716c9e60e",
+  "builtAt": "2026-12-24T08:37:05Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
   "files": [
     {
       "path": "index.html",
-      "bytes": 5932,
-      "sha256": "4b71c6889a60828e1ae254574aa870ca9596396ebf9004615326bcc66f06d42c"
+      "bytes": 7617,
+      "sha256": "66bc23832f92129dfedfa2d0919f3b7c674b3f694e137ff4a678cf37549e9adf"
     },
     {
       "path": "styles.css",
-      "bytes": 17663,
-      "sha256": "3af76b45f8873fabb418c198291ed1e35a9afeb3688a89abc36fb6a5dc84e9a2"
+      "bytes": 26613,
+      "sha256": "af9a763769c0bbcc8d6ee5721eeba1fb782cc2b2961d2d0b3d9ab67849eaaa84"
     },
     {
       "path": "app.js",
-      "bytes": 25656,
-      "sha256": "b2d3199abb511855d037e01fc4045effd7e79ae41596a2be6d0c39c2cb54ea00"
+      "bytes": 60746,
+      "sha256": "774cb1af9f23c1713bd27711c49da7c2ac84d659ad509386cde9857616774eb7"
     },
     {
       "path": "i18n.js",
-      "bytes": 11521,
-      "sha256": "514e636cde3c14c213436521a29a3778eb270d240e9e6f4e351f8ae07a613f3f"
+      "bytes": 21319,
+      "sha256": "3883b535d00ba17a932c57693eb3846b76b1f3b640dbd559f07c6c2c206f8023"
     },
     {
       "path": "config.js",

@@ -6,12 +6,13 @@ import {
   normalizeLang,
   normalizeTheme,
   t,
+  hasKey,
   catLabel,
   catDesc,
   jobLabel,
   isCat,
   isJobFilter,
-} from './i18n.js?v=1fd76bb4b5';
+} from './i18n.js?v=1716c9e60e';
 
 const CONFIG = Object.assign(
   {
@@ -30,6 +31,9 @@ const REQUEST_TIMEOUT_MS = Number.isFinite(Number(CONFIG.requestTimeoutMs)) && N
 const FRESH_WINDOW_MS = 60000;
 const MAX_ROWS = 30;
 const SKELETON_ROWS = 8;
+const INSPECT_CACHE_MS = 15000;
+const PLAYER_NAME_MAX = 128;
+const inspectCache = new Map();
 
 const STORAGE_KEYS = Object.freeze({
   lang: 'roguofu.lang',
@@ -67,6 +71,22 @@ const state = {
   seq: 0,
   controller: null,
   timeoutId: null,
+  drawer: {
+    open: false,
+    player: null,
+    kind: null,
+    data: null,
+    emptyRaw: null,
+    loading: false,
+    error: null,
+    notice: null,
+    loadedAt: null,
+    seq: 0,
+    controller: null,
+    timeoutId: null,
+    returnFocus: null,
+    renderedPlayer: null,
+  },
 };
 
 const D = Object.create(null);
@@ -98,7 +118,10 @@ const DOM_IDS = [
   'rankPanel', 'notice', 'rankTable', 'tableCaption',
   'thRank', 'thPlayer', 'thJob', 'thValue', 'thExtra',
   'rankBody', 'statePanel', 'capNote', 'shownNote', 'liveRegion',
-  'footerSource', 'buildVersion',
+  'footerSource', 'buildVersion', 'main',
+  'drawerLayer', 'drawerBackdrop', 'playerDrawer', 'drawerKicker', 'drawerTitle',
+  'drawerSubtitle', 'drawerClose', 'drawerUpdated', 'drawerRefresh', 'drawerRefreshLabel',
+  'drawerBody', 'drawerLive',
 ];
 
 function h(tag, className, text) {
@@ -124,6 +147,18 @@ function toFiniteNumber(value) {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function fieldPresent(obj, key) {
+  if (!isPlainObject(obj)) return false;
+  if (!Object.prototype.hasOwnProperty.call(obj, key)) return false;
+  const value = obj[key];
+  if (value === null || value === undefined) return false;
+  return !(typeof value === 'string' && value === '');
 }
 
 function fmtInt(value) {
@@ -259,24 +294,40 @@ function buildControls() {
   D.themeSelect.replaceChildren(themeFragment);
 }
 
+function isValidPlayerName(name) {
+  if (typeof name !== 'string') return false;
+  if (name.length === 0 || name.length > PLAYER_NAME_MAX) return false;
+  if (name.trim() === '') return false;
+  return !/[\u0000-\u001f\u007f]/.test(name);
+}
+
 function readInitialQuery() {
   const url = new URL(window.location.href);
   const rawCat = url.searchParams.get('cat');
   const rawJob = url.searchParams.get('job');
-  let invalid = false;
+  const rawPlayer = url.searchParams.get('player');
+  let changed = false;
 
   if (rawCat !== null) {
     if (isCat(rawCat)) state.cat = rawCat;
-    else invalid = true;
+    else {
+      url.searchParams.delete('cat');
+      changed = true;
+    }
   }
   if (rawJob !== null) {
     if (isJobFilter(rawJob)) state.job = rawJob;
-    else invalid = true;
+    else {
+      url.searchParams.delete('job');
+      changed = true;
+    }
+  }
+  if (rawPlayer !== null && !isValidPlayerName(rawPlayer)) {
+    url.searchParams.delete('player');
+    changed = true;
   }
 
-  if (invalid) {
-    url.searchParams.delete('cat');
-    url.searchParams.delete('job');
+  if (changed) {
     const query = url.searchParams.toString();
     window.history.replaceState(window.history.state, '', `${url.pathname}${query ? `?${query}` : ''}${url.hash}`);
   }
@@ -286,6 +337,11 @@ function writeUrl() {
   const url = new URL(window.location.href);
   url.searchParams.set('cat', state.cat);
   url.searchParams.set('job', state.job);
+  if (state.drawer.open && state.drawer.player) {
+    url.searchParams.set('player', state.drawer.player);
+  } else {
+    url.searchParams.delete('player');
+  }
   window.history.replaceState(window.history.state, '', `${url.pathname}?${url.searchParams.toString()}${url.hash}`);
 }
 
@@ -341,6 +397,68 @@ async function requestRank({ cat, job, signal }) {
     throw Object.assign(new Error('bad_rank_shape'), { code: 'bad_rank_shape' });
   }
   return data;
+}
+
+function inspectPayloadKind(data) {
+  if (!isPlainObject(data)) return 'invalid';
+  if (
+    typeof data.name === 'string'
+    && data.name !== ''
+    && isPlainObject(data.look)
+    && isPlainObject(data.p)
+  ) {
+    return 'full';
+  }
+  const hasDetailKeys = Object.prototype.hasOwnProperty.call(data, 'name')
+    || Object.prototype.hasOwnProperty.call(data, 'look')
+    || Object.prototype.hasOwnProperty.call(data, 'p');
+  if (data.ok === true && !hasDetailKeys) return 'empty';
+  return 'invalid';
+}
+
+async function requestInspect(name, { signal } = {}) {
+  if (!isValidPlayerName(name)) {
+    throw Object.assign(new Error('invalid_name'), { code: 'invalid_name' });
+  }
+  if (!RELAY_BASE) {
+    throw Object.assign(new Error('relay_base_missing'), { code: 'relay_base_missing' });
+  }
+  const qs = new URLSearchParams({ name });
+  const res = await fetch(`${RELAY_BASE}/api/inspect?${qs.toString()}`, {
+    method: 'GET',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  if (!res.ok) {
+    let detail = null;
+    try {
+      detail = await res.json();
+    } catch (_) {
+      /* non-JSON error body: keep null */
+    }
+    const retryAfter = parseRetryAfter(res.headers.get('Retry-After'));
+    throw Object.assign(new Error('inspect_request_failed'), {
+      status: res.status,
+      detail,
+      retryAfter,
+    });
+  }
+
+  let data;
+  try {
+    data = await res.json();
+  } catch (cause) {
+    throw Object.assign(new Error('bad_inspect_json'), { code: 'bad_inspect_json', cause });
+  }
+  const kind = inspectPayloadKind(data);
+  if (kind === 'invalid') {
+    throw Object.assign(new Error('bad_inspect_shape'), { code: 'bad_inspect_shape' });
+  }
+  return { kind, data };
 }
 
 function errorMessage(err) {
@@ -517,15 +635,30 @@ function buildDataRow(row, index) {
   tr.appendChild(rankCell);
   if (rankValue !== null && rankValue >= 1 && rankValue <= 3) tr.classList.add('is-top');
 
-  const name = safeRow.name === null || safeRow.name === undefined || safeRow.name === ''
-    ? '—'
+  const rawName = safeRow.name === null || safeRow.name === undefined || safeRow.name === ''
+    ? ''
     : String(safeRow.name);
+  const name = rawName || '—';
   const job = rowJobParts(safeRow);
 
   const playerCell = h('td', 'c-player');
-  const nameSpan = h('span', 'player-name', name);
-  nameSpan.title = name;
-  playerCell.appendChild(nameSpan);
+  if (rawName && isValidPlayerName(rawName)) {
+    tr.dataset.player = rawName;
+    const openButton = h('button', 'player-open');
+    openButton.type = 'button';
+    openButton.dataset.player = rawName;
+    openButton.setAttribute('aria-haspopup', 'dialog');
+    openButton.setAttribute('aria-label', t(state.lang, 'drawer.openLabel', { name: rawName }));
+    openButton.title = rawName;
+    const nameLabel = h('span', 'player-name', rawName);
+    nameLabel.title = rawName;
+    openButton.appendChild(nameLabel);
+    playerCell.appendChild(openButton);
+  } else {
+    const nameSpan = h('span', 'player-name', name);
+    nameSpan.title = name;
+    playerCell.appendChild(nameSpan);
+  }
   const mobileJob = h('span', 'player-job-mobile', job.full);
   mobileJob.title = job.full;
   playerCell.appendChild(mobileJob);
@@ -659,6 +792,900 @@ function renderNotice() {
   D.notice.appendChild(retry);
 }
 
+/* Player detail drawer */
+
+const KNOWN_P_KEYS = new Set([
+  'level', 'jobLevel', 'gs', 'reb', 'job', 'promotion', 'createdAt', 'exp', 'jobExp',
+  'spec', 'specs', 'jobLvOf', 'talents', 'skills', 'stats', 'gear', 'record', 'pet', 'cos',
+]);
+const KNOWN_LOOK_KEYS = new Set(['gender', 'hair', 'hairColor', 'cloth', 'job', 'promotion']);
+const KNOWN_GEAR_KEYS = new Set([
+  'slot', 'itemId', 'cards', 'quality', 'refine', 'star', 'affixes', 'ilvl', 'tier',
+]);
+const KNOWN_RECORD_KEYS = new Set([
+  'bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvpsDefeated',
+]);
+const KNOWN_PET_KEYS = new Set(['id', 'acc']);
+const KNOWN_COS_KEYS = new Set(['head_top', 'head_mid', 'head_low']);
+const KNOWN_ROOT_KEYS = new Set(['name', 'look', 'p']);
+const STAT_ORDER = [
+  'str', 'agi', 'vit', 'int', 'dex', 'luk',
+  'hp', 'sp', 'atk', 'matk', 'def', 'mdef', 'hit', 'flee', 'crit', 'aspd',
+];
+
+function fieldLabel(key) {
+  const dictKey = `field.${key}`;
+  return hasKey(state.lang, dictKey) ? t(state.lang, dictKey) : String(key);
+}
+
+function slotLabel(key) {
+  const dictKey = `slot.${key}`;
+  return hasKey(state.lang, dictKey) ? t(state.lang, dictKey) : String(key);
+}
+
+function statLabel(key) {
+  const dictKey = `stat.${key}`;
+  return hasKey(state.lang, dictKey) ? t(state.lang, dictKey) : String(key);
+}
+
+function appendRawValue(parent, value, depth = 0) {
+  const lang = state.lang;
+  if (value === null) {
+    parent.appendChild(h('span', 'field-empty', t(lang, 'field.none')));
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      parent.appendChild(h('span', 'field-empty', t(lang, 'field.empty')));
+      return;
+    }
+    const simple = value.every((item) => (
+      item === null || ['string', 'number', 'boolean'].includes(typeof item)
+    ));
+    if (simple) {
+      const ul = h('ul', 'pill-list');
+      for (const item of value) {
+        const li = h('li', 'pill');
+        if (item === null) li.textContent = t(lang, 'field.none');
+        else if (typeof item === 'boolean') li.textContent = item ? t(lang, 'boolean.yes') : t(lang, 'boolean.no');
+        else li.textContent = String(item);
+        ul.appendChild(li);
+      }
+      parent.appendChild(ul);
+      return;
+    }
+    const ul = h('ul', 'raw-list');
+    for (const item of value) {
+      const li = h('li');
+      appendRawValue(li, item, depth + 1);
+      ul.appendChild(li);
+    }
+    parent.appendChild(ul);
+    return;
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value);
+    if (entries.length === 0) {
+      parent.appendChild(h('span', 'field-empty', t(lang, 'field.empty')));
+      return;
+    }
+    if (depth >= 6) {
+      parent.appendChild(h('span', 'raw-text', JSON.stringify(value)));
+      return;
+    }
+    const dl = h('dl', 'raw-kv');
+    for (const [key, val] of entries) {
+      const row = h('div', 'raw-row');
+      row.appendChild(h('dt', 'raw-key', key));
+      const dd = h('dd', 'raw-val');
+      appendRawValue(dd, val, depth + 1);
+      row.appendChild(dd);
+      dl.appendChild(row);
+    }
+    parent.appendChild(dl);
+    return;
+  }
+  if (typeof value === 'boolean') {
+    parent.appendChild(h('span', 'raw-text', value ? t(lang, 'boolean.yes') : t(lang, 'boolean.no')));
+    return;
+  }
+  parent.appendChild(h('span', 'raw-text', String(value)));
+}
+
+function rawNode(value) {
+  const wrap = h('span', 'raw-node');
+  appendRawValue(wrap, value, 0);
+  return wrap;
+}
+
+function appendScalarValue(dd, value) {
+  if (dd.childNodes.length > 0) dd.replaceChildren();
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    dd.classList.add('is-number');
+    dd.textContent = Number.isInteger(value) ? numberFormatter.format(value) : String(value);
+    return;
+  }
+  if (typeof value === 'boolean') {
+    dd.textContent = value ? t(state.lang, 'boolean.yes') : t(state.lang, 'boolean.no');
+    return;
+  }
+  if (typeof value === 'string') {
+    dd.textContent = value;
+    return;
+  }
+  if (value === null || value === undefined) {
+    dd.classList.add('is-missing');
+    dd.textContent = t(state.lang, 'field.missing');
+    return;
+  }
+  appendRawValue(dd, value, 0);
+}
+
+function appendFieldRow(dl, label, value, {
+  present = true,
+  numeric = false,
+  formatter = null,
+} = {}) {
+  const row = h('div', 'kv-row');
+  row.appendChild(h('dt', 'kv-key', label));
+  const dd = h('dd', `kv-value${numeric ? ' is-number' : ''}`);
+  if (!present) {
+    dd.classList.add('is-missing');
+    dd.textContent = t(state.lang, 'field.missing');
+  } else if (formatter) {
+    formatter(dd, value);
+  } else {
+    appendScalarValue(dd, value);
+  }
+  row.appendChild(dd);
+  dl.appendChild(row);
+  return dd;
+}
+
+function appendKnownOrMissing(dl, label, obj, key, options = {}) {
+  const present = fieldPresent(obj, key);
+  return appendFieldRow(dl, label, present ? obj[key] : null, Object.assign({ present }, options));
+}
+
+function extrasOf(obj, knownSet) {
+  if (!isPlainObject(obj)) return {};
+  const out = {};
+  for (const key of Object.keys(obj).sort()) {
+    if (!knownSet.has(key)) out[key] = obj[key];
+  }
+  return out;
+}
+
+function appendExtraRows(dl, obj, knownSet) {
+  const extras = extrasOf(obj, knownSet);
+  for (const [key, value] of Object.entries(extras)) {
+    appendFieldRow(dl, key, value);
+  }
+}
+
+function appendDetails(parent, summaryText, value) {
+  const details = h('details', 'drawer-extra');
+  details.appendChild(h('summary', '', summaryText));
+  const body = h('div', 'raw-node');
+  appendRawValue(body, value, 0);
+  details.appendChild(body);
+  parent.appendChild(details);
+  return details;
+}
+
+function makeDrawerSection(id) {
+  const section = h('section', 'drawer-section');
+  section.dataset.section = id;
+  const title = h('h3', 'drawer-section-title', t(state.lang, `drawer.tab.${id}`));
+  title.id = `drawer-sec-${id}`;
+  section.setAttribute('aria-labelledby', title.id);
+  section.appendChild(title);
+  return section;
+}
+
+function formatJobValue(dd, value, gender) {
+  if (typeof value === 'string' || typeof value === 'number') {
+    dd.textContent = jobLabel(state.lang, String(value), gender);
+    return;
+  }
+  appendRawValue(dd, value, 0);
+}
+
+function formatGenderValue(dd, value) {
+  if (value === 'm' || value === 'M') {
+    dd.textContent = t(state.lang, 'gender.m');
+    return;
+  }
+  if (value === 'f' || value === 'F') {
+    dd.textContent = t(state.lang, 'gender.f');
+    return;
+  }
+  appendScalarValue(dd, value);
+}
+
+function formatCosValue(dd, value) {
+  if (value === 0 || value === '0') {
+    dd.textContent = t(state.lang, 'field.none');
+    return;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    dd.classList.add('is-number');
+    dd.textContent = `#${numberFormatter.format(value)}`;
+    return;
+  }
+  appendScalarValue(dd, value);
+}
+
+function formatCardsValue(dd, value) {
+  const lang = state.lang;
+  if (!Array.isArray(value)) {
+    appendScalarValue(dd, value);
+    return;
+  }
+  const cards = value.filter((item) => item !== null && item !== undefined && item !== '');
+  if (cards.length === 0) {
+    dd.appendChild(h('span', 'field-empty', t(lang, 'field.empty')));
+    return;
+  }
+  const ul = h('ul', 'pill-list');
+  for (const card of cards) {
+    const li = h('li', 'pill');
+    if (typeof card === 'number' && Number.isFinite(card)) li.textContent = `#${numberFormatter.format(card)}`;
+    else if (typeof card === 'string') li.textContent = card;
+    else appendRawValue(li, card, 0);
+    ul.appendChild(li);
+  }
+  dd.appendChild(ul);
+}
+
+function formatTalentsValue(dd, value) {
+  const lang = state.lang;
+  if (!isPlainObject(value)) {
+    appendRawValue(dd, value, 0);
+    return;
+  }
+  const entries = Object.entries(value);
+  if (entries.length === 0) {
+    dd.appendChild(h('span', 'field-empty', t(lang, 'field.empty')));
+    return;
+  }
+  const dl = h('dl', 'raw-kv');
+  for (const [id, rank] of entries) {
+    const row = h('div', 'raw-row');
+    row.appendChild(h('dt', 'raw-key', id));
+    const val = h('dd', 'raw-val');
+    if (typeof rank === 'number' || typeof rank === 'string') {
+      val.textContent = t(lang, 'talent.rank', { rank: String(rank) });
+    } else {
+      appendRawValue(val, rank, 0);
+    }
+    row.appendChild(val);
+    dl.appendChild(row);
+  }
+  dd.appendChild(dl);
+}
+
+function buildOverviewSection(raw) {
+  const p = raw.p;
+  const look = raw.look;
+  const gender = look.gender;
+  const section = makeDrawerSection('overview');
+  const dl = h('dl', 'kv-list');
+  appendKnownOrMissing(dl, fieldLabel('name'), raw, 'name');
+  appendKnownOrMissing(dl, fieldLabel('level'), p, 'level');
+  appendKnownOrMissing(dl, fieldLabel('jobLevel'), p, 'jobLevel');
+  appendKnownOrMissing(dl, fieldLabel('gs'), p, 'gs');
+  appendKnownOrMissing(dl, fieldLabel('reb'), p, 'reb');
+
+  const jobPresent = fieldPresent(p, 'job') || fieldPresent(look, 'job');
+  const jobValue = fieldPresent(p, 'job') ? p.job : (fieldPresent(look, 'job') ? look.job : null);
+  appendFieldRow(dl, fieldLabel('job'), jobValue, {
+    present: jobPresent,
+    formatter: (dd, value) => formatJobValue(dd, value, gender),
+  });
+
+  const promoPresent = fieldPresent(p, 'promotion') || fieldPresent(look, 'promotion');
+  const promoValue = fieldPresent(p, 'promotion') ? p.promotion : (fieldPresent(look, 'promotion') ? look.promotion : null);
+  appendFieldRow(dl, fieldLabel('promotion'), promoValue, {
+    present: promoPresent,
+    formatter: (dd, value) => formatJobValue(dd, value, gender),
+  });
+
+  appendKnownOrMissing(dl, fieldLabel('createdAt'), p, 'createdAt');
+  appendKnownOrMissing(dl, fieldLabel('exp'), p, 'exp');
+  appendKnownOrMissing(dl, fieldLabel('jobExp'), p, 'jobExp');
+  section.appendChild(dl);
+
+  const pExtras = extrasOf(p, KNOWN_P_KEYS);
+  if (Object.keys(pExtras).length > 0) {
+    appendDetails(section, t(state.lang, 'field.unknown'), pExtras);
+  }
+  const rootExtras = extrasOf(raw, KNOWN_ROOT_KEYS);
+  if (Object.keys(rootExtras).length > 0) {
+    appendDetails(section, t(state.lang, 'field.unknown'), rootExtras);
+  }
+  return section;
+}
+
+function buildGearSection(p) {
+  const lang = state.lang;
+  const section = makeDrawerSection('gear');
+  if (!fieldPresent(p, 'gear')) {
+    section.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
+    return section;
+  }
+  if (!Array.isArray(p.gear)) {
+    section.appendChild(rawNode(p.gear));
+    return section;
+  }
+  if (p.gear.length === 0) {
+    section.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
+    return section;
+  }
+
+  const list = h('ul', 'gear-list');
+  for (const entry of p.gear) {
+    const li = h('li', 'gear-item');
+    if (!isPlainObject(entry)) {
+      li.appendChild(rawNode(entry));
+      list.appendChild(li);
+      continue;
+    }
+    const head = h('div', 'gear-head');
+    if (fieldPresent(entry, 'slot')) {
+      head.appendChild(h('span', 'gear-slot', slotLabel(String(entry.slot))));
+    } else {
+      head.appendChild(h('span', 'gear-slot', t(lang, 'field.missing')));
+    }
+    const idText = h('span', 'gear-item-id');
+    idText.appendChild(document.createTextNode(`${t(lang, 'field.itemId')} `));
+    const idValue = h('span');
+    if (fieldPresent(entry, 'itemId')) appendScalarValue(idValue, entry.itemId);
+    else idValue.textContent = t(lang, 'field.missing');
+    idText.appendChild(idValue);
+    head.appendChild(idText);
+    li.appendChild(head);
+
+    const dl = h('dl', 'kv-list');
+    for (const key of ['refine', 'quality', 'star', 'ilvl', 'tier']) {
+      appendKnownOrMissing(dl, fieldLabel(key), entry, key, { numeric: true });
+    }
+    appendKnownOrMissing(dl, fieldLabel('cards'), entry, 'cards', { formatter: formatCardsValue });
+    appendKnownOrMissing(dl, fieldLabel('affixes'), entry, 'affixes');
+    appendExtraRows(dl, entry, KNOWN_GEAR_KEYS);
+    li.appendChild(dl);
+    list.appendChild(li);
+  }
+  section.appendChild(list);
+  return section;
+}
+
+function buildStatsSection(p) {
+  const lang = state.lang;
+  const section = makeDrawerSection('stats');
+  if (!fieldPresent(p, 'stats')) {
+    section.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
+    return section;
+  }
+  if (!isPlainObject(p.stats)) {
+    section.appendChild(rawNode(p.stats));
+    return section;
+  }
+  const entries = Object.entries(p.stats);
+  if (entries.length === 0) {
+    section.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
+    return section;
+  }
+  entries.sort((a, b) => {
+    const ia = STAT_ORDER.indexOf(a[0]);
+    const ib = STAT_ORDER.indexOf(b[0]);
+    if (ia === -1 && ib === -1) return a[0].localeCompare(b[0]);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+  const dl = h('dl', 'kv-list');
+  for (const [key, value] of entries) {
+    appendFieldRow(dl, statLabel(key), value);
+  }
+  section.appendChild(dl);
+  return section;
+}
+
+function buildTalentsSection(p) {
+  const section = makeDrawerSection('talents');
+  const dl = h('dl', 'kv-list');
+  appendKnownOrMissing(dl, fieldLabel('spec'), p, 'spec');
+  appendKnownOrMissing(dl, fieldLabel('specs'), p, 'specs');
+  appendKnownOrMissing(dl, fieldLabel('jobLvOf'), p, 'jobLvOf');
+  appendKnownOrMissing(dl, fieldLabel('talents'), p, 'talents', { formatter: formatTalentsValue });
+  appendKnownOrMissing(dl, fieldLabel('skills'), p, 'skills');
+  section.appendChild(dl);
+  return section;
+}
+
+function buildPetSection(p) {
+  const lang = state.lang;
+  const section = makeDrawerSection('pet');
+
+  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('pet')));
+  const petDl = h('dl', 'kv-list');
+  if (!fieldPresent(p, 'pet')) {
+    appendFieldRow(petDl, fieldLabel('pet'), null, { present: false });
+  } else if (!isPlainObject(p.pet)) {
+    appendFieldRow(petDl, fieldLabel('pet'), p.pet, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
+  } else {
+    appendKnownOrMissing(petDl, t(lang, 'field.petId'), p.pet, 'id');
+    appendKnownOrMissing(petDl, t(lang, 'field.petAcc'), p.pet, 'acc');
+    appendExtraRows(petDl, p.pet, KNOWN_PET_KEYS);
+  }
+  section.appendChild(petDl);
+
+  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('record')));
+  const recordDl = h('dl', 'kv-list');
+  if (!fieldPresent(p, 'record')) {
+    appendFieldRow(recordDl, fieldLabel('record'), null, { present: false });
+  } else if (!isPlainObject(p.record)) {
+    appendFieldRow(recordDl, fieldLabel('record'), p.record, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
+  } else {
+    for (const key of ['bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvpsDefeated']) {
+      appendKnownOrMissing(recordDl, fieldLabel(key), p.record, key, key === 'mvpsDefeated' ? {} : { numeric: true });
+    }
+    appendExtraRows(recordDl, p.record, KNOWN_RECORD_KEYS);
+  }
+  section.appendChild(recordDl);
+  return section;
+}
+
+function buildAppearanceSection(raw) {
+  const lang = state.lang;
+  const p = raw.p;
+  const look = raw.look;
+  const section = makeDrawerSection('appearance');
+
+  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('look')));
+  const lookDl = h('dl', 'kv-list');
+  if (!isPlainObject(look)) {
+    appendFieldRow(lookDl, fieldLabel('look'), null, { present: false });
+  } else {
+    appendKnownOrMissing(lookDl, fieldLabel('gender'), look, 'gender', { formatter: formatGenderValue });
+    appendKnownOrMissing(lookDl, fieldLabel('hair'), look, 'hair', { numeric: true });
+    appendKnownOrMissing(lookDl, fieldLabel('hairColor'), look, 'hairColor', { numeric: true });
+    appendKnownOrMissing(lookDl, fieldLabel('cloth'), look, 'cloth', { numeric: true });
+    appendExtraRows(lookDl, look, KNOWN_LOOK_KEYS);
+  }
+  section.appendChild(lookDl);
+
+  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('cos')));
+  const cosDl = h('dl', 'kv-list');
+  if (!fieldPresent(p, 'cos')) {
+    appendFieldRow(cosDl, fieldLabel('cos'), null, { present: false });
+  } else if (!isPlainObject(p.cos)) {
+    appendFieldRow(cosDl, fieldLabel('cos'), p.cos, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
+  } else {
+    for (const key of ['head_top', 'head_mid', 'head_low']) {
+      appendKnownOrMissing(cosDl, slotLabel(key), p.cos, key, { formatter: formatCosValue });
+    }
+    appendExtraRows(cosDl, p.cos, KNOWN_COS_KEYS);
+  }
+  section.appendChild(cosDl);
+  return section;
+}
+
+function inspectErrorCopy(err) {
+  const lang = state.lang;
+  if (err && err.status === 429) {
+    const seconds = Number.isFinite(Number(err.retryAfter)) ? Math.floor(Number(err.retryAfter)) : 0;
+    return {
+      title: t(lang, 'drawer.state.rateLimited.title'),
+      body: seconds > 0
+        ? t(lang, 'drawer.state.rateLimited.bodyWait', { seconds })
+        : t(lang, 'drawer.state.rateLimited.body'),
+    };
+  }
+  if (err && err.status === 404) {
+    return { title: t(lang, 'drawer.state.notFound.title'), body: t(lang, 'drawer.state.notFound.body') };
+  }
+  if (err && err.status === 403) {
+    return { title: t(lang, 'drawer.state.forbidden.title'), body: t(lang, 'drawer.state.forbidden.body') };
+  }
+  if (err && (err.status === 400 || err.code === 'invalid_name')) {
+    return { title: t(lang, 'drawer.state.invalidName.title'), body: t(lang, 'drawer.state.invalidName.body') };
+  }
+  if (err && err.code === 'timeout') {
+    return { title: t(lang, 'drawer.state.timeout.title'), body: t(lang, 'drawer.state.timeout.body') };
+  }
+  if (err && (err.code === 'bad_inspect_json' || err.code === 'bad_inspect_shape')) {
+    return { title: t(lang, 'drawer.state.invalid.title'), body: t(lang, 'drawer.state.invalid.body') };
+  }
+  if (err && (err.status >= 500 || err.status === 502)) {
+    return { title: t(lang, 'drawer.state.upstream.title'), body: t(lang, 'drawer.state.upstream.body') };
+  }
+  return { title: t(lang, 'drawer.state.network.title'), body: t(lang, 'drawer.state.network.body') };
+}
+
+function appendDrawerState(parent, title, body, { retry = false, loading = false } = {}) {
+  const box = h('div', 'drawer-state');
+  if (loading) {
+    box.setAttribute('role', 'status');
+    box.appendChild(h('span', 'drawer-spinner'));
+  }
+  box.appendChild(h('p', 'drawer-state-title', title));
+  box.appendChild(h('p', 'drawer-state-body', body));
+  if (retry) {
+    const button = h('button', 'drawer-retry', t(state.lang, 'drawer.retry'));
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      const player = state.drawer.player;
+      if (player && !state.drawer.loading) loadInspect(player, { force: true, reason: 'retry' });
+    });
+    box.appendChild(button);
+  }
+  parent.appendChild(box);
+}
+
+function appendDrawerNotice(parent) {
+  const notice = state.drawer.notice;
+  const err = notice && notice.error;
+  if (!err) return;
+  const copy = inspectErrorCopy(err);
+  const box = h('div', 'drawer-notice');
+  box.setAttribute('role', 'status');
+  box.appendChild(h('span', 'drawer-notice-text',
+    `${t(state.lang, 'drawer.refreshFailed')} · ${copy.title} ${copy.body}`));
+  const retry = h('button', 'drawer-retry', t(state.lang, 'drawer.retry'));
+  retry.type = 'button';
+  retry.addEventListener('click', () => {
+    const player = state.drawer.player;
+    if (player && !state.drawer.loading) loadInspect(player, { force: true, reason: 'refresh' });
+  });
+  box.appendChild(retry);
+  parent.appendChild(box);
+}
+
+function announceDrawer(message) {
+  if (D.drawerLive) D.drawerLive.textContent = message;
+}
+
+function renderDrawer() {
+  const d = state.drawer;
+  if (!D.drawerLayer) return;
+  if (!d.open) {
+    D.drawerLayer.hidden = true;
+    return;
+  }
+  D.drawerLayer.hidden = false;
+  const lang = state.lang;
+  D.drawerKicker.textContent = t(lang, 'drawer.kicker');
+  D.drawerTitle.textContent = d.player || '—';
+  D.drawerSubtitle.textContent = t(lang, 'drawer.subtitle');
+  D.drawerClose.setAttribute('aria-label', t(lang, 'drawer.close'));
+  D.drawerRefreshLabel.textContent = t(lang, d.loading ? 'drawer.refreshing' : 'drawer.refresh');
+  D.drawerRefresh.disabled = d.loading;
+  D.drawerRefresh.classList.toggle('is-spinning', d.loading);
+  D.drawerRefresh.setAttribute('aria-label', t(lang, d.loading ? 'drawer.refreshing' : 'drawer.refresh'));
+  D.drawerUpdated.textContent = d.loadedAt
+    ? t(lang, 'drawer.updated', { time: formatTimestamp(d.loadedAt) })
+    : '';
+  D.drawerBody.setAttribute('aria-busy', d.loading ? 'true' : 'false');
+
+  const activeBefore = document.activeElement;
+  const focusWasInBody = Boolean(activeBefore && D.drawerBody.contains(activeBefore));
+  const previousScroll = D.drawerBody.scrollTop;
+  const samePlayer = d.renderedPlayer === d.player;
+  const fragment = document.createDocumentFragment();
+
+  if (d.notice) appendDrawerNotice(fragment);
+  if (d.kind === 'full' && isPlainObject(d.data)) {
+    const raw = d.data;
+    fragment.appendChild(buildOverviewSection(raw));
+    fragment.appendChild(buildGearSection(raw.p));
+    fragment.appendChild(buildStatsSection(raw.p));
+    fragment.appendChild(buildTalentsSection(raw.p));
+    fragment.appendChild(buildPetSection(raw.p));
+    fragment.appendChild(buildAppearanceSection(raw));
+  } else if (d.kind === 'empty') {
+    appendDrawerState(fragment, t(lang, 'drawer.state.okOnly.title'), t(lang, 'drawer.state.okOnly.body'));
+    if (d.emptyRaw && typeof d.emptyRaw === 'object') {
+      appendDetails(fragment, t(lang, 'drawer.rawResponse'), d.emptyRaw);
+    }
+  } else if (d.error) {
+    const copy = inspectErrorCopy(d.error);
+    appendDrawerState(fragment, copy.title, copy.body, { retry: true });
+  } else {
+    appendDrawerState(fragment, t(lang, 'drawer.loading.title'), t(lang, 'drawer.loading.body'), { loading: true });
+  }
+
+  D.drawerBody.replaceChildren(fragment);
+  if (samePlayer) D.drawerBody.scrollTop = previousScroll;
+  else D.drawerBody.scrollTop = 0;
+  d.renderedPlayer = d.player;
+  if (focusWasInBody) D.drawerClose.focus({ preventScroll: true });
+}
+
+function setBackgroundInert(inert) {
+  const nodes = [
+    D.skipLink,
+    document.querySelector('.site-header'),
+    D.main,
+    document.querySelector('.site-footer'),
+  ];
+  for (const node of nodes) {
+    if (!node) continue;
+    if (inert) node.setAttribute('inert', '');
+    else node.removeAttribute('inert');
+  }
+}
+
+function findPlayerTrigger(name) {
+  if (!D.rankBody || !name) return null;
+  const buttons = D.rankBody.querySelectorAll('button.player-open');
+  for (const button of buttons) {
+    if (button.dataset.player === name) return button;
+  }
+  return null;
+}
+
+function currentRowNames() {
+  const names = new Set();
+  for (const row of dataRows(state.data)) {
+    if (row && typeof row.name === 'string' && row.name !== '') names.add(row.name);
+  }
+  return names;
+}
+
+function abortDrawerRequest() {
+  const d = state.drawer;
+  d.seq += 1;
+  if (d.controller) {
+    try {
+      d.controller.abort();
+    } catch (_) {
+      /* already settled */
+    }
+    d.controller = null;
+  }
+  if (d.timeoutId) {
+    window.clearTimeout(d.timeoutId);
+    d.timeoutId = null;
+  }
+  d.loading = false;
+}
+
+function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
+  if (!isValidPlayerName(name)) return;
+  if (!currentRowNames().has(name)) return;
+  const d = state.drawer;
+  if (d.open && d.player === name) {
+    if (updateUrl) writeUrl();
+    return;
+  }
+
+  if (d.open) {
+    abortDrawerRequest();
+    d.player = name;
+    d.kind = null;
+    d.data = null;
+    d.emptyRaw = null;
+    d.error = null;
+    d.notice = null;
+    d.loadedAt = null;
+    d.loading = false;
+    d.renderedPlayer = null;
+  } else {
+    d.open = true;
+    d.player = name;
+    d.kind = null;
+    d.data = null;
+    d.emptyRaw = null;
+    d.error = null;
+    d.notice = null;
+    d.loadedAt = null;
+    d.loading = false;
+    d.renderedPlayer = null;
+    d.returnFocus = trigger || findPlayerTrigger(name) || D.rankPanel;
+    setBackgroundInert(true);
+    D.drawerLayer.hidden = false;
+    document.documentElement.classList.add('drawer-open');
+  }
+
+  if (updateUrl) writeUrl();
+  renderDrawer();
+  D.drawerClose.focus({ preventScroll: true });
+
+  const cached = inspectCache.get(name);
+  if (cached && cached.expiresAt > Date.now()) {
+    d.kind = cached.kind;
+    d.data = cached.kind === 'full' ? cached.data : null;
+    d.emptyRaw = cached.kind === 'empty' ? cached.data : null;
+    d.loadedAt = cached.fetchedAt;
+    d.loading = false;
+    d.error = null;
+    d.notice = null;
+    renderDrawer();
+    announceDrawer(t(state.lang, d.kind === 'full' ? 'live.inspectLoaded' : 'live.inspectEmpty', { name }));
+    return;
+  }
+
+  loadInspect(name, { force: true, reason: 'open' });
+}
+
+function closeDrawer({ updateUrl = true, restoreFocus = true, silent = false } = {}) {
+  const d = state.drawer;
+  if (!d.open) return;
+  const player = d.player;
+  const savedFocus = d.returnFocus;
+  abortDrawerRequest();
+  d.open = false;
+  d.player = null;
+  d.kind = null;
+  d.data = null;
+  d.emptyRaw = null;
+  d.error = null;
+  d.notice = null;
+  d.loadedAt = null;
+  d.renderedPlayer = null;
+  d.returnFocus = null;
+  if (D.drawerLayer) D.drawerLayer.hidden = true;
+  if (D.drawerBody) D.drawerBody.replaceChildren();
+  document.documentElement.classList.remove('drawer-open');
+  setBackgroundInert(false);
+  if (updateUrl) writeUrl();
+  if (restoreFocus) {
+    const target = findPlayerTrigger(player)
+      || (savedFocus && savedFocus.isConnected ? savedFocus : null)
+      || D.rankPanel;
+    if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+  }
+  if (!silent) announceDrawer('');
+}
+
+function loadInspect(name, { force = false, reason = 'open' } = {}) {
+  const d = state.drawer;
+  if (!d.open || d.player !== name) return;
+  const seq = ++d.seq;
+  if (d.controller) {
+    try {
+      d.controller.abort();
+    } catch (_) {
+      /* already settled */
+    }
+  }
+  if (d.timeoutId) {
+    window.clearTimeout(d.timeoutId);
+    d.timeoutId = null;
+  }
+
+  const hadContent = d.kind !== null;
+  d.loading = true;
+  d.error = null;
+  d.notice = null;
+  if (!hadContent) {
+    d.kind = null;
+    d.data = null;
+    d.emptyRaw = null;
+    d.loadedAt = null;
+  }
+  renderDrawer();
+
+  const controller = new AbortController();
+  d.controller = controller;
+  let timedOut = false;
+  const timerId = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  d.timeoutId = timerId;
+
+  (async () => {
+    try {
+      const result = await requestInspect(name, { signal: controller.signal });
+      if (seq !== d.seq || !d.open || d.player !== name) return;
+      const now = Date.now();
+      if (result.kind === 'full') {
+        d.kind = 'full';
+        d.data = result.data;
+        d.emptyRaw = null;
+      } else {
+        d.kind = 'empty';
+        d.data = null;
+        d.emptyRaw = result.data;
+      }
+      d.loadedAt = now;
+      d.loading = false;
+      d.error = null;
+      d.notice = null;
+      inspectCache.set(name, {
+        kind: d.kind,
+        data: d.kind === 'full' ? d.data : d.emptyRaw,
+        fetchedAt: now,
+        expiresAt: now + INSPECT_CACHE_MS,
+      });
+      renderDrawer();
+      announceDrawer(t(state.lang, d.kind === 'full' ? 'live.inspectLoaded' : 'live.inspectEmpty', { name }));
+    } catch (err) {
+      if (seq !== d.seq || !d.open || d.player !== name) return;
+      if (err && err.name === 'AbortError' && !timedOut) return;
+      const finalError = timedOut
+        ? Object.assign(new Error('inspect_timeout'), { code: 'timeout' })
+        : err;
+      d.loading = false;
+      if (d.kind !== null) {
+        d.notice = { error: finalError };
+        d.error = null;
+      } else {
+        d.error = finalError;
+        d.notice = null;
+      }
+      renderDrawer();
+      announceDrawer(t(state.lang, 'live.inspectFailed', { name }));
+    } finally {
+      window.clearTimeout(timerId);
+      if (d.timeoutId === timerId) d.timeoutId = null;
+      if (d.controller === controller) d.controller = null;
+    }
+  })();
+}
+
+function syncDrawerAfterRank() {
+  const rawPlayer = new URL(window.location.href).searchParams.get('player');
+  const names = currentRowNames();
+  const d = state.drawer;
+  if (rawPlayer !== null && isValidPlayerName(rawPlayer) && names.has(rawPlayer)) {
+    if (!(d.open && d.player === rawPlayer)) openDrawer(rawPlayer, { updateUrl: false });
+    return;
+  }
+  if (d.open && (!d.player || !names.has(d.player))) {
+    closeDrawer({ restoreFocus: false, updateUrl: false, silent: true });
+  }
+}
+
+function drawerFocusable() {
+  const nodes = D.playerDrawer.querySelectorAll(
+    'button:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])',
+  );
+  return Array.from(nodes).filter((node) => !node.hidden && node.getClientRects().length > 0);
+}
+
+function onDocumentKeydown(event) {
+  const d = state.drawer;
+  if (!d.open) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeDrawer();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const items = drawerFocusable();
+  if (items.length === 0) {
+    event.preventDefault();
+    D.playerDrawer.focus();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey) {
+    if (active === first || !D.playerDrawer.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last || !D.playerDrawer.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function handlePopState() {
+  const d = state.drawer;
+  const rawPlayer = new URL(window.location.href).searchParams.get('player');
+  if (rawPlayer === null || !isValidPlayerName(rawPlayer) || !currentRowNames().has(rawPlayer)) {
+    if (d.open) closeDrawer({ updateUrl: false, restoreFocus: true });
+    return;
+  }
+  if (!(d.open && d.player === rawPlayer)) openDrawer(rawPlayer, { updateUrl: false });
+}
+
 function renderAll() {
   renderStaticText();
   renderControls();
@@ -668,6 +1695,7 @@ function renderAll() {
   renderStatePanel();
   renderNotice();
   renderFootNotes();
+  renderDrawer();
 }
 
 function announce(message) {
@@ -677,6 +1705,7 @@ function announce(message) {
 
 function selectCategory(cat) {
   if (!isCat(cat) || cat === state.cat) return;
+  if (state.drawer.open) closeDrawer({ restoreFocus: false, updateUrl: true });
   state.cat = cat;
   state.data = null;
   state.error = null;
@@ -690,6 +1719,7 @@ function selectJob(job) {
     return;
   }
   if (job === state.job) return;
+  if (state.drawer.open) closeDrawer({ restoreFocus: false, updateUrl: true });
   state.job = job;
   state.data = null;
   state.error = null;
@@ -735,6 +1765,7 @@ async function loadRank(reason = 'refresh') {
     state.error = null;
     state.notice = null;
     state.loading = false;
+    syncDrawerAfterRank();
     writeUrl();
     renderAll();
     announce(t(state.lang, 'live.updated', { count: fmtInt(dataRows(data).length) }));
@@ -815,6 +1846,32 @@ function bindEvents() {
   D.jobSelect.addEventListener('change', () => {
     selectJob(D.jobSelect.value);
   });
+
+  D.rankBody.addEventListener('click', (event) => {
+    const target = event.target;
+    const trigger = target && target.closest ? target.closest('button.player-open') : null;
+    if (trigger && D.rankBody.contains(trigger)) {
+      const name = trigger.dataset.player;
+      if (name) openDrawer(name, { trigger });
+      return;
+    }
+    const row = target && target.closest ? target.closest('tr.data-row') : null;
+    if (!row || !D.rankBody.contains(row)) return;
+    const selection = window.getSelection ? String(window.getSelection()) : '';
+    if (selection) return;
+    const name = row.dataset.player;
+    if (name) openDrawer(name, { trigger: row.querySelector('button.player-open') });
+  });
+
+  D.drawerClose.addEventListener('click', () => closeDrawer());
+  D.drawerBackdrop.addEventListener('click', () => closeDrawer());
+  D.drawerRefresh.addEventListener('click', () => {
+    const player = state.drawer.player;
+    if (!player || state.drawer.loading) return;
+    loadInspect(player, { force: true, reason: 'refresh' });
+  });
+  document.addEventListener('keydown', onDocumentKeydown, true);
+  window.addEventListener('popstate', handlePopState);
 }
 
 function init() {
@@ -835,6 +1892,7 @@ if (document.readyState === 'loading') {
 
 export {
   requestRank,
+  requestInspect,
   formatRowValue,
   formatTimestamp,
   toMillis,
