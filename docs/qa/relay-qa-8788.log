@@ -9,5 +9,15 @@
 [ok] valid_get.row_shape
 [ok] cache.hit_same_fetched_at
 [ok] default_job.all
+[ok] inspect.preflight.status_204
+[ok] inspect.disallowed_origin.403_no_acao
+[ok] inspect.missing_name.400_json_cors
+[ok] inspect.empty_name.400_json_cors
+[ok] inspect.blank_name.400_json_cors
+[ok] inspect.long_name.400_json_cors
+[ok] inspect.control_char_name.400_json_cors
+[ok] inspect.post.405_allow
+[ok] inspect.valid_get.200_shape_and_headers
+[ok] inspect.cache.hit_same_fetched_at
 [ok] rate_limit.third_request_429
-QA_RELAY CHECKS=12 FAILS=0
+QA_RELAY CHECKS=22 FAILS=0

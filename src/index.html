@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RO-Guofu · 实时榜单</title>
-  <meta name="description" content="RO-Guofu 实时榜单：按分类与职业查看 GUOFU 服务器前 30 名。">
+  <meta name="description" content="RO-Guofu 实时榜单：按分类与职业查看 GUOFU 服务器前 30 名，并查看当前榜单玩家的官方详情。">
   <meta name="color-scheme" content="light dark">
   <meta name="build-version" content="__BUILD_VERSION__">
   <link rel="icon" href="./favicon.svg?v=__BUILD_VERSION__" type="image/svg+xml">
@@ -136,6 +136,36 @@
       <span class="build" id="buildVersion"></span>
     </div>
   </footer>
+
+  <div class="drawer-layer" id="drawerLayer" hidden>
+    <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+    <aside class="player-drawer" id="playerDrawer" role="dialog" aria-modal="true"
+      aria-labelledby="drawerTitle" aria-describedby="drawerSubtitle" tabindex="-1">
+      <header class="drawer-head">
+        <div class="drawer-head-text">
+          <p class="drawer-kicker" id="drawerKicker"></p>
+          <h2 class="drawer-title" id="drawerTitle"></h2>
+          <p class="drawer-subtitle" id="drawerSubtitle"></p>
+        </div>
+        <button type="button" class="drawer-close" id="drawerClose">
+          <svg class="drawer-close-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </header>
+      <div class="drawer-toolbar">
+        <span class="drawer-updated" id="drawerUpdated"></span>
+        <button type="button" class="drawer-refresh" id="drawerRefresh">
+          <svg class="refresh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span id="drawerRefreshLabel"></span>
+        </button>
+      </div>
+      <div class="drawer-body" id="drawerBody" tabindex="-1"></div>
+      <p class="sr-only" id="drawerLive" role="status" aria-live="polite" aria-atomic="true"></p>
+    </aside>
+  </div>
 
   <script src="./config.js?v=__BUILD_VERSION__"></script>
   <script type="module" src="./app.js?v=__BUILD_VERSION__"></script>

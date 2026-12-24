@@ -1,6 +1,6 @@
 # RO-Guofu
 
-独立的 **GUOFU 实时榜单** 静态站。首版只做一件事：按分类和职业查看服务器前 30 名，并把数据源时间、刷新状态和失败回退交代清楚。
+独立的 **GUOFU 实时榜单** 静态站。按分类和职业查看服务器前 30 名，并可从当前榜单点开玩家详情抽屉；数据源时间、刷新状态和失败回退都交代清楚。
 
 仓库名：`guofu-rank`（展示名 `RO-Guofu`）。
 
@@ -9,15 +9,17 @@
 - 站点：https://tihaowei.github.io/guofu-rank/
 - 只读中转：https://guofu-rank-relay.pages.dev
 - 仓库：https://github.com/tihaowei/guofu-rank （`main` 源码与文档，`gh-pages` 发布产物）
-- 当前生产版本：`1fd76bb4b5`（2026-12-24 上线；线上与本地验收详见 `docs/qa/acceptance-2026-12-24.md`）
+- 当前生产版本：`1716c9e60e`（2026-12-24 上线；线上与本地验收详见 `docs/qa/acceptance-2026-12-24-drawer.md`）
 
 ## 范围
 
 - 10 个榜单分类，11 个职业筛选项（全部 + 10 个基础职业）。
 - 上游只返回前 30 名：保留榜单分页不做的限制，在页面上明确标注 `前 30 名 / 共 {total} 人`。
-- 首次打开、切换分类/职业、手动刷新时请求；不做定时轮询，不做历史库，不做玩家详情/搜索/图鉴/计算器。
+- 首次打开、切换分类/职业、手动刷新时请求榜单；不做定时轮询，不做历史库、任意名字搜索、图鉴或计算器。
+- 玩家详情抽屉：仅当前榜单（Top 30）的玩家名可点（原生按钮，键盘可达）；桌面右侧抽屉，≤720px 全屏；`?player=名字` 保留 `cat`/`job` 深链；Esc 关闭、焦点循环并恢复到触发行、背景 `inert`。
+- 详情只经只读中继 `GET /api/inspect?name=...` 获取，按官方 `/api/inspect` 字段分组展示「总览 / 装备 / 素质 / 天赋与技能 / 宠物与战绩 / 外观」；官方未返回的字段显示“官方未返回”，`{ok:true}` 显示空态，不推测或补造数值；支持手动刷新/重试与约 15 秒客户端缓存，不自动轮询、不批量预取。
 - 默认简体，支持繁简切换；默认跟随系统深浅色，可手动切换并记住选择。
-- 公开只读中继（生产用 Cloudflare Pages Functions；本地开发用 `scripts/dev_relay.mjs`，另保留 `worker/` 的 Worker 版本），浏览器不直接访问上游。
+- 公开只读中继（生产用 Cloudflare Pages Functions；本地开发用 `scripts/dev_relay.mjs`，另保留 `worker/` 的 Worker 版本），浏览器不直接访问上游，不转发或保存任何 GUOFU 登录 session/Cookie。
 
 ## 目录
 
@@ -46,7 +48,7 @@ python -m http.server 8000 --directory dist
 # 浏览器打开 http://127.0.0.1:8000/
 ```
 
-开发构建会把 `relayBase` 设为 `http://127.0.0.1:8787`，并在 `dist/build.json` 里标记 `"dev": true`。本地中继只监听 `127.0.0.1`，只允许白名单 Origin（默认 `http://localhost:8000`、`http://127.0.0.1:8000`），方法只放行 `GET` 与 `OPTIONS`，路径只放行 `/api/rank`。
+开发构建会把 `relayBase` 设为 `http://127.0.0.1:8787`，并在 `dist/build.json` 里标记 `"dev": true`。本地中继只监听 `127.0.0.1`，只允许白名单 Origin（默认 `http://localhost:8000`、`http://127.0.0.1:8000`），方法只放行 `GET` 与 `OPTIONS`，路径只放行 `/api/rank` 与 `/api/inspect`。
 
 ### 本地环境变量
 
@@ -87,7 +89,7 @@ python scripts/qa_site.py
 wrangler deploy --config worker/wrangler.toml
 ```
 
-生产主用 Cloudflare Pages Functions（项目 `guofu-rank-relay`，地址 `https://guofu-rank-relay.pages.dev`）：`scripts/build_relay_pages.py` 把 `worker/src/index.js` 复制为 `relay_pages_dist/_worker.js`，再用下面的命令上传；当前线上构建对应的部署 hash 为 `6dbe889e`。
+生产主用 Cloudflare Pages Functions（项目 `guofu-rank-relay`，地址 `https://guofu-rank-relay.pages.dev`）：`scripts/build_relay_pages.py` 把 `worker/src/index.js` 复制为 `relay_pages_dist/_worker.js`，再用下面的命令上传；当前线上构建的 `_worker.js` SHA-256 前 16 位为 `1c5730d16712b041`（部署地址 `https://a5b7e733.guofu-rank-relay.pages.dev`）。
 
 ```powershell
 python scripts/build_relay_pages.py
@@ -103,8 +105,8 @@ python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.
 node --check worker/src/index.js
 node --check scripts/dev_relay.mjs
 node worker/test/worker.test.mjs
-node --input-type=module --check src/app.js
-node --input-type=module --check src/i18n.js
+Get-Content -Raw src\app.js | node --input-type=module --check
+Get-Content -Raw src\i18n.js | node --input-type=module --check
 
 # 本地开发产物
 python scripts/build_pages.py --dev
@@ -127,11 +129,19 @@ python scripts/qa_relay.py --base https://guofu-rank-relay.pages.dev --origin ht
 python scripts/qa_browser.py --node <node.exe 路径>
 ```
 
-当前浏览器验收为 83 项：真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、30 秒无自动轮询、XSS 文本渲染、带职业筛选的空态、加载骨架、首次/刷新失败恢复、429/超时、非法 URL 回退、触控尺寸、减少动态效果偏好与真实 429 CORS。线上另做了 17 项生产验收（真实 Pages 页面 + 生产中转，10 分类、11 职业、刷新、繁简、暗色、移动端无溢出、无直连上游与无控制台错误）。记录见 `docs/qa/acceptance-2026-12-24.md`、`docs/qa/browser-qa.log` 与 `docs/qa/live-browser-qa.log`，截图在同目录。
+当前本地验收共 147 项浏览器检查：真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、30 秒无自动轮询、XSS 文本渲染、带职业筛选的空态、加载骨架、首次/刷新失败恢复、429/超时、非法 URL 回退、触控尺寸、减少动态效果偏好、玩家详情抽屉（桌面/移动全屏、1440/390/320/768/1024、浅深色、简繁、键盘、焦点陷阱与恢复、长名字/长装备名无溢出、`?player=` 深链回退）、mock 完整六组字段与 `{ok:true}`、404、429、502、超时、非法响应、刷新失败、同玩家 15 秒缓存与手动刷新。另有 42 项静态站点检查、24 项 Worker 单测、21 项本地中继契约检查（低限流 429 场景 22 项）与 19 项生产浏览器烟雾检查（真实 Pages 页面 + 生产中转，含抽屉空态、深链、Esc 焦点恢复、移动端全屏无溢出、无直连上游）。记录见 `docs/qa/acceptance-2026-12-24-drawer.md`、`docs/qa/browser-qa.log`、`docs/qa/live-browser-qa-drawer.log`，截图在同目录。
+
+中继使用 `caches.default` 做按玩家约 15 秒的短缓存，缓存是 Cloudflare 边缘节点本地的；连续请求偶尔落到不同 colo（`CF-Ray` 不同）时首次可能为 `MISS`，`scripts/qa_relay.py` 因此最多做 6 次探测，命中 `HIT` 且响应内容一致即通过。
+
+## 玩家详情与登录态
+
+玩家详情使用与榜单相同的只读中转：`GET /api/inspect?name=<URL 编码玩家名>`。中继只校验 `name`（1–128 字符、非空白、无控制字符）、按该玩家做约 15 秒短缓存，并把上游的 `{ok:true}` 空态、404、429、502、超时、非法 JSON/形状映射为稳定错误码；不接受写方法，不接收或转发任何 Cookie / Authorization。
+
+上游当前匿名返回 `200 {"ok":true}`，完整资料需要临时 GUOFU 登录 session，而 session 只允许在验收时临时使用，绝不写入仓库、构建产物或生产环境。本地完整详情验收使用 `scripts/qa_browser.py` 中注入的 mock fixture；生产匿名访问时若上游仍要求登录，抽屉如实显示“官方未返回详情”。
 
 ## 数据与历史边界
 
-首版不启用历史功能：`src/config.js` 中 `features.history: false`，`docs/history-model.md` 只定义未来数据契约与 `HistoryStore` 接口，不包含采集器、数据库、cron 或历史页面。启用历史功能是后续独立变更，需要后端存储、回填和权限评审。
+不启用历史功能：`src/config.js` 中 `features.history: false`，`docs/history-model.md` 只定义未来数据契约与 `HistoryStore` 接口，不包含采集器、数据库、cron 或历史页面。启用历史功能是后续独立变更，需要后端存储、回填和权限评审。
 
 ## 设计说明
 

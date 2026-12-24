@@ -29,7 +29,9 @@ REQUIRED_IDS = [
     "boardHeading", "catTabs", "jobLabel", "jobSelect", "catDesc", "rankPanel", "notice",
     "rankTable", "tableCaption", "thRank", "thPlayer", "thJob", "thValue", "thExtra",
     "rankBody", "statePanel", "capNote", "shownNote", "liveRegion", "footerSource",
-    "buildVersion",
+    "buildVersion", "main", "drawerLayer", "drawerBackdrop", "playerDrawer",
+    "drawerKicker", "drawerTitle", "drawerSubtitle", "drawerClose", "drawerUpdated",
+    "drawerRefresh", "drawerRefreshLabel", "drawerBody", "drawerLive",
 ]
 SECRET_PATTERNS = [
     re.compile(r"\bghp_[A-Za-z0-9]{20,}"),
@@ -177,6 +179,20 @@ def main() -> int:
         and 'class="skip-link"' in index_text,
     )
     check(
+        "html.drawer_dialog_contract",
+        'id="drawerLayer" hidden' in index_text
+        and 'id="playerDrawer"' in index_text
+        and 'role="dialog"' in index_text
+        and 'aria-modal="true"' in index_text
+        and 'aria-labelledby="drawerTitle"' in index_text
+        and 'aria-describedby="drawerSubtitle"' in index_text
+        and 'id="drawerClose"' in index_text
+        and 'id="drawerRefresh"' in index_text
+        and 'id="drawerLive" role="status" aria-live="polite"' in index_text
+        and "官方详情" in index_text,
+        "drawer dialog semantics, close/refresh controls, or meta text missing",
+    )
+    check(
         "html.single_leaderboard_only",
         not re.search(r"(?i)資料庫|圖鑑|计算器|計算器|auction|拍卖|拍賣", index_text),
         "out-of-scope feature text found",
@@ -217,6 +233,17 @@ def main() -> int:
     required_i18n = {"brand.name", "brand.sub", "brand.region", "hero.eyebrow", "a11y.skip"}
     required_i18n |= {f"cat.{cat}" for cat in CATS}
     required_i18n |= {f"job.{job}" for job in JOBS}
+    required_i18n |= {
+        "drawer.kicker", "drawer.subtitle", "drawer.close", "drawer.refresh",
+        "drawer.refreshing", "drawer.retry", "drawer.updated",
+        "drawer.tab.overview", "drawer.tab.gear", "drawer.tab.stats",
+        "drawer.tab.talents", "drawer.tab.pet", "drawer.tab.appearance",
+        "drawer.refreshFailed", "drawer.state.okOnly.title",
+        "drawer.state.notFound.title", "drawer.state.rateLimited.title",
+        "drawer.state.timeout.title", "drawer.state.invalid.title",
+        "drawer.state.upstream.title", "drawer.state.network.title",
+        "field.missing", "field.empty", "field.unknown",
+    }
     check("i18n.required_keys", required_i18n <= hans_keys,
           f"missing={sorted(required_i18n - hans_keys)[:8]}")
     check(
@@ -241,10 +268,34 @@ def main() -> int:
         "Asia/Shanghai", "/api/rank", "limit: '100'", "MAX_ROWS = 30",
         "history.replaceState", "localStorage", "aria-selected", "ArrowLeft",
         "ArrowRight", "Retry-After", "state.timeout", "textContent",
-        "window.__ROGUOFU_CONFIG__",
+        "window.__ROGUOFU_CONFIG__", "/api/inspect", "requestInspect",
+        "inspectPayloadKind", "isValidPlayerName", "PLAYER_NAME_MAX = 128",
+        "INSPECT_CACHE_MS = 15000", "openDrawer", "closeDrawer", "loadInspect",
+        "syncDrawerAfterRank", "onDocumentKeydown", "handlePopState", "inert",
+        "inspectCache", "drawerLayer", "field.missing", "textContent",
     ]
     missing_app = [marker for marker in app_required if marker not in app_text]
     check("app.contract_markers", not missing_app, f"missing={missing_app}")
+    check(
+        "app.inspect_read_only_get",
+        "fetch(`${RELAY_BASE}/api/inspect?" in app_text
+        and "method: 'GET'" in app_text
+        and "credentials: 'omit'" in app_text
+        and "cache: 'no-store'" in app_text
+        and "new AbortController()" in app_text
+        and "expiresAt: now + INSPECT_CACHE_MS" in app_text,
+        "inspect fetch must be a read-only GET with abort and 15s cache",
+    )
+    check(
+        "app.drawer_keyboard_and_focus",
+        "event.key === 'Escape'" in app_text
+        and "event.key !== 'Tab'" in app_text
+        and "setBackgroundInert(true)" in app_text
+        and "setBackgroundInert(false)" in app_text
+        and "focus({ preventScroll: true })" in app_text
+        and "aria-modal" in index_text,
+        "drawer Esc/Tab trap, inert background or focus restore missing",
+    )
     check(
         "app.request_timeout_and_abort",
         "requestTimeoutMs" in app_text
@@ -291,12 +342,23 @@ def main() -> int:
         "rate_limited", "429", "Retry-After", "upstream_unreachable", "upstream_error",
         "upstream_invalid_shape", "CF-Connecting-IP", "ALLOWED_ORIGINS",
         "UPSTREAM_BASE", "CACHE_TTL", "FETCH_TIMEOUT_MS", "RATE_LIMIT_MAX",
+        "/api/inspect", "invalid_player_name", "player_not_found",
+        "upstream_invalid_json", "isValidInspectPayload", "__relay_cache/inspect",
     ]
     worker_missing = [marker for marker in worker_required if marker not in worker_text]
     check("worker.contract_markers", bool(worker_text) and not worker_missing, f"missing={worker_missing}")
     worker_forbidden = ["/api/auction", "ahList", "ahBuy", "Authorization", "Cookie", "POST", "RORank"]
     worker_found = [marker for marker in worker_forbidden if marker in worker_text]
     check("worker.read_only_scope", not worker_found, f"found={worker_found}")
+    check(
+        "worker.inspect_validation_and_cache",
+        "name.length > INSPECT_NAME_MAX" in worker_text
+        and "isValidInspectPayload" in worker_text
+        and "method: 'GET'" in worker_text
+        and "encodeURIComponent(name)" in worker_text
+        and "clampNumber(env.CACHE_TTL, 10, 15, 15)" in worker_text,
+        "inspect name validation, GET forwarding or cache key contract missing",
+    )
     check(
         "worker.whitelist_sets",
         all(f"'{cat}'" in worker_text for cat in CATS)
@@ -317,9 +379,11 @@ def main() -> int:
     )
 
     docs_required = {
-        "docs/API.md": ["/api/rank", "CORS", "429", "X-Relay-Cache"],
+        "docs/API.md": ["/api/rank", "/api/inspect", "CORS", "429", "X-Relay-Cache", "官方未返回"],
         "docs/history-model.md": ["Snapshot", "HistoryStore", "rank_entries", "features.history"],
-        "README.md": ["guofu-rank", "build_pages.py", "qa_site.py"],
+        "README.md": ["guofu-rank", "build_pages.py", "qa_site.py", "玩家详情", "/api/inspect"],
+        "PRODUCT.md": ["玩家详情", "/api/inspect", "官方未返回"],
+        "DESIGN.md": ["抽屉", "drawer", "player"],
     }
     docs_missing = []
     for rel, markers in docs_required.items():

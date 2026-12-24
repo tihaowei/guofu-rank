@@ -35,14 +35,14 @@ globalThis.caches = {
   },
 };
 
-async function call(path, { method = 'GET', origin = ORIGIN, ip = '1.1.1.1', headers = {} } = {}) {
+async function call(path, { method = 'GET', origin = ORIGIN, ip = '1.1.1.1', headers = {}, env = ENV } = {}) {
   const requestHeaders = new Headers(headers);
   if (origin) requestHeaders.set('Origin', origin);
   if (ip) requestHeaders.set('CF-Connecting-IP', ip);
   const request = new Request(`https://relay.test${path}`, { method, headers: requestHeaders });
   const pending = [];
   const ctx = { waitUntil(promise) { pending.push(promise); } };
-  const response = await worker.fetch(request, ENV, ctx);
+  const response = await worker.fetch(request, env, ctx);
   await Promise.all(pending);
   return response;
 }
@@ -243,5 +243,251 @@ await test('rate limit returns 429 with Retry-After on the 11th request', async 
   assert.ok(Number(blocked.headers.get('Retry-After')) >= 1);
   assert.deepEqual(await blocked.json(), { error: 'rate_limited' });
 });
+
+await test('inspect preflight and disallowed origin follow relay CORS contract', async () => {
+  const preflight = await call('/api/inspect?name=x', { method: 'OPTIONS', origin: 'http://localhost:8000' });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'http://localhost:8000');
+  assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'GET, OPTIONS');
+  assert.equal(preflight.headers.get('Vary'), 'Origin');
+
+  const blocked = await call('/api/inspect?name=x', { origin: 'https://evil.test' });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.headers.get('Access-Control-Allow-Origin'), null);
+  assert.deepEqual(await blocked.json(), { error: 'origin_not_allowed' });
+});
+
+await test('inspect rejects writes and invalid player names', async () => {
+  const post = await call('/api/inspect?name=x', { method: 'POST' });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get('Allow'), 'GET, OPTIONS');
+  assert.deepEqual(await post.json(), { error: 'method_not_allowed' });
+
+  const badPaths = [
+    '/api/inspect',
+    '/api/inspect?name=',
+    '/api/inspect?name=%20%20',
+    '/api/inspect?name=%00x',
+    `/api/inspect?name=${'a'.repeat(129)}`,
+  ];
+  for (const path of badPaths) {
+    const response = await call(path, { ip: '10.1.0.1' });
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+    assert.deepEqual(await response.json(), { error: 'invalid_player_name' });
+  }
+});
+
+await test('inspect valid GET forwards only name, caches, then returns cache HIT', async () => {
+  cache = makeCache();
+  let calls = 0;
+  let seenUrl = '';
+  let seenInit = null;
+  const payload = inspectPayload();
+  fetchImpl = async (url, init) => {
+    calls += 1;
+    seenUrl = String(url);
+    seenInit = init;
+    return new Response(JSON.stringify(payload), { status: 200 });
+  };
+  const name = '玩家 甲&x=1';
+  const path = `/api/inspect?name=${encodeURIComponent(name)}&token=evil&limit=100`;
+  const first = await call(path, { ip: '10.2.0.1' });
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.equal(first.headers.get('X-Relay-Cache'), 'MISS');
+  assert.equal(first.headers.get('Cache-Control'), 'no-store');
+  assert.match(first.headers.get('Access-Control-Expose-Headers'), /X-Relay-Cache/);
+  assert.ok(first.headers.get('X-Relay-Fetched-At'));
+  assert.deepEqual(await first.json(), payload);
+  const upstream = new URL(seenUrl);
+  assert.equal(upstream.origin, 'http://upstream.test:3002');
+  assert.equal(upstream.pathname, '/api/inspect');
+  assert.deepEqual(Array.from(upstream.searchParams.entries()), [['name', name]]);
+  assert.equal(seenInit.method, 'GET');
+  assert.equal(calls, 1);
+
+  const second = await call('/api/inspect?name=%E7%8E%A9%E5%AE%B6%20%E7%94%B2%26x%3D1', { ip: '10.2.0.2' });
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get('X-Relay-Cache'), 'HIT');
+  assert.equal(second.headers.get('X-Relay-Fetched-At'), first.headers.get('X-Relay-Fetched-At'));
+  assert.equal(calls, 1);
+});
+
+await test('inspect anonymous {ok:true} passes through and is cached', async () => {
+  cache = makeCache();
+  let calls = 0;
+  fetchImpl = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  const first = await call('/api/inspect?name=%E7%8E%A9%E5%AE%B6', { ip: '10.3.0.1' });
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('X-Relay-Cache'), 'MISS');
+  assert.deepEqual(await first.json(), { ok: true });
+  const second = await call('/api/inspect?name=%E7%8E%A9%E5%AE%B6', { ip: '10.3.0.2' });
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get('X-Relay-Cache'), 'HIT');
+  assert.equal(calls, 1);
+});
+
+await test('inspect cache key is per player name', async () => {
+  cache = makeCache();
+  let calls = 0;
+  fetchImpl = async () => {
+    calls += 1;
+    return new Response(JSON.stringify(inspectPayload()), { status: 200 });
+  };
+  assert.equal((await call('/api/inspect?name=%E7%8E%A9%E5%AE%B6A', { ip: '10.4.0.1' })).status, 200);
+  assert.equal((await call('/api/inspect?name=%E7%8E%A9%E5%AE%B6B', { ip: '10.4.0.1' })).status, 200);
+  assert.equal(calls, 2);
+  const hit = await call('/api/inspect?name=%E7%8E%A9%E5%AE%B6A', { ip: '10.4.0.1' });
+  assert.equal(hit.headers.get('X-Relay-Cache'), 'HIT');
+  assert.equal(calls, 2);
+});
+
+await test('inspect IPv4 upstream base is rewritten to sslip.io hostname', async () => {
+  cache = makeCache();
+  let seenUrl = '';
+  fetchImpl = async (url) => {
+    seenUrl = String(url);
+    return new Response(JSON.stringify(inspectPayload()), { status: 200 });
+  };
+  const response = await call('/api/inspect?name=%E7%8E%A9%E5%AE%B6', {
+    ip: '10.5.0.1',
+    env: { ...ENV, UPSTREAM_BASE: 'http://45.207.215.237:3002' },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(seenUrl, 'http://45-207-215-237.sslip.io:3002/api/inspect?name=%E7%8E%A9%E5%AE%B6');
+});
+
+await test('inspect upstream 404 returns relay 404 and is not cached', async () => {
+  cache = makeCache();
+  let calls = 0;
+  fetchImpl = async () => {
+    calls += 1;
+    return new Response('missing', { status: 404 });
+  };
+  const response = await call('/api/inspect?name=ghost', { ip: '10.6.0.1' });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.deepEqual(await response.json(), { error: 'player_not_found' });
+  assert.equal(calls, 1);
+  assert.equal(cache.store.size, 0);
+});
+
+await test('inspect upstream 429 preserves retry-after and is not cached', async () => {
+  cache = makeCache();
+  let calls = 0;
+  fetchImpl = async () => {
+    calls += 1;
+    return new Response('slow down', { status: 429, headers: { 'Retry-After': '7' } });
+  };
+  const response = await call('/api/inspect?name=x', { ip: '10.7.0.1' });
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('Retry-After'), '7');
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.deepEqual(await response.json(), { error: 'rate_limited' });
+  assert.equal(calls, 1);
+  assert.equal(cache.store.size, 0);
+});
+
+await test('inspect upstream 500 retries once then returns 502 upstream_error', async () => {
+  cache = makeCache();
+  let calls = 0;
+  fetchImpl = async () => {
+    calls += 1;
+    return new Response('nope', { status: 500 });
+  };
+  const response = await call('/api/inspect?name=x', { ip: '10.8.0.1' });
+  assert.equal(response.status, 502);
+  assert.equal(calls, 2);
+  assert.deepEqual(await response.json(), { error: 'upstream_error', upstreamStatus: 500 });
+  assert.equal(cache.store.size, 0);
+});
+
+await test('inspect invalid upstream json and shapes return 502 and are not cached', async () => {
+  cache = makeCache();
+  fetchImpl = async () => new Response('{oops', { status: 200 });
+  const badJson = await call('/api/inspect?name=x', { ip: '10.9.0.1' });
+  assert.equal(badJson.status, 502);
+  assert.deepEqual(await badJson.json(), { error: 'upstream_invalid_json' });
+
+  for (const payload of [{ ok: false }, { name: 'x', look: {}, p: null }, { name: 'x' }, []] ) {
+    fetchImpl = async () => new Response(JSON.stringify(payload), { status: 200 });
+    const badShape = await call('/api/inspect?name=x', { ip: '10.9.0.2' });
+    assert.equal(badShape.status, 502);
+    assert.deepEqual(await badShape.json(), { error: 'upstream_invalid_shape' });
+  }
+  assert.equal(cache.store.size, 0);
+});
+
+await test('inspect network failure and timeout return 502 after one retry', async () => {
+  cache = makeCache();
+  let calls = 0;
+  fetchImpl = async () => {
+    calls += 1;
+    throw new TypeError('network down');
+  };
+  const network = await call('/api/inspect?name=x', { ip: '10.10.0.1' });
+  assert.equal(network.status, 502);
+  assert.equal(calls, 2);
+  assert.deepEqual(await network.json(), { error: 'upstream_unreachable' });
+
+  calls = 0;
+  fetchImpl = async (url, init) => new Promise((resolve, reject) => {
+    calls += 1;
+    const onAbort = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    if (init.signal.aborted) onAbort();
+    else init.signal.addEventListener('abort', onAbort, { once: true });
+  });
+  const timeout = await call('/api/inspect?name=y', {
+    ip: '10.10.0.2',
+    env: { ...ENV, FETCH_TIMEOUT_MS: '1000' },
+  });
+  assert.equal(timeout.status, 502);
+  assert.equal(calls, 2);
+  assert.deepEqual(await timeout.json(), { error: 'upstream_unreachable' });
+});
+
+await test('inspect shares the IP rate limit and returns 429 with Retry-After', async () => {
+  cache = makeCache();
+  fetchImpl = mockOk(inspectPayload());
+  for (let i = 0; i < 10; i += 1) {
+    const response = await call('/api/inspect?name=x', { ip: '10.11.0.1' });
+    assert.equal(response.status, 200);
+  }
+  const blocked = await call('/api/inspect?name=x', { ip: '10.11.0.1' });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.ok(Number(blocked.headers.get('Retry-After')) >= 1);
+  assert.deepEqual(await blocked.json(), { error: 'rate_limited' });
+});
+
+function inspectPayload() {
+  return {
+    ok: true,
+    name: '玩家甲',
+    look: { gender: 'm', hair: 1, hairColor: 2, cloth: 3, job: 'swordsman', promotion: null },
+    p: {
+      level: 99,
+      jobLevel: 70,
+      gs: 12345,
+      reb: 3,
+      createdAt: '2025-01-01',
+      exp: 100,
+      jobExp: 200,
+      spec: 'rune',
+      specs: { rune: 3 },
+      jobLvOf: { rune: 70 },
+      talents: { 1001: 3 },
+      stats: { str: 99, agi: 88 },
+      gear: [{ slot: 'weapon', itemId: 1501, cards: [4001], refine: 7, quality: 3, star: 2, affixes: ['x'], ilvl: 100, tier: 1 }],
+      record: { bestLevel: 10, bestTime: 300, bestKills: 50, totalKills: 500, runs: 9, wins: 4, mvpsDefeated: [1] },
+      pet: { id: 1001, acc: 0 },
+      cos: { head_top: 2001, head_mid: 0, head_low: 0 },
+    },
+  };
+}
 
 console.log(`WORKER_TESTS PASS=${passed} FAIL=0`);

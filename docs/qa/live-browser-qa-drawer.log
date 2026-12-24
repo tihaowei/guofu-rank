@@ -1,0 +1,21 @@
+PASS live.title
+PASS live.build_version 版本 1716c9e60e
+PASS live.rows_30
+PASS live.category_switch
+PASS live.player_button
+PASS live.inspect_via_relay status=200 url=https://guofu-rank-relay.pages.dev/api/inspect?name=%E5%88%BA%E6%9D%80%E5%A4%A9%E4%BD%BF
+PASS live.drawer_url_deeplink https://tihaowei.github.io/guofu-rank/?cat=kafra&job=all&player=%E5%88%BA%E6%9D%80%E5%A4%A9%E4%BD%BF
+PASS live.drawer_title
+PASS live.drawer_state 官方未返回玩家详情 |  | 接口已确认该玩家，但当前未返回可展示的装备、素质、天赋、宠物或外观字段。 |  | 官方响应
+INFO drawer_kind=okOnly-empty
+PASS live.deep_link_reload https://tihaowei.github.io/guofu-rank/?cat=kafra&job=all&player=%E5%88%BA%E6%9D%80%E5%A4%A9%E4%BD%BF
+PASS live.esc_close_and_focus_restore focus='刺杀天使' url=https://tihaowei.github.io/guofu-rank/?cat=kafra&job=all
+PASS live.drawer_manual_refresh status=200
+PASS live.theme_lang
+PASS live.drawer_traditional 玩家詳情
+PASS live.mobile_drawer_fullscreen box={'x': 0, 'y': 0, 'width': 390, 'height': 844}
+PASS live.mobile_no_overflow {'doc': 390, 'win': 390, 'body': 390}
+PASS live.relay_only_no_direct_upstream requests=16
+PASS live.no_page_errors []
+PASS live.no_console_errors []
+LIVE_BROWSER CHECKS=19 FAILS=0

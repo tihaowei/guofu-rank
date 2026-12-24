@@ -72,7 +72,12 @@ async function fetchUpstream(url, timeoutMs) {
       signal: controller.signal,
     });
     const text = await upstream.text();
-    return { status: upstream.status, ok: upstream.ok, text };
+    return {
+      status: upstream.status,
+      ok: upstream.ok,
+      text,
+      retryAfter: upstream.headers.get('retry-after') || '',
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -107,6 +112,78 @@ async function fetchValidUpstream(url, timeoutMs) {
     return { error: 'upstream_invalid_json', networkFailure: false };
   }
   if (!payload || !Array.isArray(payload.rows) || !Array.isArray(payload.jobs)) {
+    return { error: 'upstream_invalid_shape', networkFailure: false };
+  }
+  return { text: result.text, networkFailure: false };
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isValidPlayerName(name) {
+  if (typeof name !== 'string') return false;
+  if (name.length === 0 || name.length > 128) return false;
+  if (name.trim() === '') return false;
+  return !/[\u0000-\u001f\u007f]/.test(name);
+}
+
+function isValidInspectPayload(payload) {
+  if (!isPlainObject(payload)) return false;
+  if (
+    typeof payload.name === 'string'
+    && payload.name !== ''
+    && isPlainObject(payload.look)
+    && isPlainObject(payload.p)
+  ) {
+    return true;
+  }
+  const hasDetailKeys = Object.prototype.hasOwnProperty.call(payload, 'name')
+    || Object.prototype.hasOwnProperty.call(payload, 'look')
+    || Object.prototype.hasOwnProperty.call(payload, 'p');
+  return payload.ok === true && !hasDetailKeys;
+}
+
+function upstreamRetryAfter(value) {
+  const raw = String(value || '').trim();
+  if (/^\d+$/.test(raw)) {
+    const n = Number.parseInt(raw, 10);
+    if (n > 0) return Math.min(n, 60);
+  }
+  return 5;
+}
+
+async function fetchInspectUpstream(url, timeoutMs) {
+  let result = null;
+  let networkFailure = false;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      result = await fetchUpstream(url, timeoutMs);
+      networkFailure = false;
+      if (result.ok || result.status < 500) break;
+    } catch (_) {
+      result = null;
+      networkFailure = true;
+    }
+    if (attempt === 0) await sleep(250);
+  }
+  if (!result) return { error: 'upstream_unreachable', networkFailure };
+  if (result.status === 404) {
+    return { error: 'upstream_not_found', upstreamStatus: result.status };
+  }
+  if (result.status === 429) {
+    return { error: 'upstream_rate_limited', upstreamStatus: result.status, retryAfter: result.retryAfter };
+  }
+  if (!result.ok) {
+    return { error: 'upstream_error', upstreamStatus: result.status };
+  }
+  let payload;
+  try {
+    payload = JSON.parse(result.text);
+  } catch (_) {
+    return { error: 'upstream_invalid_json', networkFailure: false };
+  }
+  if (!isValidInspectPayload(payload)) {
     return { error: 'upstream_invalid_shape', networkFailure: false };
   }
   return { text: result.text, networkFailure: false };
@@ -148,6 +225,10 @@ async function handle(request, response) {
     sendJson(response, 405, { error: 'method_not_allowed' }, cors.header, {
       Allow: 'GET, OPTIONS',
     });
+    return;
+  }
+  if (url.pathname === '/api/inspect') {
+    await handleInspect(request, response, url, cors.header);
     return;
   }
   if (url.pathname !== '/api/rank') {
@@ -208,6 +289,77 @@ async function handle(request, response) {
   const fetchedAt = new Date().toISOString();
   cache.set(key, { text: result.text, fetchedAt, expiresAt: Date.now() + CACHE_TTL * 1000 });
   response.writeHead(200, baseHeaders('application/json; charset=utf-8', cors.header, {
+    'Content-Length': Buffer.byteLength(result.text),
+    'X-Relay-Cache': 'MISS',
+    'X-Relay-Fetched-At': fetchedAt,
+  }));
+  response.end(result.text);
+}
+
+async function handleInspect(request, response, url, corsOrigin) {
+  const name = url.searchParams.get('name');
+  if (!isValidPlayerName(name)) {
+    sendJson(response, 400, { error: 'invalid_player_name' }, corsOrigin);
+    return;
+  }
+
+  const ip = clientIp(request);
+  const now = Date.now();
+  const bucket = buckets.get(ip);
+  if (!bucket || now - bucket.start >= WINDOW_MS) {
+    buckets.set(ip, { start: now, count: 1 });
+  } else {
+    bucket.count += 1;
+    if (bucket.count > RATE_LIMIT_MAX) {
+      const retryAfter = Math.max(1, Math.ceil((WINDOW_MS - (now - bucket.start)) / 1000));
+      sendJson(response, 429, { error: 'rate_limited' }, corsOrigin, {
+        'Retry-After': String(retryAfter),
+      });
+      return;
+    }
+  }
+  if (buckets.size > 5000) {
+    for (const [key, value] of buckets) {
+      if (now - value.start >= WINDOW_MS) buckets.delete(key);
+    }
+    if (buckets.size > 5000) buckets.delete(buckets.keys().next().value);
+  }
+
+  const key = `inspect|${name}`;
+  const hit = cache.get(key);
+  if (hit && hit.expiresAt > now) {
+    response.writeHead(200, baseHeaders('application/json; charset=utf-8', corsOrigin, {
+      'Content-Length': Buffer.byteLength(hit.text),
+      'X-Relay-Cache': 'HIT',
+      'X-Relay-Fetched-At': hit.fetchedAt,
+    }));
+    response.end(hit.text);
+    return;
+  }
+  if (hit) cache.delete(key);
+
+  const upstream = new URL('/api/inspect', UPSTREAM_BASE);
+  upstream.search = new URLSearchParams({ name }).toString();
+  const result = await fetchInspectUpstream(upstream.toString(), FETCH_TIMEOUT_MS);
+  if (result.error === 'upstream_not_found') {
+    sendJson(response, 404, { error: 'player_not_found' }, corsOrigin);
+    return;
+  }
+  if (result.error === 'upstream_rate_limited') {
+    sendJson(response, 429, { error: 'rate_limited' }, corsOrigin, {
+      'Retry-After': String(upstreamRetryAfter(result.retryAfter)),
+    });
+    return;
+  }
+  if (result.error) {
+    const payload = { error: result.error };
+    if (result.upstreamStatus !== undefined) payload.upstreamStatus = result.upstreamStatus;
+    sendJson(response, 502, payload, corsOrigin);
+    return;
+  }
+  const fetchedAt = new Date().toISOString();
+  cache.set(key, { text: result.text, fetchedAt, expiresAt: Date.now() + CACHE_TTL * 1000 });
+  response.writeHead(200, baseHeaders('application/json; charset=utf-8', corsOrigin, {
     'Content-Length': Buffer.byteLength(result.text),
     'X-Relay-Cache': 'MISS',
     'X-Relay-Fetched-At': fetchedAt,

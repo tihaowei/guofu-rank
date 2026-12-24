@@ -34,6 +34,9 @@ CATS = ["power", "kafra", "level", "job", "stage", "kills", "tower", "onlineD", 
 JOBS = ["swordsman", "archer", "thief", "mage", "acolyte", "merchant", "super_novice", "ninja", "gunslinger", "taekwon"]
 ALL_JOBS = ["all"] + JOBS
 XSS_NAME = '<img src=x onerror="window.__xss=1">'
+LONG_NAME = "超长玩家名" + "很长的名字" * 20 + "ABCDEFGHIJKLMNOPQRST"
+LONG_GEAR_TEXT = "极长的装备名称与词条文本" * 8 + "EndOfLongGearName"
+LONG_STAT_KEY = "veryLongOfficialStatKey_" + "X" * 80
 
 FORMATTED_VALUES = {
     "power": ("3,725", ""),
@@ -101,12 +104,75 @@ def payload_for(cat: str, job: str, *, empty: bool = False) -> dict:
     }
 
 
+def inspect_fixture(name: str, *, long: bool = False, xss: bool = False) -> dict:
+    """Full-shaped /api/inspect fixture. Extra keys exercise read-only fallback."""
+    poison = XSS_NAME if xss else "官方附加字段"
+    affix = LONG_GEAR_TEXT if long else "暴击 +12"
+    gear_extra = LONG_GEAR_TEXT if long else "未映射的装备字段"
+    stats = {
+        "str": 99, "agi": 88, "vit": 77, "int": 66, "dex": 55, "luk": 44,
+        "hp": 12345, "sp": 678, "atk": 4321, "def": 876,
+        "officialExtraStat": 7,
+    }
+    if long:
+        stats[LONG_STAT_KEY] = "long-stat-value"
+    return {
+        "ok": True,
+        "name": name,
+        "look": {
+            "gender": "m", "hair": 5, "hairColor": 2, "cloth": 3,
+            "job": "swordsman", "promotion": "knight",
+            "extraLook": poison,
+        },
+        "p": {
+            "level": 99,
+            "jobLevel": 70,
+            "gs": 12345,
+            "reb": 3,
+            "job": "swordsman",
+            "promotion": "knight",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "exp": 987654321,
+            "jobExp": 123456789,
+            "spec": "rune",
+            "specs": {"rune": 3, "holy": 1},
+            "jobLvOf": {"rune": 70, "holy": 40},
+            "talents": {"1001": 3, "1002": 1},
+            "stats": stats,
+            "gear": [
+                {
+                    "slot": "weapon", "itemId": 1501, "cards": [4001, 4002],
+                    "refine": 7, "quality": 3, "star": 2, "affixes": [affix, "命中 +5"],
+                    "ilvl": 100, "tier": 1, "displayName": gear_extra,
+                },
+                {
+                    "slot": "armor", "itemId": 1502, "cards": [], "refine": 5,
+                    "quality": 2, "star": 1, "affixes": "未映射的词条形状",
+                    "ilvl": 95, "tier": 2,
+                },
+            ],
+            "record": {
+                "bestLevel": 10, "bestTime": 300, "bestKills": 50,
+                "totalKills": 500, "runs": 9, "wins": 4, "mvpsDefeated": 3,
+                "extraRecord": poison,
+            },
+            "pet": {"id": 1001, "acc": 2, "extraPet": poison},
+            "cos": {"head_top": 2001, "head_mid": 0, "head_low": 0, "extraCos": poison},
+            "extraP": poison,
+        },
+        "extraRoot": poison,
+    }
+
+
 class MockRelay:
     def __init__(self) -> None:
         self.mode = "ok"
         self.delay = 0.0
         self.delays: dict[str, float] = {}
         self.calls: list[tuple[str, str]] = []
+        self.inspect_mode = "full"
+        self.inspect_delay = 0.0
+        self.inspect_calls: list[str] = []
 
     async def handle(self, route) -> None:
         q = parse_qs(urlparse(route.request.url).query)
@@ -135,6 +201,11 @@ class MockRelay:
                 body = payload_for(cat, job)
                 body["rows"][0]["name"] = XSS_NAME
                 await route.fulfill(status=200, headers=headers, body=json.dumps(body, ensure_ascii=False))
+            elif mode == "long":
+                body = payload_for(cat, job)
+                body["rows"][0]["name"] = LONG_NAME
+                body["rows"][1]["name"] = "第二名非常接近上限的玩家名" + "名" * 90
+                await route.fulfill(status=200, headers=headers, body=json.dumps(body, ensure_ascii=False))
             elif mode == "formatted":
                 body = payload_for(cat, job)
                 body["rows"][0].update({"v": 3725, "sub": 3, "job": "swordsman", "promotion": "knight", "g": "m"})
@@ -145,6 +216,52 @@ class MockRelay:
         except Exception:
             # The page may have aborted a timed-out route or closed while the
             # fixture was sleeping; that is expected for the timeout test.
+            pass
+
+    async def handle_inspect(self, route) -> None:
+        q = parse_qs(urlparse(route.request.url).query)
+        name = (q.get("name") or [""])[0]
+        self.inspect_calls.append(name)
+        mode = self.inspect_mode
+        delay = self.inspect_delay
+        if mode == "timeout":
+            delay = max(delay, 9.2)
+        if delay:
+            await asyncio.sleep(delay)
+        headers = {
+            "content-type": "application/json; charset=utf-8",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Retry-After, X-Relay-Cache, X-Relay-Fetched-At",
+            "cache-control": "no-store",
+        }
+        try:
+            if mode == "network":
+                await route.abort("failed")
+            elif mode == "404":
+                await route.fulfill(status=404, headers=headers, body=json.dumps({"error": "player_not_found"}))
+            elif mode == "429":
+                headers["retry-after"] = "7"
+                await route.fulfill(status=429, headers=headers, body=json.dumps({"error": "rate_limited"}))
+            elif mode == "502":
+                await route.fulfill(status=502, headers=headers, body=json.dumps({"error": "upstream_error", "upstreamStatus": 502}))
+            elif mode == "invalid_json":
+                await route.fulfill(status=200, headers=headers, body="not json at all")
+            elif mode == "invalid_shape":
+                await route.fulfill(status=200, headers=headers, body=json.dumps({"ok": True, "name": name}))
+            elif mode == "empty":
+                await route.fulfill(status=200, headers=headers, body=json.dumps({"ok": True}))
+            elif mode == "xss":
+                body = inspect_fixture(name, xss=True)
+                await route.fulfill(status=200, headers=headers, body=json.dumps(body, ensure_ascii=False))
+            elif mode == "partial":
+                body = {"ok": True, "name": name, "look": {"gender": "m"}, "p": {"level": 99, "stats": {"str": 99}, "gear": []}}
+                await route.fulfill(status=200, headers=headers, body=json.dumps(body, ensure_ascii=False))
+            else:
+                body = inspect_fixture(name, long=(name == LONG_NAME or name == "第二名非常接近上限的玩家名" + "名" * 90))
+                await route.fulfill(status=200, headers=headers, body=json.dumps(body, ensure_ascii=False))
+        except Exception:
+            # The page may abort a timed-out/closed dialog request while this
+            # fixture is still sleeping; expected for the timeout/abort cases.
             pass
 
 
@@ -160,6 +277,7 @@ async def new_page(browser, *, mock: MockRelay | None = None, viewport=(1440, 90
     page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
     if mock is not None:
         await page.route("**/api/rank*", mock.handle)
+        await page.route("**/api/inspect*", mock.handle_inspect)
     return context, page, page_errors, console_errors
 
 
@@ -229,7 +347,8 @@ async def contrast_audit(page) -> list[dict]:
             return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
           };
           const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-          const sels = ['#heroTitle', '#heroLede', '.meta-label', '.cat-desc', '.cat-tab[aria-selected="true"]', '.player-name', '.v-main', '#refreshBtn'];
+          const sels = ['#heroTitle', '#heroLede', '.meta-label', '.cat-desc', '.cat-tab[aria-selected="true"]', '.player-name', '.v-main', '#refreshBtn',
+            '#drawerTitle', '#drawerSubtitle', '.drawer-kicker', '.drawer-section-title', '.kv-key', '.kv-value', '.field-missing', '.drawer-state-body'];
           return sels.map(sel => {
             const el = document.querySelector(sel);
             if (!el) return {sel, found: false};
@@ -867,6 +986,391 @@ async def test_real_429_cors(browser, page_url: str, node_bin: str) -> None:
             proc.wait(timeout=3)
 
 
+DRAWER_AUDIT_SELECTORS = {
+    "#drawerTitle", "#drawerSubtitle", ".drawer-kicker", ".drawer-section-title",
+    ".kv-key", ".kv-value", ".field-missing", ".drawer-state-body",
+}
+
+
+async def wait_drawer_ready(page, timeout: int = 12000) -> None:
+    await page.wait_for_function(
+        "() => { const l = document.querySelector('#drawerLayer'); const d = document.querySelector('#playerDrawer');"
+        " const b = document.querySelector('#drawerRefresh');"
+        " return l && !l.hidden && d && b && !b.disabled && !document.querySelector('#drawerBody .drawer-spinner'); }",
+        timeout=timeout,
+    )
+
+
+async def wait_drawer_closed(page, timeout: int = 5000) -> None:
+    await page.wait_for_function(
+        "() => document.querySelector('#drawerLayer').hidden && !document.querySelector('#main').hasAttribute('inert')",
+        timeout=timeout,
+    )
+
+
+async def drawer_layout(page) -> dict:
+    return await page.evaluate(
+        """() => {
+          const layer = document.querySelector('#drawerLayer');
+          const drawer = document.querySelector('#playerDrawer');
+          const body = document.querySelector('#drawerBody');
+          const r = drawer.getBoundingClientRect();
+          const br = body.getBoundingClientRect();
+          const bad = [...body.querySelectorAll('*')].filter(el => {
+            const s = getComputedStyle(el);
+            if (s.display === 'none' || s.visibility === 'hidden') return false;
+            const x = el.getBoundingClientRect();
+            return x.width > 0 && (x.right > br.right + 1 || x.left < br.left - 1);
+          }).slice(0, 6).map(el => (el.className && String(el.className)) || el.tagName);
+          return {
+            hidden: layer.hidden,
+            vw: window.innerWidth, vh: window.innerHeight,
+            doc: document.documentElement.scrollWidth,
+            rect: {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height},
+            drawer_client: drawer.clientWidth, drawer_scroll: drawer.scrollWidth,
+            body_client: body.clientWidth, body_scroll: body.scrollWidth,
+            bad,
+          };
+        }"""
+    )
+
+
+async def test_live_drawer(browser, page_url: str) -> None:
+    context, page, page_errors, _console = await new_page(browser)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        name = await page.locator("#rankBody button.player-open .player-name").first.inner_text()
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page, timeout=20000)
+        q = query_of(page.url)
+        body = await text(page, "#drawerBody")
+        sections = await page.locator("#drawerBody .drawer-section").count()
+        terminal = sections == 6 or "官方未返回玩家详情" in body or await page.locator("#drawerBody .drawer-retry").count() == 1
+        check("live.drawer_terminal_state",
+              terminal and (q.get("player") or [""])[0] == name
+              and await page.evaluate("document.querySelector('#main').hasAttribute('inert')"),
+              f"state={body[:120]!r} q={q} sections={sections}")
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+        check("live.drawer_close_restores", (query_of(page.url).get("player") or [""])[0] == ""
+              and await page.evaluate("Boolean(document.activeElement && document.activeElement.closest('#rankBody'))"))
+        check("live.no_page_errors_after_drawer", not page_errors, f"{page_errors}")
+    finally:
+        await context.close()
+
+
+async def test_player_drawer_core(browser, page_url: str) -> None:
+    mock = MockRelay()
+    context, page, page_errors, _console = await new_page(browser, mock=mock)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        check("drawer.triggers_present",
+              await page.locator("#rankBody button.player-open").count() == 30
+              and await page.locator("#rankBody button.player-open").first.get_attribute("aria-haspopup") == "dialog")
+
+        first = page.locator("#rankBody button.player-open").first
+        await first.focus()
+        await page.keyboard.press("Enter")
+        await wait_drawer_ready(page)
+        q = query_of(page.url)
+        check("drawer.keyboard_opens_with_url",
+              (q.get("cat") or [""])[0] == "power" and (q.get("job") or [""])[0] == "all"
+              and (q.get("player") or [""])[0] == "测试玩家1"
+              and mock.inspect_calls == ["测试玩家1"]
+              and await page.evaluate("document.activeElement && document.activeElement.id") == "drawerClose",
+              f"url={page.url} calls={mock.inspect_calls}")
+        check("drawer.dialog_semantics",
+              await page.get_attribute("#playerDrawer", "role") == "dialog"
+              and await page.get_attribute("#playerDrawer", "aria-modal") == "true"
+              and await page.get_attribute("#playerDrawer", "aria-labelledby") == "drawerTitle"
+              and await page.evaluate("document.querySelector('#main').hasAttribute('inert')")
+              and not await page.evaluate("document.querySelector('#drawerLayer').hidden"))
+        titles = await page.locator("#drawerBody .drawer-section-title").all_inner_texts()
+        check("drawer.six_sections",
+              titles == ["总览", "装备", "素质", "天赋与技能", "宠物与战绩", "外观"]
+              and await text(page, "#drawerTitle") == "测试玩家1",
+              f"titles={titles}")
+        body = await text(page, "#drawerBody")
+        details = page.locator("#drawerBody details").first
+        if await details.count():
+            await details.locator("summary").click()
+            body = await text(page, "#drawerBody")
+        check("drawer.known_fields_render",
+              "Gearscore" in body and "12,345" in body and "99" in body
+              and "暴击 +12" in body and "4,001" in body and "未映射的装备字段" in body
+              and "官方附加字段" in body and "其他官方字段" in body
+              and await page.locator("#drawerBody .kv-key").count() >= 12,
+              f"body={body[:300]!r}")
+
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+        q = query_of(page.url)
+        active = await page.evaluate(
+            "() => { const a = document.activeElement; return {cls: a && a.className, player: a && a.dataset ? a.dataset.player : null}; }"
+        )
+        check("drawer.escape_restores_focus_url",
+              (q.get("player") or [""])[0] == "" and (q.get("cat") or [""])[0] == "power"
+              and (q.get("job") or [""])[0] == "all"
+              and active["cls"] == "player-open" and active["player"] == "测试玩家1",
+              f"q={q} active={active}")
+
+        await page.keyboard.press("Enter")
+        await wait_drawer_ready(page)
+        check("drawer.cache_reuses_within_15s", len(mock.inspect_calls) == 1, f"calls={mock.inspect_calls}")
+
+        updated_before = await text(page, "#drawerUpdated")
+        mock.inspect_mode = "502"
+        await page.click("#drawerRefresh")
+        await page.wait_for_selector("#drawerBody .drawer-notice", timeout=6000)
+        await wait_drawer_ready(page)
+        notice_text = await text(page, "#drawerBody .drawer-notice")
+        check("drawer.refresh_failure_preserves_content",
+              await page.locator("#drawerBody .drawer-section").count() == 6
+              and "刷新失败，正在显示上次详情" in notice_text and "官方暂时无法提供详情" in notice_text
+              and await text(page, "#drawerUpdated") == updated_before
+              and len(mock.inspect_calls) == 2,
+              f"notice={notice_text!r} calls={mock.inspect_calls}")
+        mock.inspect_mode = "full"
+        await page.click("#drawerBody .drawer-notice .drawer-retry")
+        await page.wait_for_selector("#drawerBody .drawer-notice", state="detached", timeout=6000)
+        await wait_drawer_ready(page)
+        check("drawer.refresh_retry_recovers",
+              await page.locator("#drawerBody .drawer-section").count() == 6 and len(mock.inspect_calls) == 3,
+              f"calls={mock.inspect_calls}")
+
+        trapped = True
+        for _ in range(14):
+            await page.keyboard.press("Tab")
+            inside = await page.evaluate("document.querySelector('#playerDrawer').contains(document.activeElement)")
+            if not inside:
+                trapped = False
+                break
+        check("drawer.focus_trapped_inside_dialog", trapped)
+
+        await page.locator("#drawerBackdrop").click(position={"x": 10, "y": 10})
+        await wait_drawer_closed(page)
+        check("drawer.backdrop_closes_and_restores",
+              (query_of(page.url).get("player") or [""])[0] == ""
+              and await page.evaluate("Boolean(document.activeElement && document.activeElement.classList.contains('player-open'))"),
+              f"url={page.url}")
+
+        await page.goto(with_query(page_url, "cat=onlineD&job=mage&player=测试玩家1"), wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await wait_drawer_ready(page)
+        q = query_of(page.url)
+        check("drawer.deeplink_opens_preserving_filters",
+              (q.get("cat") or [""])[0] == "onlineD" and (q.get("job") or [""])[0] == "mage"
+              and (q.get("player") or [""])[0] == "测试玩家1"
+              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and await page.get_attribute("#tab-onlineD", "aria-selected") == "true"
+              and await page.input_value("#jobSelect") == "mage",
+              f"url={page.url}")
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+
+        calls_before = len(mock.inspect_calls)
+        await page.goto(with_query(page_url, "cat=power&job=all&player=不存在的玩家"), wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await page.wait_for_timeout(120)
+        check("drawer.unknown_deeplink_not_opened",
+              await page.evaluate("document.querySelector('#drawerLayer').hidden")
+              and len(mock.inspect_calls) == calls_before,
+              f"calls={mock.inspect_calls}")
+
+        mock.inspect_delay = 0.9
+        await page.locator("#rankBody button.player-open").nth(1).click()
+        await page.wait_for_selector("#drawerBody .drawer-spinner", timeout=3000)
+        loading_text = await text(page, "#drawerBody")
+        check("drawer.loading_state",
+              await page.locator("#drawerRefresh").is_disabled()
+              and await page.get_attribute("#drawerBody", "aria-busy") == "true"
+              and "正在读取玩家详情" in loading_text
+              and await page.locator("#drawerClose").is_enabled(),
+              f"loading={loading_text!r}")
+        await wait_drawer_ready(page)
+        check("drawer.second_player_loaded", await text(page, "#drawerTitle") == "测试玩家2"
+              and (query_of(page.url).get("player") or [""])[0] == "测试玩家2")
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+        mock.inspect_delay = 0.0
+
+        mock.inspect_delay = 1.5
+        await page.locator("#rankBody button.player-open").nth(2).click()
+        await page.wait_for_selector("#drawerBody .drawer-spinner", timeout=3000)
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+        await asyncio.sleep(1.7)
+        check("drawer.close_aborts_inflight",
+              await page.evaluate("document.querySelector('#drawerLayer').hidden")
+              and not page_errors,
+              f"errors={page_errors}")
+        check("drawer.no_page_errors_core", not page_errors, f"{page_errors}")
+    finally:
+        await context.close()
+
+
+async def test_player_drawer_states(browser, page_url: str) -> None:
+    mock = MockRelay()
+    context, page, page_errors, _console = await new_page(browser, mock=mock)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        cases = [
+            ("404", "找不到该玩家", ""),
+            ("429", "请求过于频繁", "7 秒"),
+            ("502", "官方暂时无法提供详情", ""),
+            ("network", "读取详情失败", "请检查网络"),
+            ("invalid_shape", "详情数据格式异常", ""),
+            ("invalid_json", "详情数据格式异常", ""),
+        ]
+        for i, (mode, expected, extra) in enumerate(cases):
+            mock.inspect_mode = mode
+            await page.locator("#rankBody button.player-open").nth(i).click()
+            await wait_drawer_ready(page)
+            body = await text(page, "#drawerBody")
+            check(f"drawer.error.{mode}",
+                  expected in body and (not extra or extra in body)
+                  and await page.locator("#drawerBody .drawer-retry").count() == 1
+                  and await page.locator("#drawerBody .drawer-section").count() == 0,
+                  f"body={body[:180]!r}")
+            if mode == "404":
+                mock.inspect_mode = "full"
+                await page.click("#drawerBody .drawer-retry")
+                await wait_drawer_ready(page)
+                check("drawer.error.retry_recovers",
+                      await page.locator("#drawerBody .drawer-section").count() == 6
+                      and await page.locator("#drawerBody .drawer-retry").count() == 0)
+            await page.keyboard.press("Escape")
+            await wait_drawer_closed(page)
+
+        mock.inspect_mode = "timeout"
+        await page.locator("#rankBody button.player-open").nth(7).click()
+        await page.wait_for_selector("#drawerBody .drawer-state .drawer-retry", timeout=13000)
+        timeout_body = await text(page, "#drawerBody")
+        check("drawer.error.timeout", "读取详情超时" in timeout_body, f"body={timeout_body[:160]!r}")
+        mock.inspect_mode = "full"
+        await page.click("#drawerBody .drawer-retry")
+        await wait_drawer_ready(page)
+        check("drawer.timeout_retry_recovers",
+              await page.locator("#drawerBody .drawer-section").count() == 6 and not page_errors)
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+
+        mock.inspect_mode = "empty"
+        await page.locator("#rankBody button.player-open").nth(8).click()
+        await wait_drawer_ready(page)
+        empty_details = page.locator("#drawerBody details").first
+        if await empty_details.count():
+            await empty_details.locator("summary").click()
+        empty_body = await text(page, "#drawerBody")
+        check("drawer.empty_ok_only",
+              "官方未返回玩家详情" in empty_body and "官方响应" in empty_body and "ok" in empty_body
+              and await page.locator("#drawerBody .drawer-section").count() == 0
+              and await page.locator("#drawerBody .drawer-retry").count() == 0
+              and "更新于" in await text(page, "#drawerUpdated"),
+              f"body={empty_body[:180]!r}")
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+
+        mock.inspect_mode = "partial"
+        await page.locator("#rankBody button.player-open").nth(9).click()
+        await wait_drawer_ready(page)
+        partial_body = await text(page, "#drawerBody")
+        check("drawer.partial_fields_show_official_missing",
+              await page.locator("#drawerBody .drawer-section").count() == 6
+              and "官方未返回" in partial_body and "官方返回为空" in partial_body and "99" in partial_body,
+              f"body={partial_body[:200]!r}")
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+        check("drawer.no_page_errors_states", not page_errors, f"{page_errors}")
+    finally:
+        await context.close()
+
+    mock_xss = MockRelay()
+    mock_xss.inspect_mode = "xss"
+    context, page, page_errors, _console = await new_page(browser, mock=mock_xss)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        xss_body = await text(page, "#drawerBody")
+        check("drawer.xss_text_content_only",
+              "<img src=x" in xss_body and await page.locator("#drawerBody img").count() == 0
+              and not await page.evaluate("Boolean(window.__xss)") and not page_errors,
+              f"img={await page.locator('#drawerBody img').count()} xss={await page.evaluate('Boolean(window.__xss)')} errors={page_errors}")
+    finally:
+        await context.close()
+
+
+async def test_player_drawer_responsive_theme_i18n(browser, page_url: str) -> None:
+    viewports = [(1440, 900), (1024, 800), (768, 900), (390, 844), (320, 700)]
+    for vw, vh in viewports:
+        for scheme in ("light", "dark"):
+            mock = MockRelay()
+            mock.mode = "long"
+            context, page, page_errors, _console = await new_page(
+                browser, mock=mock, viewport=(vw, vh), color_scheme=scheme
+            )
+            try:
+                await page.goto(page_url, wait_until="domcontentloaded")
+                await wait_success(page, 30)
+                hant = vw == 390 and scheme == "dark"
+                if hant:
+                    await page.click("#langHant")
+                    await page.wait_for_timeout(50)
+                await page.locator("#rankBody button.player-open").first.click()
+                await wait_drawer_ready(page)
+                layout = await drawer_layout(page)
+                mobile = vw <= 720
+                r = layout["rect"]
+                geometry_ok = (
+                    not layout["hidden"]
+                    and layout["doc"] <= vw + 1
+                    and layout["drawer_scroll"] <= layout["drawer_client"] + 1
+                    and layout["body_scroll"] <= layout["body_client"] + 1
+                    and not layout["bad"]
+                    and r["top"] <= 1 and r["bottom"] >= vh - 1
+                )
+                if mobile:
+                    geometry_ok = geometry_ok and r["left"] <= 1 and abs(r["width"] - vw) <= 2
+                else:
+                    geometry_ok = geometry_ok and r["right"] <= vw + 1 and r["width"] <= 561 and r["right"] >= vw - 1
+                body = await text(page, "#drawerBody")
+                sections = await page.locator("#drawerBody .drawer-section-title").all_inner_texts()
+                expected_titles = ["總覽", "裝備", "素質", "天賦與技能", "寵物與戰績", "外觀"] if hant else [
+                    "总览", "装备", "素质", "天赋与技能", "宠物与战绩", "外观"]
+                check(
+                    f"drawer.layout.{vw}.{scheme}" + (".zh-Hant" if hant else ""),
+                    geometry_ok and sections == expected_titles and "EndOfLongGearName" in body
+                    and not page_errors,
+                    f"layout={layout} sections={sections} errors={page_errors}",
+                )
+                if hant:
+                    check("drawer.i18n_zh_hant",
+                          await text(page, "#drawerKicker") == "玩家詳情"
+                          and await text(page, "#drawerSubtitle") == "唯讀 · 來自 GUOFU 官方詳情介面"
+                          and "官方未返回" in body,
+                          f"kicker={await text(page, '#drawerKicker')!r} sub={await text(page, '#drawerSubtitle')!r}")
+                audit = await contrast_audit(page)
+                bad = [x for x in audit if x["sel"] in DRAWER_AUDIT_SELECTORS and x.get("found") and x["ratio"] < 4.5]
+                check(f"drawer.contrast.{vw}.{scheme}", not bad, f"bad={bad}")
+                # 320-wide drawer must keep the close control and long title on-screen.
+                close_box = await page.locator("#drawerClose").bounding_box()
+                title_box = await page.locator("#drawerTitle").bounding_box()
+                check(f"drawer.head.{vw}.{scheme}",
+                      close_box is not None and title_box is not None
+                      and close_box["x"] >= 0 and close_box["x"] + close_box["width"] <= vw + 1
+                      and title_box["x"] >= 0 and title_box["x"] + title_box["width"] <= vw + 1,
+                      f"close={close_box} title={title_box}")
+                await page.keyboard.press("Escape")
+                await wait_drawer_closed(page)
+            finally:
+                await context.close()
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--page-url", default="http://127.0.0.1:8000/")
@@ -882,12 +1386,16 @@ async def main() -> int:
         try:
             if not args.skip_live:
                 await test_live(browser, args, page_url)
+                await test_live_drawer(browser, page_url)
             await test_categories_and_jobs(browser, page_url)
             await test_race_and_no_polling(browser, page_url, wait_30s=not args.skip_polling_30s)
             await test_xss_and_empty_filter(browser, page_url)
             await test_motion_and_touch(browser, page_url)
             await test_mock_loading_and_failures(browser, page_url)
             await test_theme_auto(browser, page_url)
+            await test_player_drawer_core(browser, page_url)
+            await test_player_drawer_states(browser, page_url)
+            await test_player_drawer_responsive_theme_i18n(browser, page_url)
             if not args.skip_real_429:
                 await test_real_429_cors(browser, page_url, args.node)
         finally:

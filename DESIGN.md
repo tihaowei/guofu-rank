@@ -125,7 +125,7 @@
 - 玩家：15px / 500，超长截断（`text-overflow: ellipsis`）+ `title`；禁止 HTML 注入。
 - 职业：基础职业 +（不同时）`→ 进阶职业` 两行；移动端合并到玩家下方。
 - 数值：主值 +（桌面单独列/移动值下）附加信息。
-- 行悬停：`--surface-2` 背景过渡 160ms；键盘/点击无额外行为（行不可点，避免虚假交互）。
+- 行悬停：`--surface-2` 背景过渡 160ms。行本身不绑定点击；玩家名是原生按钮（`.player-open`），悬停/聚焦时文字变 `--accent` 并出现下划线提示，键盘可按 Tab 到达、Enter/Space 打开详情抽屉。
 - 移动端 ≤720px：隐藏职业列与附加信息列，职业进入玩家第二行、附加信息进入数值第二行；表格仍为语义 table。
 
 ### 状态
@@ -136,6 +136,16 @@
 - 429：显示 `state.rateLimited`（含 Retry-After 秒数时）和重试。
 - Notice：实底 `--surface-2` 或 `--accent-soft`，1px 细线，12px 圆角，无左侧色条。
 
+### 玩家详情抽屉
+- 触发：只从当前榜单的玩家名按钮打开；不提供任意名字搜索或批量预取。打开时 URL 写入 `?player=名字` 并保留 `cat` / `job` 深链，便于刷新/分享后恢复。
+- 层级与尺寸：`z-index: 60` 固定层，背景遮罩 `rgba(0,0,0,.34)`（暗色 `.6`）；桌面右侧抽屉 `min(560px, calc(100vw - 48px))`、`100dvh`、左侧 1px `--line`，不用玻璃模糊、渐变或重阴影；≤720px 全宽全屏，去掉左边框。遮罩与抽屉均为实底/半透明纯色。
+- 结构：顶部标题区（kicker、24px/600 标题、副标、40px 圆形关闭按钮）→ 工具条（更新时间 + 手动刷新胶囊按钮，移动 44px 高）→ 可滚动正文（`overscroll-behavior: contain`）→ 底部可展开的原始响应 `<details>`。
+- 正文分组：总览 / 装备 / 素质 / 天赋与技能 / 宠物与战绩 / 外观。组标题 15px/600，组间 1px `--line-soft`；字段用 `.kv-row` 两列网格（标签 12px `--text-2`，值 13px `--text`，数字 `tabular-nums`，`overflow-wrap: anywhere`）。装备为列表项：槽位名 + 物品 ID、卡片/品质/精炼/星级/词条等键值行；数组用换行 pill 列表。
+- 缺失与兜底：已知但未返回的字段显示 `--text-3` 的“官方未返回”；空数组显示“暂无数据”；未知字段收进组内 `<details>` 只读列表，键和值都原样文本渲染（对象逐层展开为 `<ul>` / `<dl>`），禁止 `innerHTML`。官方只返回 `{ok:true}` 时显示独立空态与原始响应，不补造资料。
+- 状态：加载中显示骨架/“正在读取…”；首次错误显示说明 + 重试按钮；429 附等待秒数；404/502/超时/非法响应/网络失败各有 i18n 文案；刷新失败保留旧内容并在正文顶部显示 notice（含重试），数据时间不变。所有状态经抽屉内 `role="status"` / `aria-live="polite"` 宣布。
+- 焦点与键盘：打开时焦点进入抽屉（正文或标题），Tab 在抽屉内可聚焦元素间循环；Esc 关闭；关闭后焦点恢复到触发行按钮。背景设置 `inert`，`html.drawer-open` 阻止页面滚动；焦点环沿用 2px `--accent`。移动端关闭按钮 44px。
+- 动效：仅遮罩淡入与面板短位移/透明度过渡（160–200ms），`prefers-reduced-motion: reduce` 时移除；刷新图标旋转同样受 reduced-motion 控制。
+
 ### 页脚
 - 一行数据来源声明（i18n）+ 可选构建版本。不使用外链、不放假的入口。
 
@@ -145,6 +155,7 @@
 - ≤720px：隐藏 `.c-job` 与 `.c-extra`，显示 `.player-job-mobile` 与 `.val-sub-mobile`；标题区 padding 收紧；meta bar 换行，刷新按钮保持 44px 高。
 - ≤520px：H1 36px；顶栏 padding 16px；语言按钮显示短字；主题 `<select>` 压缩宽度；表格单元格 padding 12px。
 - 320px：无页面横向滚动；分类 tabs 自己横向滚动；玩家名可截断。
+- 抽屉：≥721px 右侧 560px 面板；≤720px 全屏（`width: 100%`，无左边框），标题 22px，正文 padding 16px；长名字与长装备名用 `overflow-wrap: anywhere` 换行；≤520px 的键值行标签列收窄为 `minmax(96px, 36%)`。
 - 触达区域：移动端按钮/选择控件最小高度 44px。
 
 ## 交互与动效
@@ -154,6 +165,7 @@
 - Tab 下划线过渡 160ms；骨架只做缓慢透明度变化；`prefers-reduced-motion: reduce` 时全部关闭。
 - 焦点环：`outline: 2px solid var(--accent); outline-offset: 2px`；深色自动用亮蓝。
 - 语言/主题切换：不重新请求；文案与 CSS 变量即时更新；`document.documentElement.lang` 同步。
+- 详情抽屉：只在点击当前榜单玩家时打开并请求；同一玩家 15 秒内复用客户端缓存；手动刷新会重新请求并禁用按钮直到完成；不做自动轮询、不做列表预取。
 
 ## 简繁与文案
 
@@ -167,14 +179,15 @@
 - 语义结构：`header / main / section / table / footer`；表头 `<th scope="col">`。
 - `role="tablist"` + `role="tab"` + `aria-selected`；键盘左右/Home/End 切换 tab；`aria-live="polite"` 状态区。
 - 刷新按钮、重试按钮为原生 `<button>`；下拉为原生 `<select>`；焦点可见。
+- 详情抽屉：`role="dialog"`、`aria-modal="true"`、`aria-labelledby` 指向标题；背景 `inert`；打开时焦点移入，Tab 循环，Esc 关闭并把焦点恢复到触发按钮；`role="status"` / `aria-live="polite"` 宣布加载、空、错与刷新失败。
 - 颜色对比：正文/次文本满足 4.5:1；UI 控件边界/焦点满足 3:1。
-- 长玩家名、空数据、429、502、慢网/错误状态全部验收。
+- 长玩家名、长装备名、空数据、429、502、慢网/错误状态全部验收。
 
 ## Direction contract
 
 - **THESIS:** 把实时榜单做成一张克制、清晰的编辑型数据表；拒绝电竞仪表盘与营销卡片墙。
 - **OWN-WORLD:** 浅灰底 + 白色榜单面板 + 黑白灰字 + 单一苹果蓝；系统无衬线大字标题、细线分隔、胶囊主按钮、简洁列表；去掉文案后仍能通过“标题—状态行—排版精确的表格”识别。
-- **STORY:** 玩家打开页面，先看见“RO-Guofu / 实时榜单”与当前数据时间，再切分类/职业、扫读前 30 名；数据旧了或有错时能一眼看到并重试。
+- **STORY:** 玩家打开页面，先看见“RO-Guofu / 实时榜单”与当前数据时间，再切分类/职业、扫读前 30 名；点一个玩家名，右侧（移动全屏）抽屉按官方字段展示资料或诚实的空/错状态；数据旧了或有错时能一眼看到并重试。
 - **FIRST VIEWPORT:** 顶栏之下，左上是大号“实时榜单”与一句说明，下方是带状态点的时间/总数/刷新 meta bar；再往下是带 10 个 tab 和职业下拉的白色榜单面板，首屏能看到表头与多行真实数据。
 - **FORM:** 代码驱动的 Operate 页面，无指定 seed（brief 已以 Apple 官网式信息界面与 token 锁定）；采用标题区 + 单面板筛选/表格的纵向结构。
 - **FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.

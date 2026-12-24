@@ -10,4 +10,16 @@ PASS upstream 404 is not retried and returns 502 upstream_error
 PASS network errors return 502 upstream_unreachable after one retry
 PASS invalid upstream json/shape returns 502 and is not cached
 PASS rate limit returns 429 with Retry-After on the 11th request
-WORKER_TESTS PASS=12 FAIL=0
+PASS inspect preflight and disallowed origin follow relay CORS contract
+PASS inspect rejects writes and invalid player names
+PASS inspect valid GET forwards only name, caches, then returns cache HIT
+PASS inspect anonymous {ok:true} passes through and is cached
+PASS inspect cache key is per player name
+PASS inspect IPv4 upstream base is rewritten to sslip.io hostname
+PASS inspect upstream 404 returns relay 404 and is not cached
+PASS inspect upstream 429 preserves retry-after and is not cached
+PASS inspect upstream 500 retries once then returns 502 upstream_error
+PASS inspect invalid upstream json and shapes return 502 and are not cached
+PASS inspect network failure and timeout return 502 after one retry
+PASS inspect shares the IP rate limit and returns 429 with Retry-After
+WORKER_TESTS PASS=24 FAIL=0
