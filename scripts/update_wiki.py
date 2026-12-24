@@ -797,6 +797,21 @@ def main() -> int:
     write_json(WIKI_DIR / "index.json", {"schemaVersion": 1, "count": len(index), "items": index}, compact=True)
     write_json(WIKI_DIR / "meta.json", wiki_readme, compact=False)
     print(f"index: {len(index)} entries; total records: {total}", flush=True)
+
+    # The drawer uses a small lookup generated from the published snapshot and
+    # the wiki categories above.  Build it after the category files are written
+    # so a manual wiki refresh always leaves both datasets in sync.
+    from build_gear_lookup import write_lookup
+    lookup_path, lookup_stats, lookup_size = write_lookup(ROOT)
+    print(
+        "gear lookup:"
+        f" equipment={lookup_stats['equipment']}"
+        f" cards={lookup_stats['cards']}"
+        f" skills={lookup_stats['skills']}"
+        f" bytes={lookup_size}"
+        f" out={lookup_path}",
+        flush=True,
+    )
     print(f"asset download failures: {len(failures)}", flush=True)
     return 0
 

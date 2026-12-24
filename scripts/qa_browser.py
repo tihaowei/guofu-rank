@@ -1147,15 +1147,17 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
               titles == ["总览", "装备", "素质", "天赋与技能", "宠物与战绩", "外观"]
               and await text(page, "#drawerTitle") == "测试玩家1",
               f"titles={titles}")
+        await page.wait_for_selector("#drawerBody .gear-detail", timeout=15000)
+        if await page.locator("#drawerBody .gear-slot-card[data-gear-slot='weapon']").count():
+            await page.click("#drawerBody .gear-slot-card[data-gear-slot='weapon']")
         body = await text(page, "#drawerBody")
-        details = page.locator("#drawerBody details").first
-        if await details.count():
-            await details.locator("summary").click()
-            body = await text(page, "#drawerBody")
+        await page.evaluate("() => { document.querySelectorAll('#drawerBody details').forEach((d) => { d.open = true; }); }")
+        body = await text(page, "#drawerBody")
         check("drawer.known_fields_render",
               "Gearscore" in body and "12,345" in body and "99" in body
-              and "暴击 +12" in body and "4,001" in body and "未映射的装备字段" in body
+              and "暴击 +12" in body and "#4001" in body and "未映射的装备字段" in body
               and "官方附加字段" in body and "其他官方字段" in body
+              and await page.locator("#drawerBody .gear-viewer").count() == 1
               and await page.locator("#drawerBody .kv-key").count() >= 12,
               f"body={body[:300]!r}")
 
@@ -1404,6 +1406,94 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         await context.close()
 
 
+async def test_gear_viewer(browser, page_url: str) -> None:
+    mock = MockRelay()
+    snap = snapshot_fixture("测试玩家1")
+    snap["players"]["测试玩家1"]["p"]["gear"] = [
+        {
+            "slot": "head_top", "itemId": 5022, "cards": [5004372], "refine": 4,
+            "quality": 4, "star": 10, "ilvl": 99, "tier": 10,
+            "affixes": [{"stat": "str", "value": 10}, {"stat": "skill", "skill": "arrow_shower", "value": 0.17}],
+        },
+        {
+            "slot": "weapon", "itemId": 999999, "cards": [4001], "refine": 0,
+            "quality": 0, "star": 0, "ilvl": 1, "tier": 1, "affixes": [],
+        },
+    ]
+    snap["players"] = {"测试玩家1": snap["players"]["测试玩家1"]}
+    mock.snapshot_data = snap
+    context, page, page_errors, _console = await new_page(browser, mock=mock)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        await page.wait_for_selector("#drawerBody .gear-detail", timeout=15000)
+        detail = await text(page, "#drawerBody .gear-detail")
+        wiki_href = await page.locator("#drawerBody .gear-wiki-link").get_attribute("href")
+        card_href = await page.locator("#drawerBody .gear-card-list a").first.get_attribute("href")
+        check(
+            "gear.viewer_snapshot_and_wiki_mapping",
+            mock.inspect_calls == []
+            and await page.locator("#drawerBody .gear-slot-card").count() == 10
+            and await page.locator("#drawerBody .gear-slot-card:not(.is-empty)").count() == 2
+            and await page.locator("#drawerBody .gear-slot-card.is-selected").count() == 1
+            and await text(page, "#drawerBody .gear-detail-name") == "Hat of the Sun God"
+            and wiki_href == "wiki.html#wiki/equipment/5022"
+            and card_href == "wiki.html#wiki/cards/4372"
+            and "White Lady Card" in detail and "力量" in detail and "+10" in detail and "箭雨" in detail and "+17%" in detail
+            and "官方未提供繁中" in detail,
+            f"inspect={mock.inspect_calls} wiki={wiki_href} card={card_href} detail={detail[:260]!r}",
+        )
+        await page.locator("#drawerBody .gear-slot-card[data-gear-slot='weapon']").click()
+        detail = await text(page, "#drawerBody .gear-detail")
+        check(
+            "gear.unknown_item_fallback",
+            await text(page, "#drawerBody .gear-detail-name") == "#999999"
+            and "官方未收录" in detail and "4001" in detail
+            and await page.locator("#drawerBody details").count() >= 1
+            and not page_errors,
+            f"detail={detail[:240]!r} errors={page_errors}",
+        )
+        check("gear.no_page_errors", not page_errors, f"{page_errors}")
+    finally:
+        await context.close()
+
+    mock2 = MockRelay()
+    snap2 = snapshot_fixture("测试玩家1")
+    snap2["players"]["测试玩家1"]["p"]["gear"] = [snap["players"]["测试玩家1"]["p"]["gear"][0]]
+    snap2["players"] = {"测试玩家1": snap2["players"]["测试玩家1"]}
+    mock2.snapshot_data = snap2
+    context, page, page_errors, _console = await new_page(browser, mock=mock2)
+    try:
+        await page.route("**/data/wiki/gear-lookup.json*", lambda route: route.abort())
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        await page.wait_for_selector("#drawerBody .gear-state .retry-btn", timeout=10000)
+        failed_text = await text(page, "#drawerBody .gear-state")
+        raw_text = await page.locator("#drawerBody").text_content() or ""
+        check(
+            "gear.lookup_failure_fallback",
+            await page.locator("#drawerBody .gear-detail").count() == 0
+            and await page.locator("#drawerBody details").count() >= 1
+            and "5022" in raw_text and await page.locator("#drawerBody .gear-state .retry-btn").is_enabled(),
+            f"state={failed_text!r}",
+        )
+        await page.unroute("**/data/wiki/gear-lookup.json*")
+        await page.click("#drawerBody .gear-state .retry-btn")
+        await page.wait_for_selector("#drawerBody .gear-detail", timeout=15000)
+        check(
+            "gear.lookup_retry_recovers",
+            await text(page, "#drawerBody .gear-detail-name") == "Hat of the Sun God"
+            and not page_errors,
+            f"errors={page_errors}",
+        )
+    finally:
+        await context.close()
+
+
 async def test_player_drawer_states(browser, page_url: str) -> None:
     mock = MockRelay()
     context, page, page_errors, _console = await new_page(browser, mock=mock)
@@ -1532,14 +1622,17 @@ async def test_player_drawer_responsive_theme_i18n(browser, page_url: str) -> No
                 else:
                     geometry_ok = geometry_ok and r["right"] <= vw + 1 and r["width"] <= 561 and r["right"] >= vw - 1
                 body = await text(page, "#drawerBody")
+                raw_body = await page.locator("#drawerBody").text_content() or ""
                 sections = await page.locator("#drawerBody .drawer-section-title").all_inner_texts()
+                has_gear_viewer = await page.locator("#drawerBody .gear-viewer").count() == 1
+                has_gear_detail = await page.locator("#drawerBody .gear-detail").count() == 1
                 expected_titles = ["總覽", "裝備", "素質", "天賦與技能", "寵物與戰績", "外觀"] if hant else [
                     "总览", "装备", "素质", "天赋与技能", "宠物与战绩", "外观"]
                 check(
                     f"drawer.layout.{vw}.{scheme}" + (".zh-Hant" if hant else ""),
-                    geometry_ok and sections == expected_titles and "EndOfLongGearName" in body
-                    and not page_errors,
-                    f"layout={layout} sections={sections} errors={page_errors}",
+                    geometry_ok and sections == expected_titles and has_gear_viewer and has_gear_detail
+                    and "EndOfLongGearName" in raw_body and not page_errors,
+                    f"layout={layout} sections={sections} viewer={has_gear_viewer}/{has_gear_detail} errors={page_errors}",
                 )
                 if hant:
                     check("drawer.i18n_zh_hant",
@@ -1587,6 +1680,7 @@ async def main() -> int:
             await test_mock_loading_and_failures(browser, page_url)
             await test_theme_auto(browser, page_url)
             await test_player_drawer_core(browser, page_url)
+            await test_gear_viewer(browser, page_url)
             await test_player_drawer_snapshot(browser, page_url)
             await test_player_drawer_states(browser, page_url)
             await test_player_drawer_responsive_theme_i18n(browser, page_url)

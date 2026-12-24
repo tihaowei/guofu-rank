@@ -132,6 +132,7 @@ Origin: https://<pages-origin>
 - `meta.json`：数据版本、来源、分类名与各类条数；
 - `index.json`：全量搜索索引 `{schemaVersion, count, items}`；
 - `jobs.json`、`skills.json`、`talents.json`、`equipment.json`、`items.json`、`cards.json`、`monsters.json`、`stages.json`、`maps.json`、`pets.json`：统一 `{schemaVersion, cat, count, items}`；
+- `gear-lookup.json`：玩家详情装备查看器使用的精简查表 `{schemaVersion, sourceVersion, equipment, cards, skills}`（装备按 itemId、卡片按基础卡 ID、技能按 key）；
 - `assets/`：公开图标、道具与卡面图片的静态副本。
 
 浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。数据缺失官方中文时保留英文原样，不做机器翻译或补造。`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。

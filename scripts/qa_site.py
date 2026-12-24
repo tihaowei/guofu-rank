@@ -299,6 +299,65 @@ def main() -> int:
         and bool(wiki_source.get("assetsBase") or wiki_source.get("base")),
         f"source={wiki_source}",
     )
+    gear_lookup = {}
+    try:
+        gear_lookup = json.loads(read("data/wiki/gear-lookup.json"))
+    except (OSError, json.JSONDecodeError) as exc:
+        check("gear.lookup_contract", False, str(exc))
+    if gear_lookup:
+        gear_sections = [gear_lookup.get(key) for key in ("equipment", "cards", "skills")]
+        gear_section_counts = {
+            key: len(value) if isinstance(value, dict) else -1
+            for key, value in zip(("equipment", "cards", "skills"), gear_sections)
+        }
+        gear_expected_counts = {}
+        profile_item_ids, profile_card_ids, profile_skill_ids = set(), set(), set()
+        for entry in (players or {}).values():
+            gear = ((entry.get("p") or {}).get("gear") or []) if isinstance(entry, dict) else []
+            for item in gear if isinstance(gear, list) else []:
+                if not isinstance(item, dict):
+                    continue
+                if item.get("itemId") is not None:
+                    profile_item_ids.add(str(item["itemId"]))
+                for card in item.get("cards") or []:
+                    try:
+                        profile_card_ids.add(str(int(card) % 10000))
+                    except (TypeError, ValueError):
+                        pass
+                for affix in item.get("affixes") or []:
+                    if isinstance(affix, dict) and affix.get("skill"):
+                        profile_skill_ids.add(str(affix["skill"]))
+        for key, wanted in (("equipment", profile_item_ids), ("cards", profile_card_ids), ("skills", profile_skill_ids)):
+            section = gear_lookup.get(key)
+            gear_expected_counts[key] = len(wanted)
+            if not isinstance(section, dict):
+                continue
+            for ref in wanted:
+                record = section.get(ref)
+                if not isinstance(record, dict) or not str(record.get("name") or record.get("en") or "").strip():
+                    gear_expected_counts[key] = -1
+                    break
+        check(
+            "gear.lookup_contract",
+            isinstance(gear_lookup, dict)
+            and gear_lookup.get("schemaVersion") == 1
+            and gear_lookup.get("sourceVersion") == wiki_source.get("version")
+            and all(isinstance(section, dict) and section for section in gear_sections)
+            and not any('"cid"' in json.dumps(section, ensure_ascii=False) for section in gear_sections),
+            f"keys={list(gear_lookup)[:8]} sourceVersion={gear_lookup.get('sourceVersion')}",
+        )
+        check(
+            "gear.lookup_coverage",
+            all(gear_expected_counts[key] == gear_section_counts[key] for key in gear_section_counts)
+            and bool(profile_item_ids and profile_card_ids and profile_skill_ids),
+            f"expected={gear_expected_counts} actual={gear_section_counts}",
+        )
+        check(
+            "gear.lookup_manifest",
+            isinstance(wiki_manifest, dict)
+            and wiki_manifest.get("gearLookup") == gear_section_counts,
+            f"manifest={wiki_manifest.get('gearLookup') if isinstance(wiki_manifest, dict) else None} actual={gear_section_counts}",
+        )
     check(
         "html.wiki_contract",
         "<title>RO-Guofu" in wiki_html

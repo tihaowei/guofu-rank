@@ -1,0 +1,159 @@
+[ok] live.initial_title_and_brand
+[ok] live.initial_rows
+[ok] live.initial_meta
+[ok] live.initial_row_fields
+[ok] live.relay_only_no_direct_upstream
+[ok] live.no_page_or_console_errors
+[ok] keyboard.skip_link_first
+[ok] keyboard.skip_link_target
+[ok] live.category_switch
+[ok] keyboard.arrow_moves_tab_and_focus
+[ok] live.job_filter
+[ok] live.manual_refresh
+[ok] a11y.light_contrast
+[ok] theme.dark_switch
+[ok] a11y.dark_contrast
+[ok] lang.traditional
+[ok] persistence.theme_lang_after_reload
+[ok] layout.no_overflow_1440x900
+[ok] layout.no_overflow_768x1024
+[ok] layout.no_overflow_390x844
+[ok] layout.mobile_hides_secondary_columns_390
+[ok] layout.no_overflow_360x740
+[ok] layout.mobile_hides_secondary_columns_360
+[ok] live.no_page_errors_after_all
+[ok] live.drawer_terminal_state
+[ok] live.drawer_close_restores
+[ok] live.no_page_errors_after_drawer
+[ok] category.values.power
+[ok] category.values.kafra
+[ok] category.values.level
+[ok] category.values.job
+[ok] category.values.stage
+[ok] category.values.kills
+[ok] category.values.tower
+[ok] category.values.onlineD
+[ok] category.values.onlineW
+[ok] category.values.online
+[ok] category.all_ten_requested
+[ok] category.all_ten_clean
+[ok] job.all_initial
+[ok] job.filter.swordsman
+[ok] job.filter.archer
+[ok] job.filter.thief
+[ok] job.filter.mage
+[ok] job.filter.acolyte
+[ok] job.filter.merchant
+[ok] job.filter.super_novice
+[ok] job.filter.ninja
+[ok] job.filter.gunslinger
+[ok] job.filter.taekwon
+[ok] job.all_eleven_clean
+[ok] race.latest_filter_wins
+[ok] race.no_page_errors
+[ok] polling.no_auto_refresh_30s
+[ok] xss.name_rendered_as_text
+[ok] xss.no_page_errors
+[ok] empty.job_filter_retained
+[ok] empty.job_filter_no_page_errors
+[ok] a11y.touch_targets_44px_390
+[ok] a11y.reduced_motion_media
+[ok] a11y.reduced_motion_durations
+[ok] a11y.motion_touch_no_page_errors
+[ok] mock.initial_success
+[ok] loading.skeleton_and_disabled_controls
+[ok] loading.cleared_after_success
+[ok] refresh.failure_preserves_rows
+[ok] refresh.retry_recovers
+[ok] refresh.429_preserves_with_wait
+[ok] mock.no_page_errors_refresh
+[ok] first_error.panel
+[ok] first_error.retry_recovers
+[ok] mock.no_page_errors_first_error
+[ok] first_429.retry_after_copy
+[ok] first_429.retry_recovers
+[ok] empty.state_and_counts
+[ok] mock.no_page_errors_empty
+[ok] url.invalid_params_fallback
+[ok] url.valid_deep_link
+[ok] mock.no_page_errors_url
+[ok] timeout.first_load_copy
+[ok] mock.no_page_errors_timeout
+[ok] theme.auto_follows_system
+[ok] theme.manual_override
+[ok] theme.manual_dark
+[ok] drawer.triggers_present
+[ok] drawer.keyboard_opens_with_url
+[ok] drawer.dialog_semantics
+[ok] drawer.six_sections
+[FAIL] drawer.known_fields_render: body='总览\n玩家名\n测试玩家1\n等级\n99\n职业等级\n70\nGearscore\n12,345\n转生\n3\n职业\n剑士\n进阶职业\n骑士\n创建时间\n2026-01-02T03:04:05.000Z\n经验\n987,654,321\n职业经验\n123,456,789\n其他官方字段\nextraP\n官方附加字段\n其他官方字段\n装备\n—\n头饰上\n未装备\n—\n头饰中\n未装备\n—\n头饰下\n未装备\n—\n铠甲\n#1502\n+5 · 稀有\n官方未收录\n—\n披风\n未装备\n—\n武器\n#1501\n+7 · 史诗\n官方未收录\n—\n盾牌\n未装备\n—\n鞋子\n未装备\n—\n饰品 1\n未装备\n—\n饰品 2\n未装备\n—\n#1502\n#1502\n官'
+[ok] drawer.escape_restores_focus_url
+[ok] drawer.cache_reuses_within_15s
+[ok] drawer.refresh_failure_preserves_content
+[ok] drawer.refresh_retry_recovers
+[ok] drawer.focus_trapped_inside_dialog
+[ok] drawer.backdrop_closes_and_restores
+[ok] drawer.deeplink_opens_preserving_filters
+[ok] drawer.unknown_deeplink_not_opened
+[ok] drawer.loading_state
+[ok] drawer.second_player_loaded
+[ok] drawer.close_aborts_inflight
+[ok] drawer.no_page_errors_core
+[ok] drawer.snapshot_preferred_over_relay
+[ok] drawer.snapshot_time_hint_and_subtitle
+[ok] drawer.snapshot_reopen_uses_15s_cache
+[ok] drawer.snapshot_refresh_reads_latest_and_relay
+[ok] drawer.snapshot_refresh_failure_preserves_snapshot
+[ok] drawer.snapshot_retry_recovers
+[ok] drawer.snapshot_fetch_failure_preserves_snapshot
+[ok] drawer.snapshot_miss_falls_back_to_relay
+[ok] drawer.snapshot_no_page_errors
+[ok] drawer.snapshot_invalid_falls_back_to_relay
+[ok] drawer.error.404
+[ok] drawer.error.retry_recovers
+[ok] drawer.error.429
+[ok] drawer.error.502
+[ok] drawer.error.network
+[ok] drawer.error.invalid_shape
+[ok] drawer.error.invalid_json
+[ok] drawer.error.timeout
+[ok] drawer.timeout_retry_recovers
+[ok] drawer.empty_ok_only
+[ok] drawer.partial_fields_show_official_missing
+[ok] drawer.no_page_errors_states
+[ok] drawer.xss_text_content_only
+[FAIL] drawer.layout.1440.light: layout={'hidden': False, 'vw': 1440, 'vh': 900, 'doc': 1440, 'rect': {'left': 880, 'right': 1440, 'top': 0, 'bottom': 900, 'width': 560, 'height': 900}, 'drawer_client': 559, 'drawer_scroll': 559, 'body_client': 559, 'body_scroll': 559, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.1440.light
+[ok] drawer.head.1440.light
+[FAIL] drawer.layout.1440.dark: layout={'hidden': False, 'vw': 1440, 'vh': 900, 'doc': 1440, 'rect': {'left': 880, 'right': 1440, 'top': 0, 'bottom': 900, 'width': 560, 'height': 900}, 'drawer_client': 559, 'drawer_scroll': 559, 'body_client': 559, 'body_scroll': 559, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.1440.dark
+[ok] drawer.head.1440.dark
+[FAIL] drawer.layout.1024.light: layout={'hidden': False, 'vw': 1024, 'vh': 800, 'doc': 1024, 'rect': {'left': 464, 'right': 1024, 'top': 0, 'bottom': 800, 'width': 560, 'height': 800}, 'drawer_client': 559, 'drawer_scroll': 559, 'body_client': 559, 'body_scroll': 559, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.1024.light
+[ok] drawer.head.1024.light
+[FAIL] drawer.layout.1024.dark: layout={'hidden': False, 'vw': 1024, 'vh': 800, 'doc': 1024, 'rect': {'left': 464, 'right': 1024, 'top': 0, 'bottom': 800, 'width': 560, 'height': 800}, 'drawer_client': 559, 'drawer_scroll': 559, 'body_client': 559, 'body_scroll': 559, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.1024.dark
+[ok] drawer.head.1024.dark
+[FAIL] drawer.layout.768.light: layout={'hidden': False, 'vw': 768, 'vh': 900, 'doc': 768, 'rect': {'left': 208, 'right': 768, 'top': 0, 'bottom': 900, 'width': 560, 'height': 900}, 'drawer_client': 559, 'drawer_scroll': 559, 'body_client': 559, 'body_scroll': 559, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.768.light
+[ok] drawer.head.768.light
+[FAIL] drawer.layout.768.dark: layout={'hidden': False, 'vw': 768, 'vh': 900, 'doc': 768, 'rect': {'left': 208, 'right': 768, 'top': 0, 'bottom': 900, 'width': 560, 'height': 900}, 'drawer_client': 559, 'drawer_scroll': 559, 'body_client': 559, 'body_scroll': 559, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.768.dark
+[ok] drawer.head.768.dark
+[FAIL] drawer.layout.390.light: layout={'hidden': False, 'vw': 390, 'vh': 844, 'doc': 390, 'rect': {'left': 0, 'right': 390, 'top': 0, 'bottom': 844, 'width': 390, 'height': 844}, 'drawer_client': 390, 'drawer_scroll': 390, 'body_client': 390, 'body_scroll': 390, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.390.light
+[ok] drawer.head.390.light
+[FAIL] drawer.layout.390.dark.zh-Hant: layout={'hidden': False, 'vw': 390, 'vh': 844, 'doc': 390, 'rect': {'left': 0, 'right': 390, 'top': 0, 'bottom': 844, 'width': 390, 'height': 844}, 'drawer_client': 390, 'drawer_scroll': 390, 'body_client': 390, 'body_scroll': 390, 'bad': []} sections=['總覽', '裝備', '素質', '天賦與技能', '寵物與戰績', '外觀'] errors=[]
+[ok] drawer.i18n_zh_hant
+[ok] drawer.contrast.390.dark
+[ok] drawer.head.390.dark
+[FAIL] drawer.layout.320.light: layout={'hidden': False, 'vw': 320, 'vh': 700, 'doc': 320, 'rect': {'left': 0, 'right': 320, 'top': 0, 'bottom': 700, 'width': 320, 'height': 700}, 'drawer_client': 320, 'drawer_scroll': 320, 'body_client': 320, 'body_scroll': 320, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.320.light
+[ok] drawer.head.320.light
+[FAIL] drawer.layout.320.dark: layout={'hidden': False, 'vw': 320, 'vh': 700, 'doc': 320, 'rect': {'left': 0, 'right': 320, 'top': 0, 'bottom': 700, 'width': 320, 'height': 700}, 'drawer_client': 320, 'drawer_scroll': 320, 'body_client': 320, 'body_scroll': 320, 'bad': []} sections=['总览', '装备', '素质', '天赋与技能', '宠物与战绩', '外观'] errors=[]
+[ok] drawer.contrast.320.dark
+[ok] drawer.head.320.dark
+[FAIL] real429.browser_statuses: out=[{'status': 0, 'error': 'TypeError: Failed to fetch'}, {'status': 0, 'error': 'TypeError: Failed to fetch'}, {'status': 0, 'error': 'TypeError: Failed to fetch'}]
+[FAIL] real429.retry_after_cors_exposed: third={'status': 0, 'error': 'TypeError: Failed to fetch'}
+BROWSER_QA CHECKS=157 FAILS=13
+FAILED: browser checks

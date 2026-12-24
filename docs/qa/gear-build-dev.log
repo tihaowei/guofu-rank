@@ -1,0 +1,11 @@
+BUILD OK version=3acd6fc2f8 relayBase=http://127.0.0.1:8787 dev=True out=C:\Users\T\Documents\deepseek-harness\guofu-rank\dist files=11 wikiFiles=3420 wikiBytes=25884049
+  index.html 7835 B
+  styles.css 33450 B
+  app.js 82611 B
+  i18n.js 32915 B
+  wiki.html 3264 B
+  wiki.css 18311 B
+  wiki.js 32131 B
+  config.js 268 B
+  favicon.svg 328 B
+  data/profiles.json 290567 B

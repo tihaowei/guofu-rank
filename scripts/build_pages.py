@@ -207,6 +207,51 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
     if any('"cid"' in data.decode("utf-8", "ignore") for data in wiki_files.values() if data[:1] == b"{"):
         fail("data/wiki leaks a private cid field")
 
+    lookup_rel = "gear-lookup.json"
+    if lookup_rel not in wiki_files:
+        fail("missing data/wiki/gear-lookup.json (run scripts/build_gear_lookup.py)")
+    try:
+        lookup = json.loads(wiki_files[lookup_rel].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(f"data/wiki/{lookup_rel} is not valid UTF-8 JSON: {exc}")
+    if not isinstance(lookup, dict) or lookup.get("schemaVersion") != 1:
+        fail("data/wiki/gear-lookup.json must have schemaVersion 1")
+    if lookup.get("sourceVersion") != meta.get("source", {}).get("version"):
+        fail("data/wiki/gear-lookup.json sourceVersion does not match meta.json")
+    lookup_sections = {}
+    for key in ("equipment", "cards", "skills"):
+        section = lookup.get(key)
+        if not isinstance(section, dict):
+            fail(f"data/wiki/gear-lookup.json section {key} must be an object")
+        for record_id, record in section.items():
+            if not isinstance(record, dict) or not str(record.get("id", record_id)) == str(record_id):
+                fail(f"data/wiki/gear-lookup.json has an invalid {key} record: {record_id}")
+            if not isinstance(record.get("name"), str) and not isinstance(record.get("en"), str):
+                fail(f"data/wiki/gear-lookup.json {key} record has no name/en: {record_id}")
+        lookup_sections[key] = len(section)
+    snapshot = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    for player in snapshot.get("players", {}).values():
+        for entry in (player.get("p") or {}).get("gear") or []:
+            if not isinstance(entry, dict):
+                continue
+            item_id = str(entry.get("itemId"))
+            if item_id not in lookup["equipment"]:
+                fail(f"data/wiki/gear-lookup.json misses equipment {item_id} used by the snapshot")
+            for card in entry.get("cards") or []:
+                if card is None or isinstance(card, bool):
+                    continue
+                try:
+                    base = int(str(card)) % 10000
+                except (TypeError, ValueError):
+                    fail(f"data/wiki/gear-lookup.json cannot parse card instance {card!r}")
+                if base and str(base) not in lookup["cards"]:
+                    fail(f"data/wiki/gear-lookup.json misses card {base} used by the snapshot")
+            for affix in entry.get("affixes") or []:
+                if isinstance(affix, dict) and affix.get("skill"):
+                    skill = str(affix["skill"])
+                    if skill not in lookup["skills"]:
+                        fail(f"data/wiki/gear-lookup.json misses skill {skill} used by the snapshot")
+
     wiki_hash = hashlib.sha256()
     for rel, data in wiki_files.items():
         wiki_hash.update(rel.encode("utf-8"))
@@ -216,6 +261,7 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
     summary = {
         "counts": {cat: meta["counts"][cat] for cat in WIKI_CATEGORIES},
         "indexCount": len(index_items),
+        "gearLookup": lookup_sections,
         "files": len(wiki_files),
         "bytes": sum(len(data) for data in wiki_files.values()),
         "sha256": wiki_hash.hexdigest(),
