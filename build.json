@@ -1,6 +1,6 @@
 {
-  "version": "16228a285b",
-  "builtAt": "2026-12-24T15:04:37Z",
+  "version": "24fd2291de",
+  "builtAt": "2026-12-24T15:39:15Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
   "wiki": {
@@ -25,7 +25,7 @@
     {
       "path": "index.html",
       "bytes": 7835,
-      "sha256": "0a88fec6f234e8d5c416199942c6a7d16d0f73edabd5cfaa819a9dc4ef836621"
+      "sha256": "5ff43a72f80b3ae36b6f147c85e13c002d83b4be4be1b91db000c7e810c42cf8"
     },
     {
       "path": "styles.css",
@@ -35,17 +35,17 @@
     {
       "path": "app.js",
       "bytes": 65914,
-      "sha256": "06ad0f9873795b02f068e1c11e8ddd2df491718dbdd655887118eacd40a86369"
+      "sha256": "60ff968a94aadf90fa5f0632808e07482e61e9641e3168a2cb69f48fe217d0af"
     },
     {
       "path": "i18n.js",
       "bytes": 30277,
-      "sha256": "f47504d82a73b8367f380b0d42e9690db23c856c20763cccba52874e512d829f"
+      "sha256": "414fd8550dba8dc33242b674bc8e567b28d5a406fdf010c71f591cc4ec237261"
     },
     {
       "path": "wiki.html",
       "bytes": 3264,
-      "sha256": "74f7de26ffc749e4fec23b47b71213727161eea09f3987dca010c7c110fe4a8e"
+      "sha256": "8f51a9fc1624cfbfc7cd785d803e5d753dcf17c5839b7c7fbfe0d107175c0b6b"
     },
     {
       "path": "wiki.css",
@@ -55,7 +55,7 @@
     {
       "path": "wiki.js",
       "bytes": 32131,
-      "sha256": "9faf3ea28de1a654d6f48ddcce854ddf01943c1b343cc8ac978ef5f6d38debcb"
+      "sha256": "ea658602716cea6dbcf3c75f8269ac52e6ad65872b1e16c8d99c03aca6538baa"
     },
     {
       "path": "config.js",

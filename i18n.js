@@ -376,7 +376,7 @@ export const DICT = {
     'wiki.f.branchName': '分支名称',
     'wiki.f.tier': '阶级',
     'wiki.f.scaling': '成长类型',
-    'wiki.f.rank': '阶级',
+    'wiki.f.rank': '阶数',
     'wiki.f.armor': '护甲',
   },
 
@@ -733,7 +733,7 @@ export const DICT = {
     'wiki.f.branchName': '分支名稱',
     'wiki.f.tier': '階級',
     'wiki.f.scaling': '成長類型',
-    'wiki.f.rank': '階級',
+    'wiki.f.rank': '階數',
     'wiki.f.armor': '護甲',
   },
 };
