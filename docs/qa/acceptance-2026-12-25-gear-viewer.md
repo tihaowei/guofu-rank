@@ -7,7 +7,7 @@
 - 生产构建版本：`7d7c4d8ff1`
 - 构建命令：`python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev`
 - 构建输出：`files=11 wikiFiles=3420 wikiBytes=25884049`（日志 `docs/qa/prod-build-gear.log`）
-- 线上发布：`gh-pages` commit `dd9192468af2cd7d6d1711146e5e222aa854da9f`；`main` 发布提交 `258e39bf216758ab5e88b2c675b8aa563da00fc0`（源码、文档、QA 记录与 `data/wiki/`；其后仅补记本验收提交与部署日志）
+- 线上发布：`gh-pages` commit `dd9192468af2cd7d6d1711146e5e222aa854da9f`；`main` 发布提交 `258e39bf216758ab5e88b2c675b8aa563da00fc0`（源码、文档、QA 记录与 `data/wiki/`；其后仅补记本验收文档与部署日志）
 - 线上验收：188 项，失败 0；日志 `docs/qa/live-browser-gear.log`
 
 ## 数据
@@ -55,7 +55,7 @@
 ## 线上验收
 
 - 线上地址：https://tihaowei.github.io/guofu-rank/ （`?player=0o%E5%BC%91o0` 深链直接打开该玩家抽屉）。
-- 构建与图鉴静态数据：线上 `build.json` 为 `version=7d7c4d8ff1`、`files` 清单 10 项、`wiki.files=3420`、`wiki.bytes=25884049`、`wiki.sha256=df7118ad9fd685d15e8a6fa6ada09a33e622bf811b0a65fa91d5dbabc85ff2b9`、`wiki.gearLookup={equipment:90,cards:96,skills:60}`，与本地 `dist/build.json` 完全一致；`index.html`/`config.js` 的 SHA-256 与本地一致；`data/wiki/gear-lookup.json` 119,039 字节、SHA-256 `4bf2e6f311e895fa60a5ab5111e360cd91e9098d6045d8db42e7ec515f83ae8d`、90/96/60 条。27 个文件（11 个顶层文件、`data/profiles.json`、13 个图鉴 JSON、卡片图 `4372.webp`/`4372-sm.webp` 与装备图 `5022.png`）以 `HEAD` 校验 `Content-Length` 与本地一致，未重复下载大 JSON。
+- 构建与图鉴静态数据：线上 `build.json` 为 `version=7d7c4d8ff1`、`files` 清单 10 项、`wiki.files=3420`、`wiki.bytes=25884049`、`wiki.sha256=df7118ad9fd685d15e8a6fa6ada09a33e622bf811b0a65fa91d5dbabc85ff2b9`、`wiki.gearLookup={equipment:90,cards:96,skills:60}`，与本地 `dist/build.json` 完全一致；`index.html`/`config.js` 的 SHA-256 与本地一致；`data/wiki/gear-lookup.json` 119,039 字节、SHA-256 `4bf2e6f311e895fa60a5ab5111e360cd91e9098d6045d8db42e7ec515f83ae8d`、90/96/60 条。27 个文件（10 个顶层文件、`data/profiles.json`、13 个图鉴 JSON、卡片图 `4372.webp`/`4372-sm.webp` 与装备图 `5022.png`）以 `HEAD` 校验 `Content-Length` 与本地一致，未重复下载大 JSON。
 - `gh-pages` 对照：head `dd9192468af2cd7d6d1711146e5e222aa854da9f`，tree `bdf034c06c564e7aa99497d4c091c04ce2938412`；远程 3,432 个 blob 与本地 3,431 个 dist 文件按 git blob SHA 全量比对，无缺失、无不一致，额外仅 `.nojekyll`（空 blob）。
 - 浏览器主流程（桌面 1440×900）：榜单首页 HTTP 200、30 行、10 个分类、导航与版本 `7d7c4d8ff1` 显示正常、无横向溢出、无 console/page error；`0o弑o0` 抽屉 10 个槽位按 `head_top/head_mid/head_low/armor/garment/weapon/shield/shoes/acc1/acc2` 展示，默认选中头饰上 `Hat of the Sun God`（#5022），基础属性 物攻 0 / 魔攻 0 / 物防 4，5 条词缀 `力量 +10`、`敏捷 +10`、`急速 +10%`、`护甲 +4`、`怪物互击 伤害 +17%`，两张 `White Lady Card`（#4372）缩略图与 `wiki.html#wiki/cards/4372` 链接、`wiki.html#wiki/equipment/5022` 图鉴链接、原始装备数据折叠区完整；槽位切换到披风 `Morpheus's Shawl`（`wiki.html#wiki/equipment/2518`）再切回正常。抽屉深链读取 `data/profiles.json` 与 `data/wiki/gear-lookup.json`，无 `/api/inspect`/`/api/player` 请求，页面仅访问 `tihaowei.github.io` 与中转（榜单 `/api/rank`）。
 - 简繁/深浅色与持久化：关闭抽屉后在页头切换繁體与深色主题（抽屉打开时背景对模态 inert），重新打开深链后 Hant 文案为 `基礎屬性`/`詞綴`/`卡片`、`在圖鑑查看 ↗`、`怪物互擊 傷害 +17%`、副标题 `唯讀 · 來自 GUOFU 官方詳情介面`；`page.reload()` 后简繁、主题与装备详情均保持；深色下 body/抽屉背景暗、文字亮（计算样式阈值校验通过），再切回简体浅色完成图鉴跳转。
