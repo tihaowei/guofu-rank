@@ -133,8 +133,7 @@ function loc(rec, base) {
 
 function missingZh(rec) {
   if (!rec) return false;
-  const hasEn = rec.en && rec.en !== rec.name;
-  return !rec.nameS && !!rec.en && (hasEn || /[A-Za-z]/.test(String(rec.name || '')));
+  return !/[\u3400-\u9fff]/.test(String(rec.name || '')) && !/[\u3400-\u9fff]/.test(String(rec.nameS || ''));
 }
 
 function flagLabel(flag) {

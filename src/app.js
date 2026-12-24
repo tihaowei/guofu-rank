@@ -122,7 +122,7 @@ const DOM_IDS = [
   'thRank', 'thPlayer', 'thJob', 'thValue', 'thExtra',
   'rankBody', 'statePanel', 'capNote', 'shownNote', 'liveRegion',
   'footerSource', 'buildVersion', 'main',
-  'drawerLayer', 'drawerBackdrop', 'playerDrawer', 'drawerKicker', 'drawerTitle',
+  'drawerLayer', 'drawerBackdrop', 'playerDrawer', 'drawerMonogram', 'drawerKicker', 'drawerTitle',
   'drawerSubtitle', 'drawerClose', 'drawerUpdated', 'drawerRefresh', 'drawerRefreshLabel',
   'drawerBody', 'drawerLive',
 ];
@@ -990,11 +990,12 @@ function appendScalarValue(dd, value) {
 function appendFieldRow(dl, label, value, {
   present = true,
   numeric = false,
+  emphasis = false,
   formatter = null,
 } = {}) {
   const row = h('div', 'kv-row');
   row.appendChild(h('dt', 'kv-key', label));
-  const dd = h('dd', `kv-value${numeric ? ' is-number' : ''}`);
+  const dd = h('dd', `kv-value${numeric ? ' is-number' : ''}${emphasis ? ' is-emphasized' : ''}`);
   if (!present) {
     dd.classList.add('is-missing');
     dd.textContent = t(state.lang, 'field.missing');
@@ -1045,8 +1046,15 @@ function makeDrawerSection(id) {
   const title = h('h3', 'drawer-section-title', t(state.lang, `drawer.tab.${id}`));
   title.id = `drawer-sec-${id}`;
   section.setAttribute('aria-labelledby', title.id);
-  section.appendChild(title);
+  const head = h('div', 'drawer-section-head');
+  head.appendChild(title);
+  section.appendChild(head);
   return section;
+}
+
+function appendSectionMeta(section, text) {
+  const head = section.querySelector('.drawer-section-head');
+  if (head && text) head.appendChild(h('span', 'drawer-section-meta', text));
 }
 
 function formatJobValue(dd, value, gender) {
@@ -1138,10 +1146,10 @@ function buildOverviewSection(raw) {
   const section = makeDrawerSection('overview');
   const dl = h('dl', 'kv-list');
   appendKnownOrMissing(dl, fieldLabel('name'), raw, 'name');
-  appendKnownOrMissing(dl, fieldLabel('level'), p, 'level');
-  appendKnownOrMissing(dl, fieldLabel('jobLevel'), p, 'jobLevel');
-  appendKnownOrMissing(dl, fieldLabel('gs'), p, 'gs');
-  appendKnownOrMissing(dl, fieldLabel('reb'), p, 'reb');
+  appendKnownOrMissing(dl, fieldLabel('level'), p, 'level', { emphasis: true });
+  appendKnownOrMissing(dl, fieldLabel('jobLevel'), p, 'jobLevel', { emphasis: true });
+  appendKnownOrMissing(dl, fieldLabel('gs'), p, 'gs', { emphasis: true });
+  appendKnownOrMissing(dl, fieldLabel('reb'), p, 'reb', { emphasis: true });
 
   const jobPresent = fieldPresent(p, 'job') || fieldPresent(look, 'job');
   const jobValue = fieldPresent(p, 'job') ? p.job : (fieldPresent(look, 'job') ? look.job : null);
@@ -1481,7 +1489,7 @@ function renderGearDetail(container, entry, lookup) {
   if (!base || Object.keys(base).length === 0) {
     baseBlock.appendChild(h('p', 'field-empty', t(lang, 'gear.noBaseStats')));
   } else {
-    const baseList = h('dl', 'kv-list');
+    const baseList = h('dl', 'kv-list gear-stat-list');
     const seen = new Set();
     for (const key of GEAR_BASE_ORDER) {
       if (!fieldPresent(base, key)) continue;
@@ -1532,7 +1540,11 @@ function renderGearDetail(container, entry, lookup) {
       flagsBlock.appendChild(ul);
       container.appendChild(flagsBlock);
     }
-    const link = h('a', 'gear-wiki-link', `${t(lang, 'gear.viewWiki')} ↗`);
+    const link = h('a', 'gear-wiki-link');
+    link.appendChild(h('span', 'gear-wiki-label', `${t(lang, 'gear.viewWiki')} `));
+    const arrow = h('span', 'gear-wiki-arrow', '↗');
+    arrow.setAttribute('aria-hidden', 'true');
+    link.appendChild(arrow);
     link.href = `wiki.html#wiki/equipment/${encodeURIComponent(id)}`;
     link.target = '_blank';
     link.rel = 'noopener';
@@ -1556,6 +1568,7 @@ function buildGearSection(p) {
     section.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
     return section;
   }
+  appendSectionMeta(section, t(lang, 'gear.count', { n: p.gear.length }));
 
   const lookup = gearLookupReady();
   const viewer = h('div', 'gear-viewer');
@@ -1877,6 +1890,11 @@ function renderDrawer() {
   const lang = state.lang;
   D.drawerKicker.textContent = t(lang, 'drawer.kicker');
   D.drawerTitle.textContent = d.player || '—';
+  if (D.drawerMonogram) {
+    const initial = d.player ? Array.from(d.player.trim())[0] || '—' : '—';
+    D.drawerMonogram.textContent = initial.toUpperCase();
+    D.drawerMonogram.classList.toggle('is-empty', !d.player);
+  }
   D.drawerSubtitle.textContent = t(lang, 'drawer.subtitle');
   D.drawerClose.setAttribute('aria-label', t(lang, 'drawer.close'));
   D.drawerRefreshLabel.textContent = t(lang, d.loading ? 'drawer.refreshing' : 'drawer.refresh');

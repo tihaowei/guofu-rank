@@ -1,0 +1,22 @@
+[ok] preflight.status_204
+[ok] preflight.cors_headers
+[ok] disallowed_origin.403_no_acao
+[ok] invalid_category.400_json_cors
+[ok] invalid_job.400_json_cors
+[ok] unknown_path.404_json
+[ok] post.405_allow
+[ok] valid_get.200_shape_and_headers
+[ok] valid_get.row_shape
+[ok] cache.hit_same_fetched_at
+[ok] default_job.all
+[ok] inspect.preflight.status_204
+[ok] inspect.disallowed_origin.403_no_acao
+[ok] inspect.missing_name.400_json_cors
+[ok] inspect.empty_name.400_json_cors
+[ok] inspect.blank_name.400_json_cors
+[ok] inspect.long_name.400_json_cors
+[ok] inspect.control_char_name.400_json_cors
+[ok] inspect.post.405_allow
+[ok] inspect.valid_get.200_shape_and_headers
+[ok] inspect.cache.hit_same_fetched_at
+QA_RELAY CHECKS=21 FAILS=0

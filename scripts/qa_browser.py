@@ -1064,6 +1064,11 @@ async def wait_drawer_closed(page, timeout: int = 5000) -> None:
 
 
 async def drawer_layout(page) -> dict:
+    await page.wait_for_function(
+        "() => { const d = document.querySelector('#playerDrawer');"
+        " return !d || d.getAnimations().every(a => a.playState !== 'running'); }",
+        timeout=2000,
+    )
     return await page.evaluate(
         """() => {
           const layer = document.querySelector('#drawerLayer');
@@ -1438,12 +1443,35 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             and await page.locator("#drawerBody .gear-slot-card").count() == 10
             and await page.locator("#drawerBody .gear-slot-card:not(.is-empty)").count() == 2
             and await page.locator("#drawerBody .gear-slot-card.is-selected").count() == 1
-            and await text(page, "#drawerBody .gear-detail-name") == "Hat of the Sun God"
+            and await text(page, "#drawerBody .gear-detail-name") == "太阳神头盔"
+            and "Hat of the Sun God" in detail
             and wiki_href == "wiki.html#wiki/equipment/5022"
             and card_href == "wiki.html#wiki/cards/4372"
-            and "White Lady Card" in detail and "力量" in detail and "+10" in detail and "箭雨" in detail and "+17%" in detail
-            and "官方未提供繁中" in detail,
+            and "白素贞卡片" in detail and "力量" in detail and "+10" in detail and "箭雨" in detail and "+17%" in detail
+            and "官方未提供繁中" not in detail,
             f"inspect={mock.inspect_calls} wiki={wiki_href} card={card_href} detail={detail[:260]!r}",
+        )
+        monogram = await text(page, "#drawerMonogram")
+        section_meta = await text(page, "#drawerBody .drawer-section[data-section='gear'] .drawer-section-meta")
+        stat_count = await page.locator("#drawerBody .gear-stat-list .kv-row").count()
+        stat_display = await page.locator("#drawerBody .gear-stat-list").evaluate("el => getComputedStyle(el).display")
+        slot_heights = await page.locator("#drawerBody .gear-slot-card").evaluate_all(
+            "els => els.map(e => e.getBoundingClientRect().height)"
+        )
+        drawer_overflow = await page.locator("#drawerBody").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        wiki_label = await page.locator("#drawerBody .gear-wiki-link .gear-wiki-label").count()
+        wiki_arrow = await page.locator("#drawerBody .gear-wiki-link .gear-wiki-arrow").count()
+        affix_border = await page.locator("#drawerBody .gear-affix-list").evaluate(
+            "el => getComputedStyle(el).borderTopWidth"
+        )
+        check(
+            "gear.viewer_visual_hierarchy",
+            monogram == "测" and section_meta == "2 件"
+            and stat_count == 3 and stat_display == "grid"
+            and min(slot_heights) >= 64 and drawer_overflow
+            and wiki_label == 1 and wiki_arrow == 1 and affix_border == "1px",
+            f"monogram={monogram!r} meta={section_meta!r} stats={stat_count}/{stat_display} "
+            f"heights={slot_heights} overflow={drawer_overflow} link={wiki_label}/{wiki_arrow} border={affix_border}",
         )
         await page.locator("#drawerBody .gear-slot-card[data-gear-slot='weapon']").click()
         detail = await text(page, "#drawerBody .gear-detail")
@@ -1486,7 +1514,7 @@ async def test_gear_viewer(browser, page_url: str) -> None:
         await page.wait_for_selector("#drawerBody .gear-detail", timeout=15000)
         check(
             "gear.lookup_retry_recovers",
-            await text(page, "#drawerBody .gear-detail-name") == "Hat of the Sun God"
+            await text(page, "#drawerBody .gear-detail-name") == "太阳神头盔"
             and not page_errors,
             f"errors={page_errors}",
         )

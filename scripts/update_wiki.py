@@ -51,6 +51,69 @@ def write_json(path: Path, obj, compact: bool = True) -> None:
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
+def _matching_brace(source: str, start: int) -> int:
+    depth = 0
+    quote = None
+    escaped = False
+    for index in range(start, len(source)):
+        char = source[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char in "\"'`":
+            quote = char
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return -1
+
+
+def extract_official_names(soul_js: str) -> dict[str, str]:
+    """Extract the client's built-in English -> Traditional Chinese name table.
+
+    The table is a plain object literal inside the official soul module.  It is
+    keyed by English display name (the same names exposed by the asset
+    manifest), so it is applied only when a record still carries an English
+    name.  A missing or reshaped bundle yields an empty table rather than
+    guessed translations.
+    """
+    anchor = '"Novice":"初學者","Swordsman":"劍士"'
+    pos = soul_js.find(anchor)
+    if pos < 0:
+        print("warning: official Chinese name table anchor not found", flush=True)
+        return {}
+    start = soul_js.rfind("{", 0, pos + len(anchor))
+    if start < 0:
+        return {}
+    end = _matching_brace(soul_js, start)
+    if end < 0:
+        print("warning: official Chinese name table is truncated", flush=True)
+        return {}
+    try:
+        table = json.loads(soul_js[start:end])
+    except json.JSONDecodeError as exc:
+        print(f"warning: official Chinese name table is invalid ({exc})", flush=True)
+        return {}
+    if not isinstance(table, dict):
+        return {}
+    cleaned = {
+        str(key): str(value)
+        for key, value in table.items()
+        if isinstance(key, str) and isinstance(value, str)
+    }
+    if len(cleaned) < 100 or cleaned.get("Novice") != "初學者":
+        print(f"warning: official Chinese name table rejected ({len(cleaned)} entries)", flush=True)
+        return {}
+    return cleaned
+
+
 def load_bundle_tables():
     html = fetch(OFFICIAL).decode("utf-8", "replace")
     main_rel = re.search(r'<script type="module"[^>]+src="\./(build/main-[^"]+)"', html).group(1)
@@ -59,6 +122,8 @@ def load_bundle_tables():
     version = version_match.group(1) if version_match else ""
     main_url = urllib.parse.urljoin(OFFICIAL, main_rel)
     soul_url = urllib.parse.urljoin(OFFICIAL, soul_rel)
+    soul_js = fetch(soul_url).decode("utf-8", "replace")
+    official_names = extract_official_names(soul_js)
 
     cache = os.environ.get("GUOFU_WIKI_RAW_CACHE", "")
     if cache and Path(cache).is_file():
@@ -99,7 +164,13 @@ def load_bundle_tables():
         print(f"warning: zhcn.js unavailable ({exc}); simplified conversion disabled", flush=True)
 
     manifest = fetch_json(ASSET_BASE + "manifest.json")
-    return tables, main_js, t2s, manifest, {"version": version, "mainUrl": main_url, "soulUrl": soul_url}
+    source = {
+        "version": version,
+        "mainUrl": main_url,
+        "soulUrl": soul_url,
+        "officialNames": len(official_names),
+    }
+    return tables, main_js, t2s, manifest, source, official_names
 
 
 def convert_s(text, t2s):
@@ -328,7 +399,18 @@ def download_assets(manifest, wiki_dir: Path, refresh: bool, max_workers: int = 
     return icon_map, item_map, card_map, map_map, failures
 
 
-def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map):
+def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map, official_names=None):
+    official_names = official_names or {}
+
+    def normalize_name_key(text):
+        return re.sub(r"[\s\-_'’]+", "", str(text)).lower()
+
+    normalized_sets = {}
+    for source, target in official_names.items():
+        key = normalize_name_key(source)
+        if key:
+            normalized_sets.setdefault(key, set()).add(target)
+    normalized_names = {key: next(iter(vals)) for key, vals in normalized_sets.items() if len(vals) == 1}
     J = tables["J"]
     I = tables["i"]
     G = tables["g"]
@@ -345,6 +427,17 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
 
     def pair(text):
         return text_pair(text, t2s)
+
+    def localized_pair(text):
+        if not isinstance(text, str) or not text:
+            return text, None
+        if re.search(r"[\u3400-\u9fff]", text):
+            return pair(text)
+        zh = official_names.get(text) or normalized_names.get(normalize_name_key(text))
+        if not zh:
+            return text, None
+        simplified = convert_s(zh, t2s)
+        return zh, (simplified if simplified != zh else None)
 
     flags_def = {
         "starter": "初始", "retired": "已退役", "rare": "稀有", "secret": "秘密", "xmas": "圣诞",
@@ -401,7 +494,7 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
         jid = job["id"]
         branches = []
         for index, br in enumerate(I.get(jid, []) or []):
-            name, name_s = pair(br.get("name"))
+            name, name_s = localized_pair(br.get("name"))
             desc, desc_s = pair(br.get("desc"))
             icon = br.get("icon")
             branches.append(
@@ -410,7 +503,7 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
                     "icon": icon_map.get(icon), "iconKey": icon,
                 }
             )
-        name, name_s = pair(job.get("name"))
+        name, name_s = localized_pair(job.get("name"))
         desc, desc_s = pair(job.get("desc"))
         skill_ids = list(L.get(jid, []) or [])
         talent_ids = [tid for tid, t in D.items() if t.get("job") == jid]
@@ -448,7 +541,7 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
             if jid not in skill_jobs[sid]:
                 skill_jobs[sid].append(jid)
     for sid, sk in G.items():
-        name, name_s = pair(sk.get("name"))
+        name, name_s = localized_pair(sk.get("name"))
         desc, desc_s = pair(sk.get("desc"))
         icon = sk.get("icon")
         skills.append(
@@ -474,7 +567,7 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
 
     talents = []
     for tid, tal in D.items():
-        name, name_s = pair(tal.get("name"))
+        name, name_s = localized_pair(tal.get("name"))
         desc, desc_s = pair(tal.get("desc"))
         icon = tal.get("icon")
         jid = tal.get("job")
@@ -482,7 +575,7 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
         branch_name = None
         branch_name_s = None
         if jid in I and isinstance(branch_idx, int) and 0 <= branch_idx < len(I[jid]):
-            branch_name, branch_name_s = pair(I[jid][branch_idx].get("name"))
+            branch_name, branch_name_s = localized_pair(I[jid][branch_idx].get("name"))
         talents.append(
             {
                 "id": tid,
@@ -515,12 +608,14 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
         item = item_entries.get(str(eid), {})
         desc = join_desc(item.get("description"))
         desc_s = convert_s(desc, t2s) if desc else None
+        raw_name = item.get("name") or f"Equipment #{eid}"
+        name, name_s = localized_pair(raw_name)
         equipment.append(
             {
                 "id": str(eid),
-                "name": item.get("name") or f"Equipment #{eid}",
-                "nameS": None,
-                "en": item.get("name") or f"Equipment #{eid}",
+                "name": name,
+                "nameS": name_s,
+                "en": raw_name,
                 "desc": desc,
                 "descS": desc_s,
                 "icon": item_map.get(str(eid)),
@@ -540,12 +635,14 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
     for iid, item in item_entries.items():
         desc = join_desc(item.get("description"))
         desc_s = convert_s(desc, t2s) if desc else None
+        raw_name = item.get("name") or f"Item #{iid}"
+        name, name_s = localized_pair(raw_name)
         items.append(
             {
                 "id": str(iid),
-                "name": item.get("name") or f"Item #{iid}",
-                "nameS": None,
-                "en": item.get("name") or f"Item #{iid}",
+                "name": name,
+                "nameS": name_s,
+                "en": raw_name,
                 "desc": desc,
                 "descS": desc_s,
                 "icon": item_map.get(str(iid)),
@@ -562,17 +659,30 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
         monster = BJ.get(card.get("monster"), {})
         desc = join_desc(item.get("description"))
         desc_s = convert_s(desc, t2s) if desc else None
-        name = item.get("name") or (monster.get("name") + " Card" if monster.get("name") else f"Card #{cid}")
+        raw_name = item.get("name") or (monster.get("name") + " Card" if monster.get("name") else f"Card #{cid}")
+        name, name_s = localized_pair(raw_name)
+        monster_raw = monster.get("name")
+        monster_name, _ = localized_pair(monster_raw) if monster_raw else (None, None)
+        if (
+            monster_raw
+            and monster_name
+            and re.search(r"[\u3400-\u9fff]", monster_name)
+            and not re.search(r"[\u3400-\u9fff]", name)
+            and normalize_name_key(raw_name) == normalize_name_key(monster_raw + " Card")
+        ):
+            derived = monster_name + "卡片"
+            simplified = convert_s(derived, t2s)
+            name, name_s = derived, (simplified if simplified != derived else None)
         cards.append(
             {
                 "id": str(cid),
                 "name": name,
-                "nameS": None,
-                "en": name,
+                "nameS": name_s,
+                "en": raw_name,
                 "desc": desc,
                 "descS": desc_s,
                 "monsterId": card.get("monster"),
-                "monsterName": monster.get("name"),
+                "monsterName": monster_name,
                 "compound": card.get("compound"),
                 "bonuses": card.get("bonuses", []),
                 "flags": flags_for(card, flags_def),
@@ -601,12 +711,14 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
     monsters = []
     for mid, mon in BJ.items():
         drops = CB.get(mid, []) or []
+        raw_name = mon.get("name") or mid
+        name, name_s = localized_pair(raw_name)
         monsters.append(
             {
                 "id": mid,
-                "name": mon.get("name") or mid,
-                "nameS": None,
-                "en": mon.get("name") or mid,
+                "name": name,
+                "nameS": name_s,
+                "en": raw_name,
                 "level": mon.get("level"),
                 "hp": mon.get("hp"),
                 "speed": mon.get("speed"),
@@ -632,12 +744,16 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
             mid = boss.get("id")
             if mid and mid not in monster_ids:
                 monster_ids.append(mid)
+        stage_en = sid.replace("_", " ").title()
+        stage_name, stage_name_s = localized_pair(stage_en)
+        if not re.search(r"[\u3400-\u9fff]", stage_name):
+            stage_name, stage_name_s = sid, None
         stages.append(
             {
                 "id": sid,
-                "name": sid,
-                "nameS": None,
-                "en": sid.replace("_", " ").title(),
+                "name": stage_name,
+                "nameS": stage_name_s,
+                "en": stage_en,
                 "map": stage.get("map"),
                 "mapName": CD.get(stage.get("map")),
                 "chapter": stage.get("chapter"),
@@ -660,11 +776,13 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
     maps = []
     for map_id in map_entries:
         stages_here = stages_by_map.get(map_id, [])
+        raw_name = CD.get(map_id) or map_id
+        name, name_s = localized_pair(raw_name)
         maps.append(
             {
                 "id": map_id,
-                "name": CD.get(map_id) or map_id,
-                "nameS": None,
+                "name": name,
+                "nameS": name_s,
                 "en": map_id,
                 "image": map_map.get(map_id),
                 "stageIds": stages_here,
@@ -677,13 +795,14 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
         pid = pet["id"]
         mon = BJ.get(pid, {})
         egg = item_entries.get(str(pet.get("egg"))) if pet.get("egg") is not None else None
-        name = mon.get("name") or pid.replace("_", " ").title()
+        raw_name = mon.get("name") or pid.replace("_", " ").title()
+        name, name_s = localized_pair(raw_name)
         pets.append(
             {
                 "id": pid,
                 "name": name,
-                "nameS": None,
-                "en": name,
+                "nameS": name_s,
+                "en": raw_name,
                 "desc": None,
                 "descS": None,
                 "icon": item_map.get(str(pet.get("egg"))) if pet.get("egg") is not None else None,
@@ -748,11 +867,26 @@ def main() -> int:
     args = parser.parse_args()
 
     WIKI_DIR.mkdir(parents=True, exist_ok=True)
-    tables, main_js, t2s, manifest, source_meta = load_bundle_tables()
+    tables, main_js, t2s, manifest, source_meta, official_names = load_bundle_tables()
     icon_map, item_map, card_map, map_map, failures = download_assets(
         manifest, WIKI_DIR, args.refresh_assets, args.max_workers
     )
-    records = build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map)
+    records = build_wiki(
+        tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map,
+        official_names=official_names,
+    )
+    print(f"official name table: {len(official_names)} entries", flush=True)
+    for cat, rows in records.items():
+        missing_names = [
+            str(row.get("id"))
+            for row in rows
+            if not re.search(r"[\u3400-\u9fff]", f"{row.get('name') or ''}{row.get('nameS') or ''}")
+        ]
+        if missing_names:
+            print(
+                f"untranslated names: {cat}={len(missing_names)}/{len(rows)} sample={missing_names[:5]}",
+                flush=True,
+            )
 
     wiki_readme = {
         "schemaVersion": 1,
@@ -762,11 +896,12 @@ def main() -> int:
             "version": source_meta.get("version", ""),
             "main": source_meta.get("mainUrl"),
             "soul": source_meta.get("soulUrl"),
+            "officialNames": source_meta.get("officialNames", 0),
             "public": True,
         },
         "notes": {
-            "zh": "数据由官方公开静态模块与资源清单抽取；官方字段缺失时保留英文并标注，不进行机器翻译。",
-            "en": "Extracted from official public static modules and the asset manifest. Missing official Chinese text stays English.",
+            "zh": "数据由官方公开静态模块与资源清单抽取；名称优先使用客户端内置官方繁体中文名表，未覆盖条目保留原文并标注「官方未译」，不进行机器翻译。",
+            "en": "Extracted from official public static modules and the asset manifest. Names prefer the client's built-in official zh-Hant table; uncovered names stay as-is and are marked untranslated, without machine translation.",
         },
         "categories": {
             "jobs": {"zh": "职业", "en": "Jobs"},

@@ -30,7 +30,7 @@ REQUIRED_IDS = [
     "rankTable", "tableCaption", "thRank", "thPlayer", "thJob", "thValue", "thExtra",
     "rankBody", "statePanel", "capNote", "shownNote", "liveRegion", "footerSource",
     "buildVersion", "main", "drawerLayer", "drawerBackdrop", "playerDrawer",
-    "drawerKicker", "drawerTitle", "drawerSubtitle", "drawerClose", "drawerUpdated",
+    "drawerKicker", "drawerTitle", "drawerSubtitle", "drawerMonogram", "drawerClose", "drawerUpdated",
     "drawerRefresh", "drawerRefreshLabel", "drawerBody", "drawerLive",
 ]
 SECRET_PATTERNS = [
@@ -351,6 +351,35 @@ def main() -> int:
             all(gear_expected_counts[key] == gear_section_counts[key] for key in gear_section_counts)
             and bool(profile_item_ids and profile_card_ids and profile_skill_ids),
             f"expected={gear_expected_counts} actual={gear_section_counts}",
+        )
+        localized_counts = {}
+        for key, section in (("equipment", gear_sections[0]), ("cards", gear_sections[1]), ("skills", gear_sections[2])):
+            records = section.values() if isinstance(section, dict) else []
+            localized_counts[key] = sum(
+                1 for record in records
+                if isinstance(record, dict) and re.search(r"[\u3400-\u9fff]", str(record.get("name") or ""))
+            )
+        localized_ok = all(
+            localized_counts.get(key) == gear_section_counts.get(key)
+            for key in ("equipment", "cards", "skills")
+        )
+        display_ok = all(
+            isinstance(section, dict)
+            and isinstance(section.get(ref), dict)
+            and bool(re.search(r"[\u3400-\u9fff]", str(section[ref].get("name") or "")))
+            for key, section in (("equipment", gear_sections[0]), ("cards", gear_sections[1]), ("skills", gear_sections[2]))
+            for ref in {"equipment": profile_item_ids, "cards": profile_card_ids, "skills": profile_skill_ids}[key]
+        )
+        check(
+            "gear.lookup_localized_names",
+            localized_ok
+            and display_ok
+            and gear_lookup.get("equipment", {}).get("5022", {}).get("name") == "太陽神頭盔"
+            and gear_lookup.get("equipment", {}).get("5022", {}).get("nameS") == "太阳神头盔"
+            and gear_lookup.get("cards", {}).get("4372", {}).get("name") == "白素貞卡片"
+            and gear_lookup.get("cards", {}).get("4372", {}).get("nameS") == "白素贞卡片"
+            and gear_lookup.get("skills", {}).get("arrow_shower", {}).get("name") == "箭雨",
+            f"localized={localized_counts} totals={gear_section_counts}",
         )
         check(
             "gear.lookup_manifest",
