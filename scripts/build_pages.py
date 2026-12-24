@@ -18,12 +18,28 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 DEFAULT_DIST = ROOT / "dist"
 DATA_FILE = ROOT / "data" / "profiles.json"
+WIKI_DIR = ROOT / "data" / "wiki"
+WIKI_CATEGORIES = (
+    "jobs",
+    "skills",
+    "talents",
+    "equipment",
+    "items",
+    "cards",
+    "monsters",
+    "stages",
+    "maps",
+    "pets",
+)
 SNAPSHOT_ENTRY_KEYS = {"name", "look", "p", "capturedAt"}
 SOURCE_FILES = (
     "index.html",
     "styles.css",
     "app.js",
     "i18n.js",
+    "wiki.html",
+    "wiki.css",
+    "wiki.js",
     "config.js",
     "favicon.svg",
 )
@@ -119,6 +135,94 @@ def validate_profile_snapshot(raw: bytes) -> dict:
     return data
 
 
+def load_wiki_files() -> tuple[dict[str, bytes], dict]:
+    if not WIKI_DIR.is_dir():
+        fail(f"missing wiki data directory: {WIKI_DIR}")
+    meta_path = WIKI_DIR / "meta.json"
+    index_path = WIKI_DIR / "index.json"
+    if not meta_path.is_file() or not index_path.is_file():
+        fail("data/wiki requires meta.json and index.json")
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(f"data/wiki meta/index is not valid UTF-8 JSON: {exc}")
+    if meta.get("schemaVersion") != 1 or index.get("schemaVersion") != 1:
+        fail("data/wiki meta.json and index.json must have schemaVersion 1")
+    categories = meta.get("categories")
+    if not isinstance(categories, dict) or set(categories) != set(WIKI_CATEGORIES):
+        fail(f"data/wiki categories must be exactly {sorted(WIKI_CATEGORIES)}")
+    index_items = index.get("items")
+    if not isinstance(index_items, list) or not index_items:
+        fail("data/wiki/index.json must contain a non-empty items list")
+    if index.get("count") != len(index_items):
+        fail("data/wiki/index.json count does not match its items length")
+
+    wiki_files: dict[str, bytes] = {}
+    for path in sorted(WIKI_DIR.rglob("*")):
+        if path.is_file():
+            rel = path.relative_to(WIKI_DIR).as_posix()
+            wiki_files[rel] = path.read_bytes()
+
+    total = 0
+    for cat in WIKI_CATEGORIES:
+        rel = f"{cat}.json"
+        if rel not in wiki_files:
+            fail(f"missing wiki category file: data/wiki/{rel}")
+        try:
+            data = json.loads(wiki_files[rel].decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            fail(f"data/wiki/{rel} is not valid UTF-8 JSON: {exc}")
+        if data.get("schemaVersion") != 1 or data.get("cat") != cat:
+            fail(f"data/wiki/{rel} has an invalid schemaVersion/cat")
+        items = data.get("items")
+        if not isinstance(items, list) or data.get("count") != len(items):
+            fail(f"data/wiki/{rel} count does not match its items length")
+        if meta.get("counts", {}).get(cat) != len(items):
+            fail(f"data/wiki/meta.json count for {cat} does not match {rel}")
+        for entry in items:
+            if not isinstance(entry, dict) or not entry.get("id") or not entry.get("name"):
+                fail(f"data/wiki/{rel} has an entry without id/name")
+        total += len(items)
+
+    if len(index_items) != total:
+        fail(f"data/wiki/index.json count {len(index_items)} != category total {total}")
+    asset_paths = set()
+    for entry in index_items:
+        if not isinstance(entry, dict) or entry.get("cat") not in WIKI_CATEGORIES:
+            fail("data/wiki/index.json has an entry with an invalid cat")
+        if not entry.get("id") or not entry.get("name") or "search" not in entry:
+            fail("data/wiki/index.json has an entry without id/name/search")
+        for key in ("icon", "image"):
+            ref = entry.get(key)
+            if ref:
+                if not isinstance(ref, str) or not ref.startswith("assets/") or ".." in ref:
+                    fail(f"data/wiki/index.json has an invalid asset reference: {ref!r}")
+                asset_paths.add(ref)
+    for ref in sorted(asset_paths):
+        if ref not in wiki_files:
+            fail(f"data/wiki asset referenced by index is missing: {ref}")
+    if any(not rel.endswith((".json", ".png", ".webp", ".svg")) for rel in wiki_files):
+        fail("data/wiki contains an unexpected file type")
+    if any('"cid"' in data.decode("utf-8", "ignore") for data in wiki_files.values() if data[:1] == b"{"):
+        fail("data/wiki leaks a private cid field")
+
+    wiki_hash = hashlib.sha256()
+    for rel, data in wiki_files.items():
+        wiki_hash.update(rel.encode("utf-8"))
+        wiki_hash.update(b"\0")
+        wiki_hash.update(data)
+        wiki_hash.update(b"\0")
+    summary = {
+        "counts": {cat: meta["counts"][cat] for cat in WIKI_CATEGORIES},
+        "indexCount": len(index_items),
+        "files": len(wiki_files),
+        "bytes": sum(len(data) for data in wiki_files.values()),
+        "sha256": wiki_hash.hexdigest(),
+    }
+    return wiki_files, summary
+
+
 def build(args: argparse.Namespace) -> int:
     dist: Path = Path(args.out) if args.out else DEFAULT_DIST
     if not dist.is_absolute():
@@ -131,6 +235,7 @@ def build(args: argparse.Namespace) -> int:
         fail(f"missing profile snapshot: {DATA_FILE}")
     snapshot_bytes = DATA_FILE.read_bytes()
     validate_profile_snapshot(snapshot_bytes)
+    wiki_files, wiki_summary = load_wiki_files()
 
     sources = {name: (SRC / name).read_bytes() for name in SOURCE_FILES}
     texts = {
@@ -151,7 +256,16 @@ def build(args: argparse.Namespace) -> int:
     config_out = replace_relay_base(texts["config.js"], relay_base, bool(args.dev))
 
     version_hash = hashlib.sha256()
-    for name in ("index.html", "styles.css", "app.js", "i18n.js", "favicon.svg"):
+    for name in (
+        "index.html",
+        "styles.css",
+        "app.js",
+        "i18n.js",
+        "wiki.html",
+        "wiki.css",
+        "wiki.js",
+        "favicon.svg",
+    ):
         version_hash.update(name.encode("utf-8"))
         version_hash.update(b"\0")
         version_hash.update(sources[name])
@@ -159,11 +273,16 @@ def build(args: argparse.Namespace) -> int:
     version_hash.update(config_out.encode("utf-8"))
     version_hash.update(b"data/profiles.json\0")
     version_hash.update(snapshot_bytes)
+    version_hash.update(b"data/wiki\0")
+    version_hash.update(wiki_summary["sha256"].encode("ascii"))
     version = version_hash.hexdigest()[:10]
 
     index_out = texts["index.html"].replace("__BUILD_VERSION__", version)
     if "__BUILD_VERSION__" in index_out:
         fail("unreplaced __BUILD_VERSION__ remains in index.html")
+    wiki_out = texts["wiki.html"].replace("__BUILD_VERSION__", version)
+    if "__BUILD_VERSION__" in wiki_out:
+        fail("unreplaced __BUILD_VERSION__ remains in wiki.html")
 
     app_out, import_count = re.subn(
         r"(from\s+['\"]\./i18n\.js)(['\"])",
@@ -173,12 +292,23 @@ def build(args: argparse.Namespace) -> int:
     )
     if import_count != 1:
         fail("could not find the ./i18n.js import in src/app.js")
+    wiki_out_js, wiki_import_count = re.subn(
+        r"(from\s+['\"]\./i18n\.js)(['\"])",
+        rf"\1?v={version}\2",
+        texts["wiki.js"],
+        count=1,
+    )
+    if wiki_import_count != 1:
+        fail("could not find the ./i18n.js import in src/wiki.js")
 
     outputs: dict[str, bytes] = {
         "index.html": index_out.encode("utf-8"),
         "styles.css": sources["styles.css"],
         "app.js": app_out.encode("utf-8"),
         "i18n.js": sources["i18n.js"],
+        "wiki.html": wiki_out.encode("utf-8"),
+        "wiki.css": sources["wiki.css"],
+        "wiki.js": wiki_out_js.encode("utf-8"),
         "config.js": config_out.encode("utf-8"),
         "favicon.svg": sources["favicon.svg"],
         "data/profiles.json": snapshot_bytes,
@@ -200,6 +330,8 @@ def build(args: argparse.Namespace) -> int:
         "app.js": f"./app.js?v={version}",
         "favicon.svg": f"./favicon.svg?v={version}",
         "i18n.js": f"./i18n.js?v={version}",
+        "wiki.css": f"./wiki.css?v={version}",
+        "wiki.js": f"./wiki.js?v={version}",
     }
     if expected_refs["styles.css"] not in index_out:
         fail("index.html lacks versioned styles.css reference")
@@ -211,6 +343,11 @@ def build(args: argparse.Namespace) -> int:
         fail("index.html lacks versioned favicon reference")
     if expected_refs["i18n.js"] not in app_out:
         fail("dist/app.js lacks versioned i18n.js import")
+    for key in ("styles.css", "wiki.css", "config.js", "wiki.js", "favicon.svg"):
+        if expected_refs[key] not in wiki_out:
+            fail(f"dist/wiki.html lacks versioned {key} reference")
+    if expected_refs["i18n.js"] not in wiki_out_js:
+        fail("dist/wiki.js lacks versioned i18n.js import")
     if relay_base not in config_out:
         fail("dist/config.js does not contain the resolved relayBase")
 
@@ -223,12 +360,19 @@ def build(args: argparse.Namespace) -> int:
         destination.write_bytes(data)
         if not destination.is_file() or destination.stat().st_size != len(data):
             fail(f"failed to write {destination}")
+    for rel, data in wiki_files.items():
+        destination = dist / "data" / "wiki" / rel
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+        if not destination.is_file() or destination.stat().st_size != len(data):
+            fail(f"failed to write {destination}")
 
     manifest = {
         "version": version,
         "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "relayBase": relay_base,
         "dev": bool(args.dev),
+        "wiki": wiki_summary,
         "files": [
             {
                 "path": name,
@@ -244,7 +388,8 @@ def build(args: argparse.Namespace) -> int:
 
     print(
         f"BUILD OK version={version} relayBase={relay_base} dev={bool(args.dev)} "
-        f"out={dist} files={len(outputs) + 1}"
+        f"out={dist} files={len(outputs) + 1} wikiFiles={wiki_summary['files']} "
+        f"wikiBytes={wiki_summary['bytes']}"
     )
     for name, data in outputs.items():
         print(f"  {name} {len(data)} B")

@@ -1,6 +1,6 @@
 # RO-Guofu
 
-独立的 **GUOFU 实时榜单** 静态站。按分类和职业查看服务器前 30 名，并可从当前榜单点开玩家详情抽屉；数据源时间、刷新状态和失败回退都交代清楚。
+独立的 **GUOFU 实时榜单与官方资料图鉴** 静态站。按分类和职业查看服务器前 30 名，并可从当前榜单点开玩家详情抽屉；另提供从官方公开静态包抽取的职业、技能、装备、卡片等 10 类资料图鉴。数据源时间、刷新状态和失败回退都交代清楚。
 
 仓库名：`guofu-rank`（展示名 `RO-Guofu`）。
 
@@ -9,14 +9,14 @@
 - 站点：https://tihaowei.github.io/guofu-rank/
 - 只读中转：https://guofu-rank-relay.pages.dev
 - 仓库：https://github.com/tihaowei/guofu-rank （`main` 源码与文档，`gh-pages` 发布产物）
-- 当前生产版本：`1dd45a287c`（2026-12-24 快照优先上线；线上与本地验收详见 `docs/qa/acceptance-2026-12-24-snapshot.md`）
+- 当前生产版本：`24fd2291de`（2026-12-24 官方资料图鉴上线；快照优先仍沿用；线上与本地验收详见 `docs/qa/acceptance-2026-12-24-wiki.md`）
 - 已发布快照：`data/profiles.json` 累计 27 名玩家（2026-12-24 本轮抓取 17/30；未取得 `#21 来打来打`、`asd`（旧榜 `#25` / 本轮 `#26`）、`#30 ETJUN`，仅有被动监听期间进入大厅广播资料的 Top30 玩家可被捕获）
 
 ## 范围
 
 - 10 个榜单分类，11 个职业筛选项（全部 + 10 个基础职业）。
 - 上游只返回前 30 名：保留榜单分页不做的限制，在页面上明确标注 `前 30 名 / 共 {total} 人`。
-- 首次打开、切换分类/职业、手动刷新时请求榜单；不做定时轮询，不做历史库、任意名字搜索、图鉴或计算器。
+- 首次打开、切换分类/职业、手动刷新时请求榜单；不做定时轮询，不做玩家历史库、任意名字搜索或计算器。官方资料图鉴是独立的静态数据入口（见下文「官方资料图鉴」）。
 - 玩家详情抽屉：仅当前榜单（Top 30）的玩家名可点（原生按钮，键盘可达）；桌面右侧抽屉，≤720px 全屏；`?player=名字` 保留 `cat`/`job` 深链；Esc 关闭、焦点循环并恢复到触发行、背景 `inert`。
 - 详情优先读取随站点发布的公开累积快照 `data/profiles.json`（包含 `name` / `look` / `p` / `capturedAt`）；快照未命中时再经只读中继 `GET /api/inspect?name=...` 获取，按官方 `/api/inspect` 字段分组展示「总览 / 装备 / 素质 / 天赋与技能 / 宠物与战绩 / 外观」；官方未返回的字段显示“官方未返回”，`{ok:true}` 显示空态，不推测或补造数值。命中快照时，抽屉的“更新于 …”显示该玩家资料快照的抓取时间，副标题保持“只读 · 来自 GUOFU 官方详情接口”。
 - 详情支持手动刷新/重试与约 15 秒客户端缓存，不自动轮询、不批量预取。刷新会重新读取线上最新快照（带缓存破坏参数）并查询只读中继，不触发服务器抓取；若当前展示的是快照资料而刷新失败，保留已有资料并显示“刷新失败，仍显示已缓存/已发布的资料”，不替换成整块错误态。
@@ -26,12 +26,12 @@
 ## 目录
 
 ```text
-src/              静态站源文件（index.html / styles.css / app.js / i18n.js / config.js / favicon.svg）
-data/             公开累积玩家资料快照 profiles.json（仅 name/look/p/capturedAt）
-dist/             构建产物（不手改；由 scripts/build_pages.py 生成，包含 data/profiles.json）
+src/              静态站源文件（index.html / styles.css / app.js / i18n.js / config.js / favicon.svg / wiki.html / wiki.css / wiki.js）
+data/             公开累积玩家资料快照 profiles.json（仅 name/look/p/capturedAt）与官方资料图鉴 data/wiki/
+dist/             构建产物（不手改；由 scripts/build_pages.py 生成，包含 data/profiles.json 与 data/wiki/）
 worker/           Cloudflare Worker 只读中继（src/index.js、wrangler.toml、test/worker.test.mjs）
-scripts/          构建、QA、本地开发中继、WS 采集与快照合并脚本
-docs/             API 契约、历史模型设计、WS 资料抓取记录、脱敏样例与交接文档
+scripts/          构建、QA、本地开发中继、WS 采集、快照合并与图鉴抽取脚本
+docs/             API 契约、图鉴数据说明、历史模型设计、WS 资料抓取记录、脱敏样例与 QA 验收记录
 PRODUCT.md        产品定位与范围
 DESIGN.md         设计方向、tokens、组件规则
 ```
@@ -48,7 +48,7 @@ node scripts/dev_relay.mjs
 python scripts/build_pages.py --dev
 python -m http.server 8000 --directory dist
 
-# 浏览器打开 http://127.0.0.1:8000/
+# 浏览器打开 http://127.0.0.1:8000/ ，图鉴在 http://127.0.0.1:8000/wiki.html
 ```
 
 开发构建会把 `relayBase` 设为 `http://127.0.0.1:8787`，并在 `dist/build.json` 里标记 `"dev": true`。本地中继只监听 `127.0.0.1`，只允许白名单 Origin（默认 `http://localhost:8000`、`http://127.0.0.1:8000`），方法只放行 `GET` 与 `OPTIONS`，路径只放行 `/api/rank` 与 `/api/inspect`。
@@ -77,11 +77,11 @@ python scripts/qa_site.py
 
 1. 校验 `relayBase` 是纯 origin、无占位符、无凭据、生产环境必须是 HTTPS 且非 localhost。
 2. 把解析后的 `relayBase` 注入 `dist/config.js`，移除“本地开发”注释。
-3. 校验 `data/profiles.json` 的 schema 与公开字段（拒绝 `look.cid`），按源文件 + 最终配置 + 快照字节计算 10 位构建版本；写入 `dist/build.json` 的文件大小与 SHA-256。
-4. 给 HTML 的 CSS/favicon/config/app 引用和 `app.js` 里的 `i18n.js` 导入追加 `?v=<version>`，替换 `__BUILD_VERSION__`。
-5. 清空并重写 `dist/`，把快照复制到 `dist/data/profiles.json`，拒绝残留占位符或指向旧站的字符串。
+3. 校验 `data/profiles.json` 的 schema 与公开字段（拒绝 `look.cid`），校验 `data/wiki/` 的 meta/index/10 类数据与资源路径，按源文件 + 最终配置 + 快照 + 图鉴字节计算 10 位构建版本；写入 `dist/build.json` 的文件大小与 SHA-256。
+4. 给 HTML 的 CSS/favicon/config/app/wiki 引用和 `app.js` 里的 `i18n.js` 导入追加 `?v=<version>`，替换 `__BUILD_VERSION__`。
+5. 清空并重写 `dist/`，把快照复制到 `dist/data/profiles.json`、把图鉴复制到 `dist/data/wiki/`，拒绝残留占位符或指向旧站的字符串。
 
-发布 GitHub Pages 时，将 `dist/` 内容推到目标仓库的 Pages 分支。当前仓库为 `tihaowei/guofu-rank`：`main` 保存源码、文档与 QA 记录，`gh-pages` 只保存 `dist/` 的 8 个文件（含 `data/profiles.json`）与 `.nojekyll`，Pages source 指向 `gh-pages /`，线上地址为 https://tihaowei.github.io/guofu-rank/ 。发布前必须运行 `scripts/qa_site.py` 与 `worker/test/worker.test.mjs`；发布后对真实 Pages URL 与中转 URL 做线上验收，并把记录与截图保存到 `docs/qa/`。
+发布 GitHub Pages 时，将 `dist/` 内容推到目标仓库的 Pages 分支。当前仓库为 `tihaowei/guofu-rank`：`main` 保存源码、文档与 QA 记录，`gh-pages` 只保存 `dist/` 的全量静态产物（含 `wiki.html`、`data/wiki/`、`data/profiles.json`）与空 `.nojekyll`，Pages source 指向 `gh-pages /`，线上地址为 https://tihaowei.github.io/guofu-rank/ 。发布前必须运行 `scripts/qa_site.py`、`scripts/qa_browser.py`、`scripts/qa_wiki_browser.py` 与 `worker/test/worker.test.mjs`；发布后对真实 Pages URL 与中转 URL 做线上验收，并把记录与截图保存到 `docs/qa/`。
 
 ## 中继部署
 
@@ -104,13 +104,14 @@ Cloudflare 无法 fetch 纯 IP 字面量（返回 403 `error code: 1003`），�
 ## QA 命令
 
 ```powershell
-python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.py scripts/qa_browser.py scripts/update_profile_snapshot.py
+python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.py scripts/qa_browser.py scripts/qa_wiki_browser.py scripts/update_profile_snapshot.py scripts/update_wiki.py
 node --check worker/src/index.js
 node --check scripts/dev_relay.mjs
 node --check scripts/capture_ws_profiles.mjs
 node worker/test/worker.test.mjs
 Get-Content -Raw src\app.js | node --input-type=module --check
 Get-Content -Raw src\i18n.js | node --input-type=module --check
+Get-Content -Raw src\wiki.js | node --input-type=module --check
 
 # 本地开发产物
 python scripts/build_pages.py --dev
@@ -131,11 +132,23 @@ python scripts/qa_relay.py --base https://guofu-rank-relay.pages.dev --origin ht
 
 # 全量浏览器验收（需上述本地中继与 8000 静态服务在运行）
 python scripts/qa_browser.py --node <node.exe 路径>
+
+# 图鉴专用浏览器验收（静态服务已启动；默认地址 http://127.0.0.1:8010）
+python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000
 ```
 
-当前本地验收共 157 项浏览器检查：真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、30 秒无自动轮询、XSS 文本渲染、带职业筛选的空态、加载骨架、首次/刷新失败恢复、429/超时、非法 URL 回退、触控尺寸、减少动态效果偏好、玩家详情抽屉（桌面/移动全屏、1440/390/320/768/1024、浅深色、简繁、键盘、焦点陷阱与恢复、长名字/长装备名无溢出、`?player=` 深链回退）、mock 完整六组字段与 `{ok:true}`、404、429、502、超时、非法响应、刷新失败、同玩家 15 秒缓存与手动刷新、快照优先与未命中回退 relay、快照并行刷新与失败保留、快照 15 秒缓存与时间行。另有 46 项静态站点检查、24 项 Worker 单测、21 项本地中继契约检查（低限流 429 场景 22 项）；线上浏览器验收 25 项（快照优先、刷新并行读取与保留、未命中回退、深链、键盘、移动端全屏、简繁深浅色、无上游直连）记录见 `docs/qa/live-browser-snapshot.log`，截图见 `docs/qa/live-snapshot-desktop.png`、`docs/qa/live-snapshot-mobile.png`。本地 QA 日志见 `docs/qa/browser-qa.log`、`docs/qa/site-qa-snapshot.log`、`docs/qa/worker-tests.log`、`docs/qa/relay-qa-8787.log`、`docs/qa/prod-build-snapshot.log`，验收记录见 `docs/qa/acceptance-2026-12-24-snapshot.md`。
+当前本地验收：榜单/详情浏览器 157 项（真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、30 秒无自动轮询、XSS 文本渲染、带职业筛选的空态、加载骨架、首次/刷新失败恢复、429/超时、非法 URL 回退、触控尺寸、减少动态效果偏好、玩家详情抽屉、mock 完整六组字段与 `{ok:true}`/404/429/502/超时/非法响应、刷新失败、15 秒缓存与手动刷新、快照优先与未命中回退、快照并行刷新与失败保留、快照时间行）；图鉴浏览器专项 222 项（10 类列表与详情、跨类关联、搜索/深链/原始字段、键盘与焦点、简繁与深浅色、390×844 无溢出、无 404/error/外部请求，并校验简繁条目标题与描述按 `name/nameS`、`desc/descS` 正确切换）；另有静态站点检查 59 项（本地开发与生产各一次）、24 项 Worker 单测、21 项本地中继契约检查（低限流 429 场景 22 项）。线上验收：榜单/详情 25 项（`docs/qa/live-browser-snapshot.log`），图鉴 59 项（`docs/qa/live-browser-wiki.log`）；线上截图见 `docs/qa/live-snapshot-desktop.png`、`docs/qa/live-snapshot-mobile.png`、`docs/qa/live-wiki-desktop.png`、`docs/qa/live-wiki-detail-desktop.png`、`docs/qa/live-wiki-mobile.png`、`docs/qa/live-wiki-detail-mobile.png`。本地日志见 `docs/qa/browser-qa-wiki.log`、`docs/qa/wiki-browser-qa.log`、`docs/qa/site-qa-wiki.log`、`docs/qa/site-qa-wiki-prod.log`、`docs/qa/worker-tests-wiki.log`、`docs/qa/relay-qa-8787-wiki.log`、`docs/qa/prod-build-wiki.log`；验收记录见 `docs/qa/acceptance-2026-12-24-wiki.md`（快照验收见 `docs/qa/acceptance-2026-12-24-snapshot.md`）。
 
 中继使用 `caches.default` 做按玩家约 15 秒的短缓存，缓存是 Cloudflare 边缘节点本地的；连续请求偶尔落到不同 colo（`CF-Ray` 不同）时首次可能为 `MISS`，`scripts/qa_relay.py` 因此最多做 6 次探测，命中 `HIT` 且响应内容一致即通过。
+
+## 官方资料图鉴
+
+`wiki.html` 是同站只读的官方资料图鉴，覆盖职业、技能、天赋、装备、道具、卡片、怪物、关卡、地图、宠物 10 类，当前数据版本 `20261224d`、共 9,865 条。数据从 GUOFU 官方公开静态包与资源清单抽取为 `data/wiki/meta.json`、`data/wiki/index.json`、10 个分类 JSON 与 `data/wiki/assets/` 图片，由 `scripts/update_wiki.py` 手工更新；浏览器只在打开页面时读取本站静态文件，不请求官方站点、不调用 `/api/inspect`，不需要账号。官方静态包缺失中文的条目保留英文原文并标注，不做机器翻译或补造；NPC/任务/剧情正文没有官方结构化数据，不收录。字段、路由与限制详见 [docs/WIKI.md](docs/WIKI.md)。
+
+```powershell
+python scripts/update_wiki.py                 # 重新抽取官方公开静态包，默认复用已下载图片
+python scripts/update_wiki.py --refresh-assets
+```
 
 ## 玩家详情与登录态
 

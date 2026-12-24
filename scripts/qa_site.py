@@ -91,7 +91,8 @@ def main() -> int:
 
     required = [
         "index.html", "styles.css", "app.js", "i18n.js", "config.js",
-        "favicon.svg", "build.json", "data/profiles.json",
+        "favicon.svg", "wiki.html", "wiki.css", "wiki.js",
+        "build.json", "data/profiles.json", "data/wiki/meta.json", "data/wiki/index.json",
     ]
     missing = [name for name in required if not (dist / name).is_file()]
     check("dist.required_files", not missing, f"missing={missing}")
@@ -105,6 +106,9 @@ def main() -> int:
     i18n_text = read("i18n.js")
     config_text = read("config.js")
     favicon = read("favicon.svg")
+    wiki_html = read("wiki.html")
+    wiki_css = read("wiki.css")
+    wiki_js = read("wiki.js")
     try:
         manifest = json.loads(read("build.json"))
     except json.JSONDecodeError as exc:
@@ -121,8 +125,8 @@ def main() -> int:
     check(
         "build.file_list",
         set(manifest_files) == {
-            "index.html", "styles.css", "app.js", "i18n.js", "config.js",
-            "favicon.svg", "data/profiles.json",
+            "index.html", "styles.css", "app.js", "i18n.js", "wiki.html",
+            "wiki.css", "wiki.js", "config.js", "favicon.svg", "data/profiles.json",
         },
         f"files={sorted(manifest_files)}",
     )
@@ -140,6 +144,7 @@ def main() -> int:
         name for name, text in {
             "index.html": index_text, "styles.css": css_text, "app.js": app_text,
             "i18n.js": i18n_text, "config.js": config_text, "favicon.svg": favicon,
+            "wiki.html": wiki_html, "wiki.css": wiki_css, "wiki.js": wiki_js,
             "build.json": read("build.json"),
         }.items()
         if any(marker in text for marker in placeholders)
@@ -187,6 +192,160 @@ def main() -> int:
             if isinstance(entry, dict) and isinstance(entry.get("look"), dict)
         ),
         "unexpected look field in snapshot",
+    )
+
+    wiki_cats = ["jobs", "skills", "talents", "equipment", "items", "cards", "monsters", "stages", "maps", "pets"]
+    expected_wiki_counts = {
+        "jobs": 40, "skills": 297, "talents": 3013, "equipment": 846, "items": 1137,
+        "cards": 3950, "monsters": 384, "stages": 97, "maps": 45, "pets": 56,
+    }
+    try:
+        wiki_meta = json.loads(read("data/wiki/meta.json"))
+        wiki_index = json.loads(read("data/wiki/index.json"))
+    except json.JSONDecodeError as exc:
+        check("wiki.json_parse", False, str(exc))
+        wiki_meta, wiki_index = {}, {}
+    wiki_index_items = wiki_index.get("items", []) if isinstance(wiki_index, dict) else []
+    wiki_index_keys = [(str(entry.get("cat")), str(entry.get("id"))) for entry in wiki_index_items]
+    check(
+        "wiki.meta_contract",
+        isinstance(wiki_meta, dict)
+        and wiki_meta.get("schemaVersion") == 1
+        and wiki_meta.get("counts") == expected_wiki_counts
+        and isinstance(wiki_meta.get("source"), dict)
+        and bool(wiki_meta.get("source", {}).get("version")),
+        f"counts={wiki_meta.get('counts')} source={wiki_meta.get('source')}",
+    )
+    check(
+        "wiki.index_contract",
+        isinstance(wiki_index, dict)
+        and wiki_index.get("count") == len(wiki_index_items) == 9865
+        and len(wiki_index_keys) == len(set(wiki_index_keys))
+        and all(
+            isinstance(entry, dict)
+            and entry.get("cat") in wiki_cats
+            and isinstance(entry.get("id"), str) and entry.get("id")
+            and isinstance(entry.get("name"), str) and entry.get("name")
+            and isinstance(entry.get("search"), str)
+            for entry in wiki_index_items
+        ),
+        f"count={len(wiki_index_items)} unique={len(set(wiki_index_keys))}",
+    )
+    wiki_cat_bad: list[str] = []
+    wiki_ref_bad: list[str] = []
+    wiki_actual_counts: dict[str, int] = {}
+    wiki_present = 0
+    for cat in wiki_cats:
+        path = dist / "data" / "wiki" / f"{cat}.json"
+        if not path.is_file():
+            wiki_cat_bad.append(f"{cat}:missing")
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            wiki_cat_bad.append(f"{cat}:parse")
+            continue
+        items = payload.get("items", []) if isinstance(payload, dict) else []
+        ids = [str(item.get("id")) for item in items if isinstance(item, dict)]
+        wiki_actual_counts[cat] = len(items)
+        if payload.get("cat") != cat or payload.get("count") != len(items):
+            wiki_cat_bad.append(f"{cat}:count-meta")
+        if len(ids) != len(set(ids)) or any(not value for value in ids):
+            wiki_cat_bad.append(f"{cat}:ids")
+        for item in items:
+            if not isinstance(item, dict):
+                wiki_cat_bad.append(f"{cat}:item-shape")
+                continue
+            for key in ("icon", "image", "thumb"):
+                ref = item.get(key)
+                if isinstance(ref, str) and ref:
+                    target = dist / "data" / "wiki" / ref
+                    if ref.startswith(("http://", "https://", "//", "../")) or not target.is_file() or target.stat().st_size <= 0:
+                        wiki_ref_bad.append(f"{cat}:{item.get('id')}:{key}:{ref}")
+                    else:
+                        wiki_present += 1
+            for branch in item.get("branches", []) or []:
+                ref = branch.get("icon") if isinstance(branch, dict) else None
+                if isinstance(ref, str) and ref:
+                    target = dist / "data" / "wiki" / ref
+                    if not target.is_file() or target.stat().st_size <= 0:
+                        wiki_ref_bad.append(f"{cat}:{item.get('id')}:branch-icon:{ref}")
+    for entry in wiki_index_items:
+        for key in ("icon", "image"):
+            ref = entry.get(key) if isinstance(entry, dict) else None
+            if isinstance(ref, str) and ref:
+                target = dist / "data" / "wiki" / ref
+                if ref.startswith(("http://", "https://", "//", "../")) or not target.is_file():
+                    wiki_ref_bad.append(f"index:{entry.get('cat')}:{entry.get('id')}:{key}:{ref}")
+    check("wiki.category_files", not wiki_cat_bad, f"bad={wiki_cat_bad[:8]}")
+    check("wiki.category_counts", wiki_actual_counts == expected_wiki_counts, f"counts={wiki_actual_counts}")
+    check("wiki.asset_references_exist", not wiki_ref_bad, f"missing={len(wiki_ref_bad)} sample={wiki_ref_bad[:5]}")
+    wiki_dir = dist / "data" / "wiki"
+    wiki_asset_files = [path for path in wiki_dir.rglob("*") if path.is_file()]
+    wiki_manifest = manifest.get("wiki", {}) if isinstance(manifest, dict) else {}
+    wiki_source = wiki_meta.get("source", {}) if isinstance(wiki_meta, dict) else {}
+    check(
+        "wiki.build_manifest",
+        wiki_manifest.get("counts") == expected_wiki_counts
+        and wiki_manifest.get("indexCount") == 9865
+        and wiki_manifest.get("files") == len(wiki_asset_files)
+        and isinstance(wiki_manifest.get("sha256"), str)
+        and len(wiki_manifest.get("sha256", "")) == 64,
+        f"files={len(wiki_asset_files)} manifest={wiki_manifest.get('files')}",
+    )
+    check(
+        "wiki.source_version",
+        bool(wiki_source.get("version"))
+        and bool(wiki_source.get("assetsBase") or wiki_source.get("base")),
+        f"source={wiki_source}",
+    )
+    check(
+        "html.wiki_contract",
+        "<title>RO-Guofu" in wiki_html
+        and 'id="wikiView"' in wiki_html
+        and 'aria-live="polite"' in wiki_html
+        and 'type="module"' in wiki_html
+        and 'role="group"' in wiki_html
+        and 'class="skip-link"' in wiki_html,
+        "wiki shell, main view or module script missing",
+    )
+    check(
+        "html.wiki_asset_versioning",
+        all(f'./{name}?v={version}' in wiki_html for name in ("styles.css", "wiki.css", "favicon.svg", "config.js", "wiki.js"))
+        and all(src.startswith("./") for src in re.findall(r'<script[^>]*\bsrc="([^"]+)"', wiki_html))
+        and all(href.startswith("./") for href in re.findall(r'<link[^>]*\bhref="([^"]+)"', wiki_html))
+        and not re.search(r"https?://|\son[a-z]+\s*=", wiki_html),
+        "wiki assets not versioned/local or inline handler found",
+    )
+    wiki_required_markers = [
+        "const CATS =", "function parseHash", "function renderDetail", "function renderCategory",
+        "function renderHome", "function detailBody", "data/wiki/index.json", "data/wiki/${cat}.json",
+        "function imgBlock", "data/wiki/${src}", "wiki-card", "wiki-detail", "wiki-results",
+        "window.addEventListener('hashchange'", "build.json",
+    ]
+    check(
+        "wiki.js_contract",
+        all(marker in wiki_js for marker in wiki_required_markers),
+        f"missing={[m for m in wiki_required_markers if m not in wiki_js][:8]}",
+    )
+    check(
+        "wiki.css_contract",
+        '[data-theme="dark"]' in wiki_css
+        and "prefers-color-scheme: dark" in wiki_css
+        and "prefers-reduced-motion: reduce" in wiki_css
+        and "max-width: 820px" in wiki_css
+        and ":focus-visible" in wiki_css
+        and "http://" not in wiki_css
+        and "https://" not in wiki_css,
+        "wiki theme, responsive or no-external-URL contract missing",
+    )
+    wiki_forbidden = ["innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "new Function", "http://", "https://", "RORank", "/api/auction", "ahBuy"]
+    wiki_found = [marker for marker in wiki_forbidden if marker in wiki_js or marker in wiki_html]
+    check("wiki.no_forbidden_or_external", not wiki_found, f"found={wiki_found}")
+    check(
+        "html.wiki_nav",
+        "wiki.html" in index_text and "nav.wiki" in app_text and "wikiLink" in index_text,
+        "wiki navigation link missing",
     )
 
     check("html.lang_and_theme", 'lang="zh-Hans"' in index_text and 'data-theme="auto"' in index_text)
@@ -276,7 +435,7 @@ def main() -> int:
     hant_keys = extract_lang_keys(i18n_text, "zh-Hant", None)
     check("i18n.key_parity", len(hans_keys) >= 110 and hans_keys == hant_keys,
           f"hans={len(hans_keys)} hant={len(hant_keys)} missing={sorted(hans_keys ^ hant_keys)[:8]}")
-    required_i18n = {"brand.name", "brand.sub", "brand.region", "hero.eyebrow", "a11y.skip"}
+    required_i18n = {"brand.name", "brand.sub", "brand.region", "hero.eyebrow", "a11y.skip", "nav.board", "nav.wiki"}
     required_i18n |= {f"cat.{cat}" for cat in CATS}
     required_i18n |= {f"job.{job}" for job in JOBS}
     required_i18n |= {
@@ -290,6 +449,8 @@ def main() -> int:
         "drawer.state.timeout.title", "drawer.state.invalid.title",
         "drawer.state.upstream.title", "drawer.state.network.title",
         "field.missing", "field.empty", "field.unknown", "field.stage", "field.mvps",
+        "wiki.title", "wiki.lede", "wiki.category.jobs", "wiki.category.items",
+        "wiki.searchLabel", "wiki.notFound", "wiki.loadError", "wiki.sourceNote",
     }
     check("i18n.required_keys", required_i18n <= hans_keys,
           f"missing={sorted(required_i18n - hans_keys)[:8]}")
@@ -437,11 +598,12 @@ def main() -> int:
     )
 
     docs_required = {
-        "docs/API.md": ["/api/rank", "/api/inspect", "data/profiles.json", "CORS", "429", "X-Relay-Cache", "官方未返回"],
+        "docs/API.md": ["/api/rank", "/api/inspect", "data/profiles.json", "data/wiki/", "CORS", "429", "X-Relay-Cache", "官方未返回"],
+        "docs/WIKI.md": ["data/wiki/index.json", "data/wiki/meta.json", "update_wiki.py", "官方"],
         "docs/history-model.md": ["Snapshot", "HistoryStore", "rank_entries", "features.history"],
-        "README.md": ["guofu-rank", "build_pages.py", "qa_site.py", "玩家详情", "/api/inspect", "data/profiles.json", "update_profile_snapshot.py"],
-        "PRODUCT.md": ["玩家详情", "/api/inspect", "官方未返回", "data/profiles.json"],
-        "DESIGN.md": ["抽屉", "drawer", "player"],
+        "README.md": ["guofu-rank", "build_pages.py", "qa_site.py", "玩家详情", "/api/inspect", "data/profiles.json", "update_profile_snapshot.py", "wiki.html", "update_wiki.py"],
+        "PRODUCT.md": ["玩家详情", "/api/inspect", "官方未返回", "data/profiles.json", "图鉴"],
+        "DESIGN.md": ["抽屉", "drawer", "player", "wiki"],
     }
     docs_missing = []
     for rel, markers in docs_required.items():
@@ -457,6 +619,7 @@ def main() -> int:
         ROOT / "scripts" / "dev_relay.mjs",
         ROOT / "scripts" / "build_pages.py",
         ROOT / "scripts" / "qa_site.py",
+        ROOT / "scripts" / "update_wiki.py",
     ]
     for path in scanned:
         if not path.is_file() or path.suffix.lower() in {".png", ".ico", ".webp"}:

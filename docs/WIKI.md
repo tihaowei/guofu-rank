@@ -1,0 +1,74 @@
+# 官方资料图鉴（Wiki）
+
+站点提供一套随 GitHub Pages 发布的只读资料图鉴 `wiki.html`。数据从 GUOFU **公开**静态模块与资源清单抽取，覆盖职业、技能、天赋、装备、道具、卡片、怪物、关卡、地图、宠物 10 类，共 **9,865** 条；页面运行时不请求官方站点、不使用中继 `/api/inspect`，也不接收任何账号或会话信息。
+
+## 数据来源与边界
+
+- 来源：GUOFU 官方前端公开静态文件（`build/main-*.js`、`build/soul_linker-*.js`、官方资源清单 `assets/index.json`）与公开图片资源。
+- 不来源：登录接口、账号角色、排行榜玩家资料、私聊/组队等任何私有数据；抽取脚本不使用测试凭据，也不调用写接口。
+- 中文内容：只采用官方静态数据中已经有中文的字段（`name` / `nameS`、`desc` / `descS`）。缺失官方中文时，简体界面保留英文并标注来源语言，**不做机器翻译**。因此部分道具、卡片、装备在当前数据版本仍显示英文名与英文描述。
+- 官方未提供的结构化字段（例如 NPC 对话、任务文本、剧情正文）不收录，也不推测补写。
+- 资源全部为官方公开图标/卡面/道具图的静态副本，运行时只从本站 `data/wiki/assets/` 读取。
+
+## 数据文件
+
+```text
+data/wiki/
+  meta.json            数据版本、来源、分类名、各类条数、字段说明
+  index.json           全量搜索索引（schemaVersion / count / items）
+  jobs.json            职业
+  skills.json          技能
+  talents.json         天赋
+  equipment.json       装备
+  items.json           道具
+  cards.json           卡片
+  monsters.json        怪物
+  stages.json          关卡
+  maps.json            地图
+  pets.json            宠物
+  assets/              目录内图片（icons / items / cards 等）
+```
+
+`data/wiki/index.json` 是搜索用的轻量索引，每项至少含 `cat`、`id`、`name`、`nameS`、`en`、`icon`、`image`、`sub`、`search`。分类文件统一为 `{schemaVersion, cat, count, items}`；每条记录保留 `id`、名称、英文名、描述、图标/图片路径与分类专属字段（例如职业 `branches` / `tier` / `hp`，装备 `slot` / `cards` / `holders`，卡片 `compound` / `bonuses` / `holders`）。完整字段以 `data/wiki/meta.json` 的 `source` 与各分类 JSON 为准。
+
+当前数据版本：`source.version = 20261224d`（以 `meta.json` 实际值为准）。
+
+## 更新数据
+
+抽取脚本：`scripts/update_wiki.py`。它从官方公开静态包重新生成 `data/wiki`，默认复用已下载的图片。
+
+```powershell
+python scripts/update_wiki.py
+python scripts/update_wiki.py --refresh-assets
+python scripts/update_wiki.py --max-workers 8
+```
+
+- 需要本机能访问 GUOFU 公开静态站点；不需要账号、密码、token 或 relay。
+- 脚本只读官方公开资产，写出 `data/wiki/meta.json`、`index.json`、10 个分类 JSON 与 `data/wiki/assets/`；更新前建议备份当前 `data/wiki/`，脚本重跑会覆盖生成的 JSON 数据。完成后再运行 `scripts/build_pages.py`，构建脚本会校验 Wiki 数据文件、复制到 `dist/data/wiki/`，并把它计入构建版本的 SHA-256。
+
+## 页面与交互
+
+- 入口：顶栏「图鉴」→ `wiki.html`；首页展示 10 个分类卡片与「榜单在用」，搜索框对 `index.json` 建立内存索引，支持中文名、英文名、ID 与关键词，全部用文本节点渲染。
+- 路由：`#wiki/<cat>` 分类列表、`#wiki/<cat>/<id>` 详情、`#wiki/search/<query>` 搜索；无 hash 为图鉴首页，非法分类/不存在的条目显示明确空态。详情页含官方字段、关联条目、本榜持有玩家（若有）、原始官方数据折叠块。
+- 主题与语言：沿用站点的简体/繁体与浅色/深色设置，改动不触发重新请求。
+- 移动端：≤720px 单列布局，无页面级横向溢出；跳转链接、键盘焦点与 `aria-live` 状态与榜单页一致。
+- 不提供任意玩家资料查询、不写站点数据、不需要登录；本页不调用中继 `/api/inspect`。
+
+## 构建与验收
+
+```powershell
+python scripts/build_pages.py --dev
+python scripts/qa_site.py --allow-local
+python scripts/qa_wiki_browser.py --node <node.exe 路径>
+python scripts/qa_browser.py --node <node.exe 路径>
+```
+
+- `scripts/qa_site.py` 校验 10 类必需文件、分类计数、索引数量、资源路径与引用、i18n、文档契约与敏感串。
+- `scripts/qa_wiki_browser.py` 是专用浏览器验收，覆盖首页、全部 10 类列表与详情、深链、搜索、键盘 skip link、简繁、深浅色、390×844 移动端、无 404、无 console/page error、无外部请求或无中继请求。
+- 具体数字与日志见 [README.md](../README.md) 的 QA 小节及 `docs/qa/` 下的验收记录。
+
+## 已知限制
+
+- 数据随官方静态包更新，不是实时抓取；`meta.json` 的 `source.version` 与构建版本用于追溯。
+- 未在官方静态包中提供中文的条目按英文原样显示；不做机器翻译，避免引入不可追溯文本。
+- 官方静态数据未包含的字段保持缺省，不补造；部分关系列表（如持有玩家）来自公开 Top30 快照，只代表当前快照覆盖面。

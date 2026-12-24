@@ -125,6 +125,17 @@ Origin: https://<pages-origin>
 - 浏览器点开玩家时先请求 `data/profiles.json`（`GET`、`credentials:'omit'`、`cache:'no-store'`）；命中则展示并把抽屉“更新于 …”改为该玩家快照的 `capturedAt`，未命中才请求中继 `/api/inspect`。命中/未命中结果都约 15 秒客户端复用。
 - 手动刷新时重新读取线上最新快照（URL 带 `?_=时间戳` 缓存破坏参数）并发起中继请求，不触发任何服务器抓取；若当前展示的是快照资料且任一刷新路径失败，保留已有资料并显示非阻塞提示“刷新失败，仍显示已缓存/已发布的资料”。页面不自动轮询、不预取、不自行更新快照文件。
 
+### 官方资料图鉴静态数据
+
+站点另发布同源只读目录 `data/wiki/`（生产为 `https://tihaowei.github.io/guofu-rank/data/wiki/`），由 `scripts/update_wiki.py` 从 GUOFU 官方公开静态包与公开资源清单抽取，包含：
+
+- `meta.json`：数据版本、来源、分类名与各类条数；
+- `index.json`：全量搜索索引 `{schemaVersion, count, items}`；
+- `jobs.json`、`skills.json`、`talents.json`、`equipment.json`、`items.json`、`cards.json`、`monsters.json`、`stages.json`、`maps.json`、`pets.json`：统一 `{schemaVersion, cat, count, items}`；
+- `assets/`：公开图标、道具与卡面图片的静态副本。
+
+浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。数据缺失官方中文时保留英文原样，不做机器翻译或补造。`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。
+
 ### 成功响应
 
 - `200 OK`，`Content-Type: application/json; charset=utf-8`。

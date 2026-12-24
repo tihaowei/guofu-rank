@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "base": "http://45.207.215.237:3002/",
+    "assetsBase": "http://45.207.215.237:3002/assets/",
+    "version": "20261224d",
+    "main": "http://45.207.215.237:3002/build/main-BNOcv2PN.hzd7813b31p31.js?v=20261224d",
+    "soul": "http://45.207.215.237:3002/build/soul_linker-DllBVIRO.hz46299086e.js?v=20261224d",
+    "public": true
+  },
+  "notes": {
+    "zh": "数据由官方公开静态模块与资源清单抽取；官方字段缺失时保留英文并标注，不进行机器翻译。",
+    "en": "Extracted from official public static modules and the asset manifest. Missing official Chinese text stays English."
+  },
+  "categories": {
+    "jobs": {
+      "zh": "职业",
+      "en": "Jobs"
+    },
+    "skills": {
+      "zh": "技能",
+      "en": "Skills"
+    },
+    "talents": {
+      "zh": "天赋",
+      "en": "Talents"
+    },
+    "equipment": {
+      "zh": "装备",
+      "en": "Equipment"
+    },
+    "items": {
+      "zh": "道具",
+      "en": "Items"
+    },
+    "cards": {
+      "zh": "卡片",
+      "en": "Cards"
+    },
+    "monsters": {
+      "zh": "怪物",
+      "en": "Monsters"
+    },
+    "stages": {
+      "zh": "关卡",
+      "en": "Stages"
+    },
+    "maps": {
+      "zh": "地图",
+      "en": "Maps"
+    },
+    "pets": {
+      "zh": "宠物",
+      "en": "Pets"
+    }
+  },
+  "counts": {
+    "jobs": 40,
+    "skills": 297,
+    "talents": 3013,
+    "equipment": 846,
+    "items": 1137,
+    "cards": 3950,
+    "monsters": 384,
+    "stages": 97,
+    "maps": 45,
+    "pets": 56
+  }
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RO-Guofu · 官方资料图鉴</title>
+  <meta name="description" content="GUOFU 官方公开静态数据图鉴：职业、技能、天赋、装备、道具、卡片、怪物、关卡、地图与宠物。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="build-version" content="__BUILD_VERSION__">
+  <link rel="icon" href="./favicon.svg?v=__BUILD_VERSION__" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=__BUILD_VERSION__">
+  <link rel="stylesheet" href="./wiki.css?v=__BUILD_VERSION__">
+</head>
+<body class="wiki-page">
+  <a class="skip-link" href="#wikiMain" id="skipLink"></a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" id="brandLink" aria-label="RO-Guofu">
+        <svg class="brand-mark" viewBox="0 0 22 22" aria-hidden="true" focusable="false">
+          <rect x="2" y="13" width="4.5" height="7" rx="1.2" fill="currentColor"></rect>
+          <rect x="8.75" y="9" width="4.5" height="11" rx="1.2" fill="currentColor"></rect>
+          <rect x="15.5" y="4" width="4.5" height="16" rx="1.2" fill="var(--accent)"></rect>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name" id="brandName"></span>
+          <span class="brand-sub" id="brandSub"></span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="主导航">
+        <a class="header-link" href="index.html" id="boardLink"></a>
+        <a class="header-link" href="./wiki.html" id="wikiLink" aria-current="page"></a>
+      </nav>
+
+      <div class="header-controls">
+        <div class="lang-switch" role="group" id="langGroup">
+          <button type="button" class="lang-btn" data-lang="zh-Hans" id="langHans">
+            <span class="lang-full" id="langHansFull"></span>
+            <span class="lang-short" id="langHansShort" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="lang-btn" data-lang="zh-Hant" id="langHant">
+            <span class="lang-full" id="langHantFull"></span>
+            <span class="lang-short" id="langHantShort" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <label class="theme-field" for="themeSelect">
+          <span class="sr-only" id="themeLabel"></span>
+          <span class="select-control">
+            <select id="themeSelect"></select>
+            <svg class="select-chevron" viewBox="0 0 12 8" aria-hidden="true" focusable="false">
+              <path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap wiki-main" id="wikiMain" tabindex="-1">
+    <div id="wikiView" aria-live="polite"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span id="footerSource"></span>
+      <span class="build" id="buildVersion"></span>
+    </div>
+  </footer>
+
+  <script src="./config.js?v=__BUILD_VERSION__"></script>
+  <script type="module" src="./wiki.js?v=__BUILD_VERSION__"></script>
+</body>
+</html>

@@ -1,0 +1,805 @@
+#!/usr/bin/env python3
+"""Extract the public RO-Guofu encyclopedia into static WebP/PNG + JSON files.
+
+The source is the game's public static bundle and asset manifest.  No relay,
+account or private capture is used.  Re-running refreshes data/wiki from the
+public bundle and reuses already-downloaded image files unless --refresh-assets
+is passed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WIKI_DIR = ROOT / "data" / "wiki"
+PROFILES_FILE = ROOT / "data" / "profiles.json"
+OFFICIAL = "http://45.207.215.237:3002/"
+ASSET_BASE = OFFICIAL + "assets/"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
+
+
+def fetch(url: str, timeout: int = 90) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": OFFICIAL})
+    with urllib.request.urlopen(req, timeout=timeout) as res:
+        return res.read()
+
+
+def fetch_json(url: str):
+    return json.loads(fetch(url).decode("utf-8"))
+
+
+def write_json(path: Path, obj, compact: bool = True) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if compact:
+        text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    else:
+        text = json.dumps(obj, ensure_ascii=False, indent=2)
+    path.write_text(text + "\n", encoding="utf-8", newline="\n")
+
+
+def load_bundle_tables():
+    html = fetch(OFFICIAL).decode("utf-8", "replace")
+    main_rel = re.search(r'<script type="module"[^>]+src="\./(build/main-[^"]+)"', html).group(1)
+    soul_rel = re.search(r'href="\./(build/soul_linker-[^"]+)"', html).group(1)
+    version_match = re.search(r"\?v=([A-Za-z0-9]+)", main_rel)
+    version = version_match.group(1) if version_match else ""
+    main_url = urllib.parse.urljoin(OFFICIAL, main_rel)
+    soul_url = urllib.parse.urljoin(OFFICIAL, soul_rel)
+
+    cache = os.environ.get("GUOFU_WIKI_RAW_CACHE", "")
+    if cache and Path(cache).is_file():
+        tables = json.loads(Path(cache).read_text(encoding="utf-8"))
+        main_js = fetch(main_url).decode("utf-8", "replace")
+    else:
+        from playwright.sync_api import sync_playwright
+
+        keys = ["c", "J", "i", "cU", "g", "L", "d", "br", "bT", "bj", "ca", "cb", "eW", "cd"]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.set_default_timeout(240000)
+            page.goto(OFFICIAL, wait_until="domcontentloaded")
+            page.wait_for_timeout(2200)
+            raw = page.evaluate(
+                """async ({url, keys}) => {
+                    const m = await import(url);
+                    const out = {};
+                    for (const k of keys) out[k] = m[k];
+                    return JSON.stringify(out);
+                }""",
+                {"url": soul_url, "keys": keys},
+            )
+            browser.close()
+        tables = json.loads(raw)
+        main_js = fetch(main_url).decode("utf-8", "replace")
+
+    t2s: dict[str, str] = {}
+    try:
+        zh = fetch(OFFICIAL + "zhcn.js" + (f"?v={version}" if version else "")).decode("utf-8", "replace")
+        marker = "window.__RO_T2S_MAP"
+        idx = zh.find(marker)
+        if idx >= 0:
+            brace = zh.find("{", idx)
+            t2s, _ = json.JSONDecoder().raw_decode(zh[brace:])
+    except Exception as exc:  # noqa: BLE001 - fallback is self-identifying in meta
+        print(f"warning: zhcn.js unavailable ({exc}); simplified conversion disabled", flush=True)
+
+    manifest = fetch_json(ASSET_BASE + "manifest.json")
+    return tables, main_js, t2s, manifest, {"version": version, "mainUrl": main_url, "soulUrl": soul_url}
+
+
+def convert_s(text, t2s):
+    if not isinstance(text, str) or not t2s:
+        return text
+    out = "".join(t2s.get(ch, ch) for ch in text)
+    return out if out != text else text
+
+
+def text_pair(text, t2s):
+    if not text:
+        return None, None
+    s = convert_s(text, t2s)
+    return text, (s if s != text else None)
+
+
+def flags_for(rec, flag_labels):
+    return [label for key, label in flag_labels.items() if rec.get(key)]
+
+
+def join_desc(value):
+    if isinstance(value, list):
+        return "\n".join(str(x) for x in value if x is not None)
+    if isinstance(value, str):
+        return value
+    return None
+
+
+def split_top_level(src: str):
+    parts, start, depth, quote, esc = [], 0, 0, None, False
+    for i, ch in enumerate(src):
+        if quote:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in "\"'`":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(src[start:i].strip())
+            start = i + 1
+    tail = src[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def parse_pets(main_js: str):
+    marker = 'ro-survivors.pets.v1'
+    idx = main_js.find(marker)
+    if idx < 0:
+        return []
+    start = main_js.find('lt("poring"', idx)
+    if start < 0:
+        return []
+    pets = []
+    pos = start
+    while main_js.startswith('lt("', pos):
+        quote = pos + 4
+        endq = main_js.find('"', quote)
+        pet_id = main_js[quote:endq]
+        open_paren = main_js.find("(", pos)
+        i, depth, quote_ch, esc = open_paren, 0, None, False
+        while i < len(main_js):
+            ch = main_js[i]
+            if quote_ch:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == quote_ch:
+                    quote_ch = None
+            elif ch in "\"'`":
+                quote_ch = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        inner = main_js[open_paren + 1 : i]
+        args = split_top_level(inner)
+        if len(args) >= 4:
+            egg = args[1].strip()
+            acc = args[2].strip()
+            bonuses = args[3].strip()
+            parent = args[4].strip() if len(args) > 4 else ""
+            pets.append(
+                {
+                    "id": pet_id,
+                    "egg": int(egg) if egg.isdigit() else None,
+                    "acc": int(acc) if acc.isdigit() else None,
+                    "bonusesRaw": bonuses,
+                    "from": parent.strip("\"'") if parent and parent != "void 0" else None,
+                }
+            )
+        pos = i + 1
+        if main_js.startswith(";", pos):
+            pos += 1
+    return pets
+
+
+def asset_safe(name: str) -> str:
+    base = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+    digest = hashlib.sha1(name.encode("utf-8")).hexdigest()[:8]
+    return f"{base}-{digest}"
+
+
+def download_assets(manifest, wiki_dir: Path, refresh: bool, max_workers: int = 16):
+    assets = wiki_dir / "assets"
+    dirs = {k: assets / k for k in ("icons", "items", "cards", "maps")}
+    for d in dirs.values():
+        d.mkdir(parents=True, exist_ok=True)
+
+    jobs = []
+    icon_map, item_map, card_map, map_map = {}, {}, {}, {}
+
+    for key in manifest.get("icons", {}):
+        rel = manifest["icons"][key]
+        out = dirs["icons"] / (asset_safe(key) + ".png")
+        icon_map[key] = "assets/icons/" + out.name
+        jobs.append((ASSET_BASE + rel, out, "raw"))
+
+    for item_id, entry in manifest.get("items", {}).items():
+        rel = entry.get("icon")
+        if not rel:
+            continue
+        out = dirs["items"] / f"{item_id}.png"
+        item_map[str(item_id)] = "assets/items/" + out.name
+        jobs.append((ASSET_BASE + rel, out, "raw"))
+
+    for card_id, entry in manifest.get("cards", {}).items():
+        rel = entry.get("image")
+        if not rel:
+            continue
+        out = dirs["cards"] / f"{card_id}.webp"
+        thumb = dirs["cards"] / f"{card_id}-sm.webp"
+        card_map[str(card_id)] = {"image": "assets/cards/" + out.name, "thumb": "assets/cards/" + thumb.name}
+        jobs.append((ASSET_BASE + rel, out, "card"))
+
+    for map_id, rel in manifest.get("maps", {}).items():
+        if not isinstance(rel, str) or not rel:
+            continue
+        base = rel.rsplit("/", 1)[0]
+        out = dirs["maps"] / f"{asset_safe(map_id)}.png"
+        map_map[map_id] = "assets/maps/" + out.name
+        jobs.append((ASSET_BASE + base + "/minimap.png", out, "raw"))
+
+    todo = []
+    for url, out, kind in jobs:
+        if not refresh and out.is_file() and out.stat().st_size > 0:
+            continue
+        if kind == "card" and not refresh and out.is_file() and out.with_name(out.stem + "-sm.webp").is_file():
+            continue
+        todo.append((url, out, kind))
+
+    print(f"assets: {len(jobs)} index entries, {len(todo)} to download", flush=True)
+
+    def one(job):
+        url, out, kind = job
+        data = fetch(url, timeout=60)
+        if kind == "card":
+            from PIL import Image
+
+            img = Image.open(io.BytesIO(data)).convert("RGBA")
+            img.save(out, "WEBP", quality=78, method=4)
+            thumb = img.copy()
+            thumb.thumbnail((96, 96))
+            thumb.save(out.with_name(out.stem + "-sm.webp"), "WEBP", quality=72, method=4)
+        else:
+            out.write_bytes(data)
+        return str(out)
+
+    failures = []
+    done = 0
+    started = time.time()
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futures = {pool.submit(one, job): job for job in todo}
+        for fut in as_completed(futures):
+            try:
+                fut.result()
+                done += 1
+            except Exception as exc:  # noqa: BLE001
+                failures.append((futures[fut][0], str(exc)))
+            if done and done % 250 == 0:
+                print(f"  downloaded {done}/{len(todo)} ({time.time()-started:.1f}s)", flush=True)
+
+    if failures:
+        print(f"asset failures: {len(failures)}", flush=True)
+        for url, err in failures[:12]:
+            print("  ", url, err, flush=True)
+
+    def present(rel: str) -> bool:
+        path = wiki_dir / rel
+        return path.is_file() and path.stat().st_size > 0
+
+    pruned = 0
+    for mapping in (icon_map, item_map):
+        for key in list(mapping):
+            if not present(mapping[key]):
+                del mapping[key]
+                pruned += 1
+    for key in list(card_map):
+        entry = card_map[key]
+        if not (present(entry["image"]) and present(entry["thumb"])):
+            del card_map[key]
+            pruned += 1
+    for key in list(map_map):
+        if not present(map_map[key]):
+            del map_map[key]
+            pruned += 1
+    if pruned:
+        print(f"missing asset references pruned: {pruned}", flush=True)
+    print(
+        f"assets done: {done}/{len(todo)} in {time.time()-started:.1f}s, failures={len(failures)}",
+        flush=True,
+    )
+    return icon_map, item_map, card_map, map_map, failures
+
+
+def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map):
+    J = tables["J"]
+    I = tables["i"]
+    G = tables["g"]
+    L = tables["L"]
+    D = tables["d"]
+    BR = tables["br"]
+    BT = tables["bT"]
+    BJ = tables["bj"]
+    CA = tables["ca"]
+    CB = tables["cb"]
+    EW = tables["eW"]
+    CD = tables["cd"]
+    CU = tables["cU"]
+
+    def pair(text):
+        return text_pair(text, t2s)
+
+    flags_def = {
+        "starter": "初始", "retired": "已退役", "rare": "稀有", "secret": "秘密", "xmas": "圣诞",
+        "hero": "英雄", "gift": "赠礼", "raid": "团队副本", "c4k": "卡片4K", "ch2": "第2章",
+        "ch3": "第3章", "slotCap": "槽位上限", "lantern": "灯笼", "gender": "限定性别", "boss": "首领",
+        "ranged": "远程", "undead": "不死", "duo": "双人", "story": "剧情", "storyOnly": "仅剧情",
+        "gate": "门槛", "hatch": "孵化", "passive": "被动", "needsShield": "需要盾牌",
+    }
+
+    item_entries = manifest.get("items", {})
+    card_entries = manifest.get("cards", {})
+    map_entries = manifest.get("maps", {})
+
+    # holders -------------------------------------------------------------
+    holders: dict[str, dict[str, list[str]]] = {}
+    try:
+        profiles = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        profiles = {"players": {}}
+
+    def add_holder(cat, rid, name):
+        holders.setdefault(cat, {}).setdefault(str(rid), [])
+        if name not in holders[cat][str(rid)]:
+            holders[cat][str(rid)].append(name)
+
+    for pname, player in profiles.get("players", {}).items():
+        look = player.get("look", {}) or {}
+        p = player.get("p", {}) or {}
+        for job in (look.get("job"), look.get("promotion")):
+            if job:
+                add_holder("jobs", job, pname)
+        if look.get("pet"):
+            add_holder("pets", look["pet"], pname)
+        for gear in p.get("gear", []) or []:
+            gid = gear.get("itemId")
+            if gid is not None:
+                add_holder("equipment", gid, pname)
+                add_holder("items", gid, pname)
+            for cid in gear.get("cards", []) or []:
+                try:
+                    base = int(cid) % 10000
+                except (TypeError, ValueError):
+                    base = cid
+                add_holder("cards", base, pname)
+            for aff in gear.get("affixes", []) or []:
+                if aff.get("skill"):
+                    add_holder("skills", aff["skill"], pname)
+        for tid in (p.get("talents") or {}).keys():
+            add_holder("talents", tid, pname)
+
+    # records -------------------------------------------------------------
+    jobs = []
+    for job in CU:
+        jid = job["id"]
+        branches = []
+        for index, br in enumerate(I.get(jid, []) or []):
+            name, name_s = pair(br.get("name"))
+            desc, desc_s = pair(br.get("desc"))
+            icon = br.get("icon")
+            branches.append(
+                {
+                    "index": index, "name": name, "nameS": name_s, "desc": desc, "descS": desc_s,
+                    "icon": icon_map.get(icon), "iconKey": icon,
+                }
+            )
+        name, name_s = pair(job.get("name"))
+        desc, desc_s = pair(job.get("desc"))
+        skill_ids = list(L.get(jid, []) or [])
+        talent_ids = [tid for tid, t in D.items() if t.get("job") == jid]
+        jobs.append(
+            {
+                "id": jid,
+                "name": name or jid,
+                "nameS": name_s,
+                "en": jid.replace("_", " ").title(),
+                "desc": desc,
+                "descS": desc_s,
+                "base": job.get("base"),
+                "tier": job.get("tier"),
+                "rank": job.get("rank"),
+                "hp": job.get("hp"),
+                "speed": job.get("speed"),
+                "armor": job.get("armor"),
+                "scaling": job.get("scaling"),
+                "start": job.get("start"),
+                "mount": job.get("mount"),
+                "icon": icon_map.get("job_" + jid) or icon_map.get("job_" + str(job.get("base") or "")),
+                "iconKey": "job_" + jid,
+                "branches": branches,
+                "skillIds": skill_ids,
+                "talentIds": talent_ids,
+                "holders": holders.get("jobs", {}).get(jid, []),
+            }
+        )
+
+    skills = []
+    skill_jobs: dict[str, list[str]] = {}
+    for jid, ids in L.items():
+        for sid in ids:
+            skill_jobs.setdefault(sid, [])
+            if jid not in skill_jobs[sid]:
+                skill_jobs[sid].append(jid)
+    for sid, sk in G.items():
+        name, name_s = pair(sk.get("name"))
+        desc, desc_s = pair(sk.get("desc"))
+        icon = sk.get("icon")
+        skills.append(
+            {
+                "id": sid,
+                "name": name or sid,
+                "nameS": name_s,
+                "en": sid.replace("_", " ").title(),
+                "desc": desc,
+                "descS": desc_s,
+                "icon": icon_map.get(icon),
+                "iconKey": icon,
+                "kind": sk.get("kind"),
+                "maxLevel": sk.get("maxLevel"),
+                "type": sk.get("type"),
+                "tags": sk.get("tags", []),
+                "weapons": sk.get("weapons", []),
+                "needsShield": bool(sk.get("needsShield")),
+                "jobIds": skill_jobs.get(sid, []),
+                "holders": holders.get("skills", {}).get(sid, []),
+            }
+        )
+
+    talents = []
+    for tid, tal in D.items():
+        name, name_s = pair(tal.get("name"))
+        desc, desc_s = pair(tal.get("desc"))
+        icon = tal.get("icon")
+        jid = tal.get("job")
+        branch_idx = tal.get("branch")
+        branch_name = None
+        branch_name_s = None
+        if jid in I and isinstance(branch_idx, int) and 0 <= branch_idx < len(I[jid]):
+            branch_name, branch_name_s = pair(I[jid][branch_idx].get("name"))
+        talents.append(
+            {
+                "id": tid,
+                "name": name or tid,
+                "nameS": name_s,
+                "en": tid.split(".")[-1].replace("_", " ").title(),
+                "desc": desc,
+                "descS": desc_s,
+                "icon": icon_map.get(icon),
+                "iconKey": icon,
+                "jobId": jid,
+                "branch": branch_idx,
+                "branchName": branch_name,
+                "branchNameS": branch_name_s,
+                "row": tal.get("row"),
+                "col": tal.get("col"),
+                "maxRank": tal.get("maxRank"),
+                "weapons": tal.get("weapons", []),
+                "needsShield": bool(tal.get("needsShield")),
+                "req": tal.get("req"),
+                "req2": tal.get("req2"),
+                "mod": tal.get("mod"),
+                "gearStat": tal.get("gearStat"),
+                "holders": holders.get("talents", {}).get(tid, []),
+            }
+        )
+
+    equipment = []
+    for eid, eq in BR.items():
+        item = item_entries.get(str(eid), {})
+        desc = join_desc(item.get("description"))
+        desc_s = convert_s(desc, t2s) if desc else None
+        equipment.append(
+            {
+                "id": str(eid),
+                "name": item.get("name") or f"Equipment #{eid}",
+                "nameS": None,
+                "en": item.get("name") or f"Equipment #{eid}",
+                "desc": desc,
+                "descS": desc_s,
+                "icon": item_map.get(str(eid)),
+                "image": item_map.get(str(eid)),
+                "slot": eq.get("slot"),
+                "cardSlots": eq.get("cardSlots"),
+                "wtype": eq.get("wtype"),
+                "base": eq.get("base"),
+                "bonuses": eq.get("bonuses", []),
+                "jobs": eq.get("jobs", []),
+                "flags": flags_for(eq, flags_def),
+                "holders": holders.get("equipment", {}).get(str(eid), []),
+            }
+        )
+
+    items = []
+    for iid, item in item_entries.items():
+        desc = join_desc(item.get("description"))
+        desc_s = convert_s(desc, t2s) if desc else None
+        items.append(
+            {
+                "id": str(iid),
+                "name": item.get("name") or f"Item #{iid}",
+                "nameS": None,
+                "en": item.get("name") or f"Item #{iid}",
+                "desc": desc,
+                "descS": desc_s,
+                "icon": item_map.get(str(iid)),
+                "image": item_map.get(str(iid)),
+                "slots": item.get("slots"),
+                "equipmentId": str(iid) if str(iid) in BR else None,
+                "holders": holders.get("items", {}).get(str(iid), []),
+            }
+        )
+
+    cards = []
+    for cid, card in BT.items():
+        item = card_entries.get(str(cid), {})
+        monster = BJ.get(card.get("monster"), {})
+        desc = join_desc(item.get("description"))
+        desc_s = convert_s(desc, t2s) if desc else None
+        name = item.get("name") or (monster.get("name") + " Card" if monster.get("name") else f"Card #{cid}")
+        cards.append(
+            {
+                "id": str(cid),
+                "name": name,
+                "nameS": None,
+                "en": name,
+                "desc": desc,
+                "descS": desc_s,
+                "monsterId": card.get("monster"),
+                "monsterName": monster.get("name"),
+                "compound": card.get("compound"),
+                "bonuses": card.get("bonuses", []),
+                "flags": flags_for(card, flags_def),
+                "image": (card_map.get(str(cid)) or {}).get("image"),
+                "thumb": (card_map.get(str(cid)) or {}).get("thumb"),
+                "holders": holders.get("cards", {}).get(str(cid), []),
+            }
+        )
+
+    stages_by_monster: dict[str, list[str]] = {}
+    stages_by_map: dict[str, list[str]] = {}
+    for sid, stage in CA.items():
+        stages_by_map.setdefault(stage.get("map"), []).append(sid)
+        seen = set()
+        for wave in stage.get("waves", []) or []:
+            for mid in wave.get("pool", []) or []:
+                if mid not in seen:
+                    seen.add(mid)
+                    stages_by_monster.setdefault(mid, []).append(sid)
+        for boss in stage.get("bosses", []) or []:
+            mid = boss.get("id")
+            if mid and mid not in seen:
+                seen.add(mid)
+                stages_by_monster.setdefault(mid, []).append(sid)
+
+    monsters = []
+    for mid, mon in BJ.items():
+        drops = CB.get(mid, []) or []
+        monsters.append(
+            {
+                "id": mid,
+                "name": mon.get("name") or mid,
+                "nameS": None,
+                "en": mon.get("name") or mid,
+                "level": mon.get("level"),
+                "hp": mon.get("hp"),
+                "speed": mon.get("speed"),
+                "damage": mon.get("damage"),
+                "exp": mon.get("exp"),
+                "radius": mon.get("radius"),
+                "flags": flags_for(mon, flags_def),
+                "cardId": str(EW[mid]) if mid in EW else None,
+                "dropIds": [str(d.get("id")) for d in drops],
+                "drops": drops,
+                "stageIds": stages_by_monster.get(mid, []),
+            }
+        )
+
+    stages = []
+    for sid, stage in CA.items():
+        monster_ids = []
+        for wave in stage.get("waves", []) or []:
+            for mid in wave.get("pool", []) or []:
+                if mid not in monster_ids:
+                    monster_ids.append(mid)
+        for boss in stage.get("bosses", []) or []:
+            mid = boss.get("id")
+            if mid and mid not in monster_ids:
+                monster_ids.append(mid)
+        stages.append(
+            {
+                "id": sid,
+                "name": sid,
+                "nameS": None,
+                "en": sid.replace("_", " ").title(),
+                "map": stage.get("map"),
+                "mapName": CD.get(stage.get("map")),
+                "chapter": stage.get("chapter"),
+                "bgm": stage.get("bgm"),
+                "runLength": stage.get("runLength"),
+                "jobCap": stage.get("jobCap"),
+                "jobExp": stage.get("jobExp"),
+                "mobExpBy": stage.get("mobExpBy"),
+                "mobHp": stage.get("mobHp"),
+                "mobDmg": stage.get("mobDmg"),
+                "bossHp": stage.get("bossHp"),
+                "flags": flags_for(stage, flags_def),
+                "waves": stage.get("waves", []),
+                "bosses": stage.get("bosses", []),
+                "monsterIds": monster_ids,
+                "mapImage": map_map.get(stage.get("map")),
+            }
+        )
+
+    maps = []
+    for map_id in map_entries:
+        stages_here = stages_by_map.get(map_id, [])
+        maps.append(
+            {
+                "id": map_id,
+                "name": CD.get(map_id) or map_id,
+                "nameS": None,
+                "en": map_id,
+                "image": map_map.get(map_id),
+                "stageIds": stages_here,
+                "mapPath": map_entries.get(map_id),
+            }
+        )
+
+    pets = []
+    for pet in parse_pets(main_js):
+        pid = pet["id"]
+        mon = BJ.get(pid, {})
+        egg = item_entries.get(str(pet.get("egg"))) if pet.get("egg") is not None else None
+        name = mon.get("name") or pid.replace("_", " ").title()
+        pets.append(
+            {
+                "id": pid,
+                "name": name,
+                "nameS": None,
+                "en": name,
+                "desc": None,
+                "descS": None,
+                "icon": item_map.get(str(pet.get("egg"))) if pet.get("egg") is not None else None,
+                "monsterId": pid if pid in BJ else None,
+                "eggId": str(pet.get("egg")) if pet.get("egg") is not None else None,
+                "accId": str(pet.get("acc")) if pet.get("acc") is not None else None,
+                "from": pet.get("from"),
+                "bonusesRaw": pet.get("bonusesRaw"),
+                "eggName": egg.get("name") if egg else None,
+                "holders": holders.get("pets", {}).get(pid, []),
+            }
+        )
+
+    return {
+        "jobs": jobs, "skills": skills, "talents": talents, "equipment": equipment,
+        "items": items, "cards": cards, "monsters": monsters, "stages": stages,
+        "maps": maps, "pets": pets,
+    }
+
+
+def build_index(records, t2s):
+    index = []
+    for cat, rows in records.items():
+        for row in rows:
+            name = row.get("name") or row.get("id")
+            name_s = row.get("nameS")
+            en = row.get("en")
+            subs = []
+            for key in ("slot", "compound", "kind", "type", "jobId", "branchName", "monsterName", "mapName", "chapter"):
+                val = row.get(key)
+                if isinstance(val, str) and val and val not in subs:
+                    subs.append(val)
+            if row.get("flags"):
+                subs.extend(row["flags"])
+            if cat == "stages" and row.get("mapName"):
+                subs.append(str(row["mapName"]))
+            search_parts = [str(row.get("id", "")), name or "", name_s or "", en or "", " ".join(subs)]
+            desc = row.get("desc") or ""
+            if desc:
+                search_parts.append(desc[:240])
+            entry = {
+                "cat": cat,
+                "id": str(row.get("id")),
+                "name": name,
+                "nameS": name_s,
+                "en": en,
+                "icon": row.get("icon"),
+                "image": row.get("thumb") or row.get("image"),
+                "sub": " · ".join(subs[:4]),
+                "search": " ".join(search_parts).lower(),
+            }
+            if row.get("holders"):
+                entry["holders"] = row["holders"]
+            index.append(entry)
+    return index
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh-assets", action="store_true", help="re-download all images even if cached")
+    parser.add_argument("--max-workers", type=int, default=16)
+    args = parser.parse_args()
+
+    WIKI_DIR.mkdir(parents=True, exist_ok=True)
+    tables, main_js, t2s, manifest, source_meta = load_bundle_tables()
+    icon_map, item_map, card_map, map_map, failures = download_assets(
+        manifest, WIKI_DIR, args.refresh_assets, args.max_workers
+    )
+    records = build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map)
+
+    wiki_readme = {
+        "schemaVersion": 1,
+        "source": {
+            "base": OFFICIAL,
+            "assetsBase": ASSET_BASE,
+            "version": source_meta.get("version", ""),
+            "main": source_meta.get("mainUrl"),
+            "soul": source_meta.get("soulUrl"),
+            "public": True,
+        },
+        "notes": {
+            "zh": "数据由官方公开静态模块与资源清单抽取；官方字段缺失时保留英文并标注，不进行机器翻译。",
+            "en": "Extracted from official public static modules and the asset manifest. Missing official Chinese text stays English.",
+        },
+        "categories": {
+            "jobs": {"zh": "职业", "en": "Jobs"},
+            "skills": {"zh": "技能", "en": "Skills"},
+            "talents": {"zh": "天赋", "en": "Talents"},
+            "equipment": {"zh": "装备", "en": "Equipment"},
+            "items": {"zh": "道具", "en": "Items"},
+            "cards": {"zh": "卡片", "en": "Cards"},
+            "monsters": {"zh": "怪物", "en": "Monsters"},
+            "stages": {"zh": "关卡", "en": "Stages"},
+            "maps": {"zh": "地图", "en": "Maps"},
+            "pets": {"zh": "宠物", "en": "Pets"},
+        },
+        "counts": {cat: len(rows) for cat, rows in records.items()},
+    }
+
+    total = 0
+    for cat, rows in records.items():
+        write_json(
+            WIKI_DIR / f"{cat}.json",
+            {"schemaVersion": 1, "cat": cat, "count": len(rows), "items": rows},
+            compact=True,
+        )
+        total += len(rows)
+        print(f"{cat}: {len(rows)}", flush=True)
+
+    index = build_index(records, t2s)
+    write_json(WIKI_DIR / "index.json", {"schemaVersion": 1, "count": len(index), "items": index}, compact=True)
+    write_json(WIKI_DIR / "meta.json", wiki_readme, compact=False)
+    print(f"index: {len(index)} entries; total records: {total}", flush=True)
+    print(f"asset download failures: {len(failures)}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
