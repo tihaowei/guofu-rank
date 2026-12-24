@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RO-Guofu · 实时榜单</title>
+  <meta name="description" content="RO-Guofu 实时榜单：按分类与职业查看 GUOFU 服务器前 30 名。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="build-version" content="__BUILD_VERSION__">
+  <link rel="icon" href="./favicon.svg?v=__BUILD_VERSION__" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=__BUILD_VERSION__">
+</head>
+<body>
+  <a class="skip-link" href="#rankPanel" id="skipLink"></a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" id="brandLink" aria-label="RO-Guofu">
+        <svg class="brand-mark" viewBox="0 0 22 22" aria-hidden="true" focusable="false">
+          <rect x="2" y="13" width="4.5" height="7" rx="1.2" fill="currentColor"></rect>
+          <rect x="8.75" y="9" width="4.5" height="11" rx="1.2" fill="currentColor"></rect>
+          <rect x="15.5" y="4" width="4.5" height="16" rx="1.2" fill="var(--accent)"></rect>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name" id="brandName"></span>
+          <span class="brand-sub" id="brandSub"></span>
+        </span>
+      </a>
+
+      <div class="header-controls">
+        <div class="lang-switch" role="group" id="langGroup">
+          <button type="button" class="lang-btn" data-lang="zh-Hans" id="langHans">
+            <span class="lang-full" id="langHansFull"></span>
+            <span class="lang-short" id="langHansShort" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="lang-btn" data-lang="zh-Hant" id="langHant">
+            <span class="lang-full" id="langHantFull"></span>
+            <span class="lang-short" id="langHantShort" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <label class="theme-field" for="themeSelect">
+          <span class="sr-only" id="themeLabel"></span>
+          <span class="select-control">
+            <select id="themeSelect"></select>
+            <svg class="select-chevron" viewBox="0 0 12 8" aria-hidden="true" focusable="false">
+              <path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <section class="hero" aria-labelledby="heroTitle">
+      <p class="eyebrow">
+        <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+        <span id="heroEyebrow"></span>
+      </p>
+      <h1 id="heroTitle"></h1>
+      <p class="lede" id="heroLede"></p>
+
+      <div class="meta-bar" role="group" aria-labelledby="heroTitle">
+        <div class="meta-item">
+          <span class="meta-label" id="metaTimeLabel"></span>
+          <time class="meta-time" id="dataTime"></time>
+        </div>
+        <div class="meta-item">
+          <span class="freshness" id="freshnessText"></span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-total" id="totalText"></span>
+        </div>
+        <button type="button" class="refresh-btn" id="refreshBtn">
+          <svg class="refresh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span id="refreshLabel"></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="board" aria-labelledby="boardHeading">
+      <h2 class="sr-only" id="boardHeading"></h2>
+
+      <div class="board-head">
+        <div class="cat-tabs" role="tablist" id="catTabs"></div>
+        <div class="controls-row">
+          <label class="job-field" for="jobSelect">
+            <span class="sr-only" id="jobLabel"></span>
+            <span class="select-control">
+              <select id="jobSelect" class="job-select"></select>
+              <svg class="select-chevron" viewBox="0 0 12 8" aria-hidden="true" focusable="false">
+                <path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+          </label>
+          <p class="cat-desc" id="catDesc"></p>
+        </div>
+      </div>
+
+      <div id="rankPanel" role="tabpanel" aria-labelledby="tab-power" tabindex="-1">
+        <div class="notice" id="notice" role="status" hidden></div>
+
+        <div class="table-wrap">
+          <table id="rankTable">
+            <caption class="sr-only" id="tableCaption"></caption>
+            <thead>
+              <tr>
+                <th scope="col" class="c-rank" id="thRank"></th>
+                <th scope="col" class="c-player" id="thPlayer"></th>
+                <th scope="col" class="c-job" id="thJob"></th>
+                <th scope="col" class="c-value" id="thValue"></th>
+                <th scope="col" class="c-extra" id="thExtra"></th>
+              </tr>
+            </thead>
+            <tbody id="rankBody"></tbody>
+          </table>
+          <div class="state" id="statePanel" hidden></div>
+        </div>
+
+        <div class="board-foot">
+          <span id="capNote"></span>
+          <span id="shownNote"></span>
+        </div>
+      </div>
+    </section>
+
+    <p class="sr-only" id="liveRegion" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span id="footerSource"></span>
+      <span class="build" id="buildVersion"></span>
+    </div>
+  </footer>
+
+  <script src="./config.js?v=__BUILD_VERSION__"></script>
+  <script type="module" src="./app.js?v=__BUILD_VERSION__"></script>
+</body>
+</html>

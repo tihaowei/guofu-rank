@@ -1,0 +1,16 @@
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Total Upload: 7.93 KiB / gzip: 2.65 KiB
+Your Worker has access to the following bindings:
+Binding                                                                Resource                  
+env.UPSTREAM_BASE ("http://45.207.215.237:3002")                       Environment Variable      
+env.ALLOWED_ORIGINS ("https://tihaowei.github.io,http://loc...")       Environment Variable      
+env.CACHE_TTL ("15")                                                   Environment Variable      
+env.FETCH_TIMEOUT_MS ("5000")                                          Environment Variable      
+env.RATE_LIMIT_MAX ("60")                                              Environment Variable      
+
+Uploaded ro-guofu-relay (1.71 sec)
+Deployed ro-guofu-relay triggers (0.87 sec)
+  https://ro-guofu-relay.tihaowei.workers.dev
+Current Version ID: e7f7adaa-0257-4f8d-8eb1-9e3cbd63ffe3
