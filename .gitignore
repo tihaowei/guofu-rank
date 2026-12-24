@@ -6,3 +6,7 @@ __pycache__/
 dist/
 relay_pages_dist/
 .agents/
+# 真实玩家抓取结果含个人信息，只保存在本地；仓库只提交假名样例 docs/samples/ws-profile-sample.json
+docs/samples/ws-capture-*/
+captures/
+

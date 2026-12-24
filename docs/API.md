@@ -42,39 +42,35 @@
 ### 1.1 玩家详情 `GET /api/inspect?name=...`
 
 - 字段结构来自 GUOFU 官方前端 bundle 的 `RO_RKI_OPEN` / `RO_RKI_SHOW` 渲染链路（`RO_RKI_OPEN` 请求 `GET /api/inspect?name=...`，主包要求响应含 `{name, look, p}` 才渲染详情）。
-- 匿名实测（2026-12-24）：上游返回 `200 {"ok":true}`；完整资料需要官方站点登录 session。站点与中继**不**携带、不保存、不转发任何 session/Cookie/Authorization，因此生产匿名访问可能只得到该空态。
-- 完整响应形状（具体值随玩家、可选字段可缺省）：
+- 2026-12-24 实测：上游没有注册 `/api/inspect` HTTP 路由（未注册的 `/api/*` 一律返回 `200 {"ok":true}`），匿名与带测试账号 session 请求结果相同。官方主城 WebSocket 服务端广播的 `{"t":"profile","id","name","look","p"}` 帧含有实际完整资料，字段实测与采集方法见 [ws-profile-capture.md](ws-profile-capture.md) 与脱敏样例 [samples/ws-profile-sample.json](samples/ws-profile-sample.json)。站点与中继**不**携带、不保存、不转发任何 session/Cookie/Authorization，因此生产匿名访问只会得到 `{"ok":true}` 空态。
+- 完整响应形状（实际抓取值，可选字段随玩家/装备缺省）：
 
 ```json
 {
   "ok": true,
   "name": "玩家名",
   "look": {
-    "gender": "m", "hair": 1, "hairColor": 2, "cloth": 3,
-    "job": "swordsman", "promotion": null
+    "job": "thief", "promotion": "guillotine_cross", "jl": "thief", "cid": "role-id",
+    "gender": "m", "hair": 1, "hairColor": 16, "cloth": 1,
+    "equip": { "headTop": 5136, "headMid": 5244, "headLow": 5811, "weapon": 13002, "offhand": 13002, "glow": "f" },
+    "pet": "seeker"
   },
   "p": {
-    "level": 99, "jobLevel": 70, "gs": 12345, "reb": 3,
-    "createdAt": "2025-01-01", "exp": 100, "jobExp": 200,
-    "spec": "rune", "specs": { "rune": 3 }, "jobLvOf": { "rune": 70 },
-    "talents": { "1001": 3 },
-    "stats": { "str": 99, "agi": 88 },
+    "level": 61, "jobLevel": 70, "gs": 10841,
+    "stats": { "str": 99, "agi": 99, "vit": 1, "int": 1, "dex": 1, "luk": 76 },
+    "talents": { "thief.1.double_attack": 5, "assassin.2.p0": 5 },
     "gear": [
-      { "slot": "weapon", "itemId": 1501, "cards": [4001], "refine": 7,
-        "quality": 3, "star": 2, "affixes": ["x"], "ilvl": 100, "tier": 1 }
+      { "slot": "weapon", "itemId": 13002, "cards": [8004147, 8004407], "refine": 7, "star": 3,
+        "quality": 4, "affixes": [{ "stat": "str", "value": 10 }, { "stat": "skill", "value": 0.15, "skill": "volcano" }],
+        "ilvl": 10, "tier": 10 }
     ],
-    "record": {
-      "bestLevel": 10, "bestTime": 300, "bestKills": 50,
-      "totalKills": 500, "runs": 9, "wins": 4, "mvpsDefeated": [1]
-    },
-    "pet": { "id": 1001, "acc": 0 },
-    "cos": { "head_top": 2001, "head_mid": 0, "head_low": 0 }
+    "record": { "stage": 25, "bestLevel": 653, "wins": 1133, "runs": 1455, "totalKills": 208741097, "mvps": 34 }
   }
 }
 ```
 
 - 中继响应形状接受两类：完整详情（`name` 非空字符串 + `look` 对象 + `p` 对象）；或最小空态 `{"ok":true}` 且不带 `name`/`look`/`p`。其余视为 `upstream_invalid_shape`。
-- 站点只按字段原样展示：`p.stats`、`talents`、`specs`、`jobLvOf`、`gear[].cards/affixes` 等 map/数组按 key/value 遍历；不套用旧 RORank 的公式或百科。缺失字段显示“官方未返回”，未知字段收进只读详情区。
+- 站点只按字段原样展示：`look`、`p.stats`、`talents`、`gear[].cards/affixes`、`record` 等 map/数组按 key/value 遍历，`look.pet` 等字符串直接显示；不套用旧 RORank 的公式或百科，服务端未来新增的未知字段由只读通用兜底展示。缺失字段显示“官方未返回”。
 - 官方未返回、404、429、502、超时、非法 JSON/形状均由中继映射为下表错误，不把上游原文或堆栈透传给浏览器。
 
 ## 2. 浏览器 → 中继

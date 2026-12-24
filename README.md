@@ -28,7 +28,7 @@ src/              静态站源文件（index.html / styles.css / app.js / i18n.j
 dist/             构建产物（不手改；由 scripts/build_pages.py 生成）
 worker/           Cloudflare Worker 只读中继（src/index.js、wrangler.toml、test/worker.test.mjs）
 scripts/          构建、QA、本地开发中继
-docs/             API 契约、历史模型设计、交接文档
+docs/             API 契约、历史模型设计、WS 资料抓取记录、脱敏样例与交接文档
 PRODUCT.md        产品定位与范围
 DESIGN.md         设计方向、tokens、组件规则
 ```
@@ -104,6 +104,7 @@ Cloudflare 无法 fetch 纯 IP 字面量（返回 403 `error code: 1003`），�
 python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.py scripts/qa_browser.py
 node --check worker/src/index.js
 node --check scripts/dev_relay.mjs
+node --check scripts/capture_ws_profiles.mjs
 node worker/test/worker.test.mjs
 Get-Content -Raw src\app.js | node --input-type=module --check
 Get-Content -Raw src\i18n.js | node --input-type=module --check
@@ -137,7 +138,19 @@ python scripts/qa_browser.py --node <node.exe 路径>
 
 玩家详情使用与榜单相同的只读中转：`GET /api/inspect?name=<URL 编码玩家名>`。中继只校验 `name`（1–128 字符、非空白、无控制字符）、按该玩家做约 15 秒短缓存，并把上游的 `{ok:true}` 空态、404、429、502、超时、非法 JSON/形状映射为稳定错误码；不接受写方法，不接收或转发任何 Cookie / Authorization。
 
-上游当前匿名返回 `200 {"ok":true}`，完整资料需要临时 GUOFU 登录 session，而 session 只允许在验收时临时使用，绝不写入仓库、构建产物或生产环境。本地完整详情验收使用 `scripts/qa_browser.py` 中注入的 mock fixture；生产匿名访问时若上游仍要求登录，抽屉如实显示“官方未返回详情”。
+上游当前没有注册 `/api/inspect` HTTP 路由（未注册的 `/api/*` 一律返回 `200 {"ok":true}`），带测试账号 session 请求也相同；官方前端主包要求 `{name, look, p}` 才显示详情，因此生产站匿名访问时抽屉如实显示“官方未返回详情”。本地完整详情验收使用 `scripts/qa_browser.py` 中注入的 mock fixture；任何 GUOFU session / Cookie / 密码都不进入站点、构建产物或仓库。
+
+## 玩家资料采集（主城 WS 广播）
+
+官方“查看玩家”菜单通过主城 WebSocket 发 `{"t":"inspect","id":...}`，实测服务端只对聊天/队友等关系返回资料，对榜单上的陌生玩家不回包；但同一大厅的客户端会收到服务端广播的完整资料帧 `{"t":"profile","id","name","look","p"}`（`p` 即官方详情结构）。`scripts/capture_ws_profiles.mjs` 因此只登录长期测试账号、进入大厅并被动监听 Top30 玩家的 profile 广播，不发送 inspect，也不做加好友、聊天、组队、交易或移动操作。
+
+```powershell
+$env:RO_NAME='<测试账号>'; $env:RO_PASS='<密码>'
+node scripts/capture_ws_profiles.mjs                 # 默认最长 900 秒，抓满 Top30 提前退出
+node scripts/capture_ws_profiles.mjs captures\run1   # 指定输出目录
+```
+
+可选环境变量：`RO_CHAR_NAME`（默认 `tihao11`）、`RO_CHAR_LOOK`（JSON 外观）、`RO_CAPTURE_SECONDS`、`RO_STOP_WHEN_COMPLETE`、`RO_PROGRESS_MS`。输出 `capture.json` 含榜单快照、覆盖/缺失与原始 profile 帧；真实抓取含玩家昵称和角色 id，默认输出目录 `docs/samples/ws-capture-*/` 已加入 `.gitignore`，不要提交。字段结构、方法、限制与 2026-12-24 实测覆盖率见 [docs/ws-profile-capture.md](docs/ws-profile-capture.md)，脱敏后的完整字段样例见 [docs/samples/ws-profile-sample.json](docs/samples/ws-profile-sample.json)。
 
 ## 数据与历史边界
 

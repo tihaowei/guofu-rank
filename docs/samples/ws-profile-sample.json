@@ -1,0 +1,464 @@
+{
+  "说明": "本文件由真实主城 WebSocket profile 帧脱敏生成：玩家名、id、角色 cid、名次战力已替换为假值，其余字段与取值结构保留自真实抓包（职业/装备/数值均为游戏公开数据）。",
+  "来源": "GUOFU 主城大厅 WebSocket 服务端广播 {\"t\":\"profile\",\"id\",\"name\",\"look\",\"p\"}；抓取方式见 docs/ws-profile-capture.md",
+  "与 HTTP /api/inspect 的关系": "官方前端详情读取 {ok:true, name, look, p}；把下面的 wsProfileFrame 取 {name, look, p} 并加 {\"ok\":true} 即等价于官方 /api/inspect 成功响应。",
+  "capturedCoverageAtSampleTime": {
+    "captured": 27,
+    "top30": 30,
+    "missingCount": 3
+  },
+  "wsProfileFrame": {
+    "t": "profile",
+    "id": 1000006,
+    "p": {
+      "level": 62,
+      "jobLevel": 70,
+      "stats": {
+        "str": 99,
+        "agi": 99,
+        "vit": 1,
+        "int": 1,
+        "dex": 1,
+        "luk": 76
+      },
+      "talents": {
+        "thief.1.double_attack": 5,
+        "thief.1.dagger": 5,
+        "thief.1.quick_hands": 5,
+        "thief.1.strip": 3,
+        "thief.1.raid": 1,
+        "thief.2.stealth": 5,
+        "thief.2.breath": 2,
+        "thief.2.opportunist": 3,
+        "thief.2.backslide": 3,
+        "thief.2.tough": 3,
+        "thief.2.step_dur": 5,
+        "thief.2.step_cd": 2,
+        "thief.2.instinct": 3,
+        "thief.2.dimension_door": 3,
+        "thief.2.ambush": 1,
+        "thief.2.cloaking": 1,
+        "assassin.2.s1": 1,
+        "assassin.2.p0": 5,
+        "assassin.2.s1a1": 3,
+        "assassin.2.p1": 5,
+        "assassin.2.p2": 5,
+        "assassin.2.s2": 1,
+        "assassin.2.s1a2": 3,
+        "assassin.2.s2a1": 2,
+        "assassin.2.p3": 5,
+        "assassin.2.p4": 5,
+        "assassin.2.s2a2": 3,
+        "assassin.2.s1a3": 1,
+        "assassin.2.p5": 5,
+        "assassin.2.s2a3": 3,
+        "assassin.2.p6": 1,
+        "assassin.2.s1af": 1,
+        "assassin.2.s2af": 1,
+        "guillotine_cross.0.s1": 1,
+        "guillotine_cross.0.p0": 5,
+        "guillotine_cross.0.s1b1": 3,
+        "guillotine_cross.0.p1": 5,
+        "guillotine_cross.0.p2": 5,
+        "guillotine_cross.0.s1b2": 3,
+        "guillotine_cross.0.s2": 1,
+        "guillotine_cross.0.s2a1": 2,
+        "guillotine_cross.0.p3": 5,
+        "guillotine_cross.0.p4": 5,
+        "guillotine_cross.0.s2a2": 3,
+        "guillotine_cross.0.s2a3": 3,
+        "guillotine_cross.0.p5": 5,
+        "guillotine_cross.0.s2a4": 3,
+        "guillotine_cross.0.p7": 5,
+        "guillotine_cross.0.s2af": 1,
+        "guillotine_cross.0.s1bf": 1,
+        "guillotine_cross.0.p8": 5,
+        "guillotine_cross.0.p6": 4,
+        "guillotine_cross.0.s1b3": 3,
+        "guillotine_cross.0.s1b4": 2
+      },
+      "gear": [
+        {
+          "slot": "head_top",
+          "itemId": 2256,
+          "cards": [
+            4365,
+            7004403
+          ],
+          "quality": 4,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "dex",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "spd",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.18,
+              "skill": "cross_ripper_slasher"
+            }
+          ],
+          "ilvl": 60,
+          "tier": 8
+        },
+        {
+          "slot": "head_mid",
+          "itemId": 5421,
+          "cards": [
+            5004374,
+            7004372
+          ],
+          "quality": 4,
+          "refine": 0,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "luk",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "flee",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.17,
+              "skill": "poison_smoke"
+            }
+          ],
+          "ilvl": 99,
+          "tier": 8
+        },
+        {
+          "slot": "head_low",
+          "itemId": 2270,
+          "cards": [
+            5004372,
+            5004372
+          ],
+          "quality": 4,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "vit",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "flee",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.19,
+              "skill": "grimtooth"
+            }
+          ],
+          "ilvl": 70,
+          "tier": 8
+        },
+        {
+          "slot": "armor",
+          "itemId": 2327,
+          "cards": [
+            5004485,
+            5004485
+          ],
+          "quality": 4,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "vit",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "flee",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.2,
+              "skill": "sonic_blow"
+            }
+          ],
+          "ilvl": 25,
+          "tier": 8
+        },
+        {
+          "slot": "weapon",
+          "itemId": 13002,
+          "cards": [
+            8004147,
+            8004407,
+            8004263,
+            8004399
+          ],
+          "quality": 4,
+          "refine": 7,
+          "affixes": [
+            {
+              "stat": "agi",
+              "value": 10
+            },
+            {
+              "stat": "vit",
+              "value": 10
+            },
+            {
+              "stat": "cd",
+              "value": 0.1
+            },
+            {
+              "stat": "hp",
+              "value": 50
+            },
+            {
+              "stat": "skill",
+              "value": 0.15,
+              "skill": "volcano"
+            }
+          ],
+          "ilvl": 10,
+          "tier": 10
+        },
+        {
+          "slot": "shield",
+          "itemId": 13002,
+          "cards": [
+            7004147,
+            7004147,
+            7004147,
+            5004993
+          ],
+          "quality": 4,
+          "refine": 7,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 10
+            },
+            {
+              "stat": "int",
+              "value": 10
+            },
+            {
+              "stat": "area",
+              "value": 0.1
+            },
+            {
+              "stat": "armor",
+              "value": 4
+            },
+            {
+              "stat": "skill",
+              "value": 0.14,
+              "skill": "warg_strike"
+            }
+          ],
+          "ilvl": 10,
+          "tier": 10
+        },
+        {
+          "slot": "garment",
+          "itemId": 2554,
+          "cards": [
+            5004174,
+            5004174
+          ],
+          "quality": 4,
+          "refine": 0,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "agi",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "flee",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.19,
+              "skill": "rolling_cutter"
+            }
+          ],
+          "ilvl": 99,
+          "tier": 8
+        },
+        {
+          "slot": "shoes",
+          "itemId": 2432,
+          "cards": [
+            7004123,
+            5004992
+          ],
+          "quality": 4,
+          "refine": 0,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "luk",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "flee",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.18,
+              "skill": "cross_ripper_slasher"
+            }
+          ],
+          "ilvl": 99,
+          "tier": 8
+        },
+        {
+          "slot": "acc1",
+          "itemId": 2654,
+          "cards": [
+            9004144,
+            7004144
+          ],
+          "quality": 4,
+          "refine": 0,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "vit",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "flee",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.2,
+              "skill": "rolling_cutter"
+            }
+          ],
+          "ilvl": 99,
+          "tier": 8
+        },
+        {
+          "slot": "acc2",
+          "itemId": 2654,
+          "cards": [
+            8004430,
+            8004430
+          ],
+          "quality": 4,
+          "refine": 0,
+          "affixes": [
+            {
+              "stat": "str",
+              "value": 8
+            },
+            {
+              "stat": "vit",
+              "value": 8
+            },
+            {
+              "stat": "cd",
+              "value": 0.08
+            },
+            {
+              "stat": "flee",
+              "value": 0.08
+            },
+            {
+              "stat": "skill",
+              "value": 0.14,
+              "skill": "grimtooth"
+            }
+          ],
+          "ilvl": 99,
+          "tier": 8
+        }
+      ],
+      "record": {
+        "stage": 25,
+        "bestLevel": 653,
+        "wins": 1135,
+        "runs": 1457,
+        "totalKills": 209078495,
+        "mvps": 34
+      },
+      "gs": 10841
+    },
+    "name": "示例玩家",
+    "look": {
+      "job": "thief",
+      "promotion": "guillotine_cross",
+      "jl": "thief",
+      "cid": "demo000000000000",
+      "gender": "m",
+      "hair": 1,
+      "hairColor": 16,
+      "cloth": 1,
+      "equip": {
+        "headTop": 5136,
+        "headMid": 5244,
+        "headLow": 5811,
+        "weapon": 13002,
+        "offhand": 13002,
+        "glow": "f"
+      },
+      "pet": "seeker"
+    }
+  }
+}
