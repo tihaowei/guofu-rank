@@ -1260,6 +1260,22 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
         await page.keyboard.press("Escape")
         await wait_drawer_closed(page)
 
+        await page.goto(
+            with_query(page_url, "cat=onlineD&job=mage&player=测试玩家1&tab=gear&slot=armor"),
+            wait_until="domcontentloaded",
+        )
+        await wait_success(page, 30)
+        await wait_drawer_ready(page)
+        await page.wait_for_timeout(200)
+        check("drawer.deeplink_honors_tab_and_slot",
+              await page.get_attribute("#drawer-tab-gear", "aria-selected") == "true"
+              and await page.locator("#drawer-page-gear.is-active").count() == 1
+              and await page.locator("#drawerBody .gear-slot[data-gear-slot='armor'].is-selected").count() == 1
+              and await page.locator("#drawerBody .gear-slot.is-selected").count() == 1,
+              f"url={page.url}")
+        await page.keyboard.press("Escape")
+        await wait_drawer_closed(page)
+
         calls_before = len(mock.inspect_calls)
         await page.goto(with_query(page_url, "cat=power&job=all&player=不存在的玩家"), wait_until="domcontentloaded")
         await wait_success(page, 30)

@@ -2547,7 +2547,7 @@ function renderDrawer() {
     D.drawerTabsWrap.hidden = !full;
     D.drawerTabsWrap.style.display = full ? '' : 'none';
   }
-  if (!DRAWER_TABS.includes(d.tab) || !full) d.tab = 'overview';
+  if (!DRAWER_TABS.includes(d.tab)) d.tab = 'overview';
 
   const activeBefore = document.activeElement;
   const focusWasInBody = Boolean(activeBefore && D.drawerBody.contains(activeBefore));

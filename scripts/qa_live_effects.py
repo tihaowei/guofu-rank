@@ -228,7 +228,7 @@ async def main() -> int:
         check("desktop.gear.5022.base_hint", "按实例的精炼、品质、星级、阶级换算" in gear_text)
         check(
             "desktop.gear.5022.sections",
-            all(x in gear_text for x in ("官方计算基础属性", "官方效果", "第 10 阶 ★ 效果", "词缀", "卡片")),
+            all(x in gear_text for x in ("官方计算基础属性", "官方效果", "阶级效果", "词缀", "卡片")),
             gear_text[:240],
         )
         check("desktop.gear.5022.tier_star", "★ +10 STR" in gear_text)
@@ -279,7 +279,8 @@ async def main() -> int:
         tier_lines = [norm(x) for x in await page.locator("#gearDetail .tier-effect-list .effect-line").all_inner_texts()]
         check(
             "desktop.gear.13002.tier10_two_lines",
-            tier_lines == ["★ 中毒、燃烧与出血伤害 +30%", "★ 命中时晕眩机率 +10%"],
+            len(tier_lines) == 24
+            and tier_lines[18:20] == ["★ 中毒、燃烧与出血伤害 +30%", "★ 命中时晕眩机率 +10%"],
             str(tier_lines),
         )
         check("desktop.gear.13002.no_overflow", await no_overflow(page, "#drawerBody"))

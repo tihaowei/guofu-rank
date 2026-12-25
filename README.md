@@ -9,7 +9,7 @@
 - 站点：https://tihaowei.github.io/guofu-rank/
 - 只读中转：https://guofu-rank-relay.pages.dev
 - 仓库：https://github.com/tihaowei/guofu-rank （`main` 源码与文档，`gh-pages` 发布产物）
-- 当前生产版本：`00fbd8a800`（2026-12-25 全站严格审查与重设计，gh-pages `ea765f5a58`，验收见 `docs/qa/acceptance-2026-12-25-redesign.md`；上一轮 `f6448a518e`，2026-12-25 玩家详情与图鉴“官方效果 + 装备资料”完善，验收见 `docs/qa/acceptance-2026-12-25-effects.md`）
+- 当前生产版本：`c5fb720780`（2026-12-25 全站严格审查与重设计，gh-pages `0d9e5f01b6`，验收见 `docs/qa/acceptance-2026-12-25-redesign.md`；上一轮 `f6448a518e`，2026-12-25 玩家详情与图鉴“官方效果 + 装备资料”完善，验收见 `docs/qa/acceptance-2026-12-25-effects.md`）
 - 已发布快照：`data/profiles.json` 累计 27 名玩家（2026-12-24 本轮抓取 17/30；未取得 `#21 来打来打`、`asd`（旧榜 `#25` / 本轮 `#26`）、`#30 ETJUN`，仅有被动监听期间进入大厅广播资料的 Top30 玩家可被捕获）
 
 ## 本轮重设计（2026-12-25）
@@ -26,7 +26,7 @@
 - **搜索、筛选与位置恢复**：图鉴 `/` 或 `Cmd/Ctrl+K` 聚焦首页搜索框，`Esc` 在输入框中先清空、再按一次离开搜索框。图鉴分类/搜索词/排序写入 hash（`q`/`sort`），从详情返回列表恢复筛选与滚动位置；列表“加载更多”的已加载数量与滚动位置通过 history state + `sessionStorage` 恢复，刷新页面也能恢复会话内的列表位置。
 - **官方字段缺失口径**：官方未返回或官方数据缺失统一用次级灰字占位，不推测、不补值；简体官方文本缺失回退繁体，再缺则保留官方原文/原始 ID 并标注。官方效果、阶级效果、词缀、卡片全部用 `textContent` 渲染。
 - **官方公式与查表**：`data/wiki/gear-lookup.json` 升级为 schemaVersion 3，携带官方静态效果、12 阶效果与 `wtypeName/wtypeNameS`。玩家装备基础属性按官方客户端公式计算（细节见下文与 `docs/API.md`）；卡片先按原始变体卡号查表、再按 `%10000` 基础卡号兜底；词缀按官方格式模板输出。`cardSlots` 保留在原始 JSON 与官方字段折叠区，不在主界面占一行：官方效果与合成部位已能完整回答“这张卡能插哪、产生什么效果”，重复列出历史卡槽字段会制造第二套口径。
-- **质检基线**：本地开发构建 `qa_browser.py` 178 项全过、`qa_wiki_browser.py` 250 项全过、`qa_site.py` 生产模式 68 项全过（`--dev` 下仅 relay 本地配置断言 1 项预期差异）、Worker 单测 24 项全过；线上重设计验收日志与截图见 `docs/qa/live-redesign-*`。
+- **质检基线**：本地生产构建 `qa_browser.py --skip-live` 152 项全过、`qa_wiki_browser.py` 250 项全过、`qa_site.py` 生产模式 68 项全过（`--dev` 下仅 relay 本地配置断言 1 项预期差异）、Worker 单测 24 项全过；线上验收 `qa_live_effects.py` 80 项全过，日志与截图见 `docs/qa/live-redesign-*` 与 `docs/qa/live-effects-*.png`。
 
 ## 范围
 
@@ -154,7 +154,7 @@ python scripts/qa_browser.py --node <node.exe 路径>
 python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000
 ```
 
-当前本地验收：榜单/详情浏览器 178 项（真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、无自动轮询、XSS 文本渲染、加载/刷新失败恢复、429/超时、玩家详情抽屉分段导航、深链 tab/slot 历史/焦点恢复/复制链接、未知玩家页内空态、装备官方计算基础属性/词缀/阶级 ★ 效果/卡片官方效果/图鉴链接、天赋分组与未知回退、mock 完整字段与 `{ok:true}`/404/429/502/超时/非法响应、快照优先与回退）；图鉴浏览器专项 250 项（10 类列表与详情、跨类关联、搜索/深链/原始字段、键盘与焦点、简繁与深浅色、390×844 无溢出、无 404/error/外部请求，并校验装备命名基础属性/官方说明/静态效果/12 阶阶级效果、卡片官方效果与合成部位中文、本服聚合、数据时间与刷新、`/` 与 `Ctrl/Cmd+K` 快捷键、筛选写 URL 与返回恢复、加载更多后的滚动恢复、分区刷新保留状态）；静态站点检查生产 68 项全过（`--dev --allow-local` 下 1 项 relay 配置断言预期差异）、Worker 单测 24 项、本地中继契约 21 项（低限流 429 场景 22 项）。本轮生产构建日志见 `docs/qa/prod-build-redesign.log`，线上验收日志见 `docs/qa/live-redesign-browser.log`、线上截图见 `docs/qa/live-redesign-*.png`，完整记录见 `docs/qa/acceptance-2026-12-25-redesign.md`；上一轮见 `docs/qa/acceptance-2026-12-25-effects.md` 及更早记录。
+当前本地验收：榜单/详情浏览器生产 dist（`--skip-live`）152 项，此前 dev 完整基线 178 项（真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、无自动轮询、XSS 文本渲染、加载/刷新失败恢复、429/超时、玩家详情抽屉分段导航、深链 tab/slot 历史/焦点恢复/复制链接、未知玩家页内空态、装备官方计算基础属性/词缀/阶级 ★ 效果/卡片官方效果/图鉴链接、天赋分组与未知回退、mock 完整字段与 `{ok:true}`/404/429/502/超时/非法响应、快照优先与回退）；图鉴浏览器专项 250 项（10 类列表与详情、跨类关联、搜索/深链/原始字段、键盘与焦点、简繁与深浅色、390×844 无溢出、无 404/error/外部请求，并校验装备命名基础属性/官方说明/静态效果/12 阶阶级效果、卡片官方效果与合成部位中文、本服聚合、数据时间与刷新、`/` 与 `Ctrl/Cmd+K` 快捷键、筛选写 URL 与返回恢复、加载更多后的滚动恢复、分区刷新保留状态）；静态站点检查生产 68 项全过（`--dev --allow-local` 下 1 项 relay 配置断言预期差异）、Worker 单测 24 项、本地中继契约 21 项（低限流 429 场景 22 项）。本轮生产构建日志见 `docs/qa/prod-build-redesign.log`，线上验收日志见 `docs/qa/live-redesign-browser.log`、线上截图见 `docs/qa/live-redesign-*.png`，线上验收 80 项全过（`docs/qa/live-redesign-browser.log` + `live-effects-*.png`）；完整记录见 `docs/qa/acceptance-2026-12-25-redesign.md`；上一轮见 `docs/qa/acceptance-2026-12-25-effects.md` 及更早记录。
 
 中继使用 `caches.default` 做按玩家约 15 秒的短缓存，缓存是 Cloudflare 边缘节点本地的；连续请求偶尔落到不同 colo（`CF-Ray` 不同）时首次可能为 `MISS`，`scripts/qa_relay.py` 因此最多做 6 次探测，命中 `HIT` 且响应内容一致即通过。
 

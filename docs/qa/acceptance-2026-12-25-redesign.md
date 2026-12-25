@@ -2,14 +2,14 @@
 
 - 范围：`m01958` 全站严格审查 + P0/P1/P2 重设计；`m02024` 九个问题全部按推荐口径确认并实施。
 - 上游数据版本：`2026-12-23T13:54:56.687Z`（官方 wiki pack，`wiki-source-version` 不变）。
-- 生产构建：`version=00fbd8a800`，`builtAt=2026-12-25T05:02:44Z`，`relayBase=https://guofu-rank-relay.pages.dev`，`wikiFiles=3421`，`wikiBytes=28442353`。
-- gh-pages 发布：commit `ea765f5a58b902baf76dd2dd898b9e776f468131`，tree `04b1f97f0dbd0c88eebc54e6ea7917570d8c3831`（3433 blobs：dist 3432 文件 + 空 `.nojekyll`）；线上 `build.json` 已匹配 `version=00fbd8a800`；main：`[待回填]`。
+- 生产构建：`version=c5fb720780`，`builtAt=2026-12-25T05:20:34Z`，`relayBase=https://guofu-rank-relay.pages.dev`，`wikiFiles=3421`，`wikiBytes=28442353`，wiki 产物 SHA-256 `37d00fdad8ce4ead1aeedf3d72e5aad16a3d5bf0f821bed992b651da6ee8cceb`。
+- gh-pages 发布：commit `0d9e5f01b6ed95cac9b9eda50e266711e9000ae0`，tree `96ceccb1b59dd8fc7b7e0141683e3803912553be`（3433 blobs：dist 3432 文件 + 空 `.nojekyll`）；线上 `build.json` 已匹配 `version=c5fb720780`（Pages builtAt `2026-12-25T05:20:34Z`）。
 - 历史验收文档保留：`acceptance-2026-12-25-effects.md` 及更早记录不覆盖。
 
 ## 1. 需求与决策
 
 1. **一屏一主任务**：玩家详情按“总览 / 装备 / 卡牌 / 技能 / 天赋 / 宠物 / 原始数据”分段；图鉴列表与详情主信息先呈现，原始字段折叠。
-2. **统一表面**：浅色仅 `#f5f5f7`（页面底）/ `#ffffff`（内容面）/ `#fbfbfd`（次级面）；深色 `#000000` / `#1d1d1f` / `#f5f5f7`；仅 1px 浅灰分隔，取消堆叠卡片、胶囊标签与多余阴影。
+2. **统一表面**：浅色仅 `#f5f5f7`（页面底）/ `#ffffff`（内容面）/ `#fbfbfd`（次级面）；深色 `#000000` / `#1d1d1f` / `#151517`（CSS 实际令牌）；仅 1px 浅灰分隔，取消堆叠卡片、胶囊标签与多余阴影。
 3. **苹果蓝唯一强调色**：浅色 `#0071e3`、深色 `#2997ff`；绿色仅用于服务器状态点。
 4. **移动端**：390px 一行主任务；页头单行 sticky（品牌 / 榜单图鉴 / 筛选 / 更多）；筛选与“更多”底栏；语言、主题、刷新收进“更多”面板。
 5. **抽屉与深链**：`?player&tab&slot` 深链可复现视图；抽屉打开、分段切换、槽位切换写入历史；关闭/后退恢复焦点；`ESC` 关闭；未知玩家页内显示“未找到”；支持复制链接（含 clipboard fallback）。
@@ -26,11 +26,11 @@
 | 检查 | 命令 | 结果 | 日志 |
 | --- | --- | --- | --- |
 | 语法 | `python -m py_compile scripts/*.py` + `node --check src/app.js src/i18n.js src/wiki.js` | 全部通过 | 本文件 |
-| 生产构建 | `python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev` | `BUILD OK version=00fbd8a800`，wikiFiles=3421 | `docs/qa/prod-build-redesign.log` |
+| 生产构建 | `python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev` | `BUILD OK version=c5fb720780`，wikiFiles=3421 | `docs/qa/prod-build-redesign.log` |
 | 站点静态契约（生产 dist） | `python scripts/qa_site.py` | `QA_SITE CHECKS=68 FAILS=0` | `docs/qa/prod-qa-site-redesign.log` |
 | Worker | `node --test worker/test/worker.test.mjs` | `WORKER_TESTS PASS=24 FAIL=0` | `docs/qa/worker-test-redesign.log` |
 | 图鉴浏览器 | `python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000` | `WIKI_BROWSER CHECKS=250 FAILS=0` | `docs/qa/local-wiki-browser-redesign.log` |
-| 榜单/详情浏览器（生产 dist，本地服务，跳过依赖 dev relay 的 live 段） | `python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --node <node.exe> --skip-live` | `BROWSER_QA CHECKS=151 FAILS=0` | `docs/qa/local-browser-redesign.log` |
+| 榜单/详情浏览器（生产 dist，本地服务，跳过依赖 dev relay 的 live 段） | `python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --node <node.exe> --skip-live` | `BROWSER_QA CHECKS=152 FAILS=0`（含新增 `drawer.deeplink_honors_tab_and_slot` 回归） | `docs/qa/local-browser-redesign.log` |
 | 榜单/详情浏览器（dev 完整基线） | 本地 dev 静态 8000 + relay 8787，`python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --node <node.exe>` | `CHECKS=178 FAILS=0` | 交接基线 |
 | dev 站点契约 | `python scripts/qa_site.py --dev --allow-local` | 67/68，唯一失败为 `config.relay_transport`（dev relayBase 本地 vs 生产断言），生产模式通过 | 交接基线 |
 
@@ -43,11 +43,21 @@
 - 方式：GitHub REST API + `urllib`，token 由 `RORank/app/_load_token.py` 读取且不输出。
 - gh-pages：仅上传变更 blob；POST **完整显式文件树**（3421 wiki 文件 + 顶层 index/build/app/i18n/css/config 等 + 空 `.nojekyll`），GET 新 tree 校验完整路径与 SHA 后创建单父提交并 force 更新 `refs/heads/gh-pages`。
 - main：保留现有 main 文件，合入本轮 dist 之外的源码/文档/QA 更新，删除仅限本地已不存在的文件；同样完整显式树校验后提交。
-- 上线等待：轮询 `https://tihaowei.github.io/guofu-rank/build.json`，待 `version=00fbd8a800`。
+- 上线等待：轮询 `https://tihaowei.github.io/guofu-rank/build.json`，待 `version=c5fb720780`（实测约 21 秒，Pages builtAt `2026-12-25T05:20:34Z`）。
+- 发布说明：首次 gh-pages 发布 `00fbd8a800`（commit `ea765f5a58`）后，线上深链验收发现抽屉加载阶段把 `tab` 重置为总览；已修复 `src/app.js` 并在 `scripts/qa_browser.py` 增加 `drawer.deeplink_honors_tab_and_slot` 回归断言，随后以 `c5fb720780` 重新构建并发布（gh-pages `0d9e5f01b6`）。旧版本提交仅作历史，不再对外提供。
 
 ## 4. 线上验收
 
 - 线上 URL：`https://tihaowei.github.io/guofu-rank/`；生产 relay：`https://guofu-rank-relay.pages.dev`。
-- 结果：[待线上运行后回填]。
-- 线上日志与截图：`docs/qa/live-redesign-browser.log`、`docs/qa/live-redesign-*.png`（首页、图鉴 5022 元信息/本服聚合、移动端更多面板、玩家装备深链等）及 `docs/qa/live-effects-*.png`。
-- `scripts/qa_live_effects.py` 已按新 UI 文案、深链与移动端断言更新；记录 build.json version、首页/图鉴/玩家深链、gear-lookup schema 3、卡片 `5004372`、装备 `5022/13002`、真实玩家 `0o弑o0` 装备页、简繁、深色、移动端、无 pageerror。
+- `python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev`：`LIVE_EFFECTS CHECKS=80 FAILS=0 STATUS=PASS`；`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0`，实际请求主机仅 `guofu-rank-relay.pages.dev` 与 `tihaowei.github.io`。日志：`docs/qa/live-redesign-browser.log`。
+- 覆盖：`build.json` 版本与本地一致、`relayBase` 为生产中转、`gear-lookup.json` schemaVersion 3 与分区计数、卡片 `5004372` 繁体/简体官方效果、装备 `5022` 12 阶 `tierEffects` 与 `13002` 武器类型、真实玩家 `0o弑o0` 首页/装备/简繁深色/深链、图鉴装备与卡片在浅色/深色/简体/繁体/移动端 390×844 下无横溢、`cardSlots` 不占主界面、原始 `raw` 保留、本服使用聚合、数据时间与分区刷新、移动端“更多”面板。
+- 线上截图（`docs/qa/`）：
+  - 重设计：`live-redesign-deeplink.png`（真实玩家 `0o弑o0` 装备深链）、`live-redesign-mobile-more.png`（移动端“更多”面板）、`live-redesign-wiki-metabar-local-usage.png`（图鉴数据时间/本服聚合）。
+  - 官方资料：`live-effects-board-desktop.png`、`live-effects-board-hant-dark.png`、`live-effects-wiki-equipment-5022.png`、`live-effects-wiki-equipment-13002.png`、`live-effects-wiki-card-5004372.png`、`live-effects-wiki-hant-dark.png`、`live-effects-mobile-board.png`、`live-effects-mobile-equipment.png`、`live-effects-mobile-card.png`。
+- 线上验收通过后，main 以完整显式树更新文档、脚本、QA 日志与截图；发布提交与回填记录见第 5 节。
+
+## 5. 提交与回填记录
+
+- gh-pages：commit `0d9e5f01b6ed95cac9b9eda50e266711e9000ae0`，tree `96ceccb1b59dd8fc7b7e0141683e3803912553be`（3433 blobs，单父提交，force 更新 `refs/heads/gh-pages`）。
+- main 发布提交：`[待回填]`（完成后回填 commit 与 tree；随后以该记录再提交 main）。
+- `build.json` 版本：`c5fb720780`（线上与本地 `dist/build.json` 一致）。

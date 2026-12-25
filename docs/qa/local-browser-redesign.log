@@ -68,6 +68,7 @@
 [ok] drawer.focus_trapped_inside_dialog
 [ok] drawer.backdrop_closes_and_restores
 [ok] drawer.deeplink_opens_preserving_filters
+[ok] drawer.deeplink_honors_tab_and_slot
 [ok] drawer.unknown_deeplink_not_opened
 [ok] drawer.loading_state
 [ok] drawer.second_player_loaded
@@ -149,4 +150,4 @@
 [ok] drawer.head.320.dark
 [ok] real429.browser_statuses
 [ok] real429.retry_after_cors_exposed
-BROWSER_QA CHECKS=151 FAILS=0
+BROWSER_QA CHECKS=152 FAILS=0

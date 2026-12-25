@@ -1,11 +1,11 @@
 [gh-pages] reading existing branch
-  retry GET /repos/tihaowei/guofu-rank/git/trees/6239384472600774b8274237c608a21deb464baa?recursive=1 -> IncompleteRead(797474 bytes read, 63672 more expected) in 1s
-  retry GET /repos/tihaowei/guofu-rank/git/trees/6239384472600774b8274237c608a21deb464baa?recursive=1 -> IncompleteRead(858116 bytes read, 3030 more expected) in 2s
-[gh-pages] parent=60a47ee3b4cad2947330d06257c2e8add6ae1c78 old_blobs=3432 tree=6239384472600774b8274237c608a21deb464baa
-[gh-pages] desired=3433 reuse=3424 upload=9 delete=0
-  uploaded 9/9
+[gh-pages] old tree dirs=8
+[gh-pages] parent=ea765f5a58b902baf76dd2dd898b9e776f468131 old_blobs=3433 tree=04b1f97f0dbd0c88eebc54e6ea7917570d8c3831
+[gh-pages] desired=3433 reuse=3428 upload=5 delete=0
+  uploaded 5/5
 [gh-pages] creating explicit tree with 3433 entries
-[gh-pages] new tree=04b1f97f0dbd0c88eebc54e6ea7917570d8c3831; verifying
+[gh-pages] new tree=96ceccb1b59dd8fc7b7e0141683e3803912553be; verifying
+[gh-pages] verified tree dirs=8
 [gh-pages] tree verified blobs=3433
-[gh-pages] DONE commit=ea765f5a58b902baf76dd2dd898b9e776f468131 tree=04b1f97f0dbd0c88eebc54e6ea7917570d8c3831 blobs=3433
-RESULT {"branch": "gh-pages", "commit": "ea765f5a58b902baf76dd2dd898b9e776f468131", "tree": "04b1f97f0dbd0c88eebc54e6ea7917570d8c3831", "blobs": 3433, "parent": "60a47ee3b4cad2947330d06257c2e8add6ae1c78"}
+[gh-pages] DONE commit=0d9e5f01b6ed95cac9b9eda50e266711e9000ae0 tree=96ceccb1b59dd8fc7b7e0141683e3803912553be blobs=3433
+RESULT {"branch": "gh-pages", "commit": "0d9e5f01b6ed95cac9b9eda50e266711e9000ae0", "tree": "96ceccb1b59dd8fc7b7e0141683e3803912553be", "blobs": 3433, "parent": "ea765f5a58b902baf76dd2dd898b9e776f468131"}
