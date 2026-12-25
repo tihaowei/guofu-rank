@@ -26,13 +26,13 @@ data/wiki/
   stages.json          关卡
   maps.json            地图
   pets.json            宠物
-  gear-lookup.json     详情抽屉装备查看器的精简查表（equipment/cards/skills）
+  gear-lookup.json     详情抽屉精简查表 schemaVersion 2（equipment/cards/skills 与 talents/pets/jobs 名称）
   assets/              目录内图片（icons / items / cards 等）
 ```
 
 `data/wiki/index.json` 是搜索用的轻量索引，每项至少含 `cat`、`id`、`name`、`nameS`、`en`、`icon`、`image`、`sub`、`search`。分类文件统一为 `{schemaVersion, cat, count, items}`；每条记录保留 `id`、名称、英文名、描述、图标/图片路径与分类专属字段（例如职业 `branches` / `tier` / `hp`，装备 `slot` / `cards` / `holders`，卡片 `compound` / `bonuses` / `holders`）。完整字段以 `data/wiki/meta.json` 的 `source` 与各分类 JSON 为准。
 
-`data/wiki/gear-lookup.json` 供首页玩家详情抽屉的装备查看器使用，结构为 `{schemaVersion, sourceVersion, equipment, cards, skills}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/官方加成/职业限制/状态；`cards` 以基础卡 ID（玩家卡片实例 `%10000`）为键，含名称/描述/卡图与缩略图/怪物/合成部位/加成/状态；`skills` 以技能 key 为键，含名称/英文名。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。当前构建包含 `data/wiki/` 共 3,420 个文件（含 gear-lookup.json 与 assets）、26,104,285 字节；图鉴本体仍为 10 类、9,865 条。
+`data/wiki/gear-lookup.json` 供玩家详情抽屉使用，schemaVersion 2，顶层为 `{schemaVersion:2, sourceVersion, equipment, cards, skills, talents, pets, jobs}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/官方加成/职业限制/状态；`cards` 以基础卡 ID（玩家卡片实例 `%10000`）为键，含名称/描述/卡图与缩略图/怪物/合成部位/加成/状态；`skills` 以技能 key 为键，含名称/英文名；`talents` 为全部 3,013 条天赋的名称与职业/分支信息，`pets` 为 56 条宠物名称/图标，`jobs` 为 40 条职业名称。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。该文件由 `scripts/build_gear_lookup.py` 在 `update_wiki.py` 之后生成，当前为 643,208 字节；当前构建 `data/wiki/` 共 3,420 个文件（含 gear-lookup.json 与 assets）、26,624,056 字节，图鉴本体仍为 10 类、9,865 条。
 
 当前数据版本：`source.version = 20261224d`（以 `meta.json` 实际值为准）。
 

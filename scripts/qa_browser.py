@@ -149,6 +149,7 @@ def inspect_fixture(name: str, *, long: bool = False, xss: bool = False) -> dict
                     "slot": "armor", "itemId": 1502, "cards": [], "refine": 5,
                     "quality": 2, "star": 1, "affixes": "未映射的词条形状",
                     "ilvl": 95, "tier": 2,
+                    **({"displayName": gear_extra} if long else {}),
                 },
             ],
             "record": {
@@ -403,7 +404,7 @@ async def contrast_audit(page) -> list[dict]:
           };
           const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
           const sels = ['#heroTitle', '#heroLede', '.meta-label', '.cat-desc', '.cat-tab[aria-selected="true"]', '.player-name', '.v-main', '#refreshBtn',
-            '#drawerTitle', '#drawerSubtitle', '.drawer-kicker', '.drawer-section-title', '.kv-key', '.kv-value', '.field-missing', '.drawer-state-body'];
+            '#drawerTitle', '#drawerSubtitle', '.row-label', '.section-label', '.row-label', '.row-value', '.missing-tag', '.drawer-state-body'];
           return sels.map(sel => {
             const el = document.querySelector(sel);
             if (!el) return {sel, found: false};
@@ -1042,8 +1043,8 @@ async def test_real_429_cors(browser, page_url: str, node_bin: str) -> None:
 
 
 DRAWER_AUDIT_SELECTORS = {
-    "#drawerTitle", "#drawerSubtitle", ".drawer-kicker", ".drawer-section-title",
-    ".kv-key", ".kv-value", ".field-missing", ".drawer-state-body",
+    "#drawerTitle", "#drawerSubtitle", ".row-label", ".section-label",
+    ".row-value", ".missing-tag", ".drawer-state-body",
 }
 
 
@@ -1060,6 +1061,27 @@ async def wait_drawer_closed(page, timeout: int = 5000) -> None:
     await page.wait_for_function(
         "() => document.querySelector('#drawerLayer').hidden && !document.querySelector('#main').hasAttribute('inert')",
         timeout=timeout,
+    )
+
+
+async def drawer_all_text(page, open_details: bool = True) -> str:
+    """Return rendered text of all six pages (the active tab is display:block)."""
+    return await page.evaluate(
+        """(openDetails) => {
+          const body = document.querySelector('#drawerBody');
+          if (!body) return '';
+          const pages = Array.from(body.querySelectorAll('.drawer-page'));
+          const saved = pages.map((page) => page.style.display);
+          if (openDetails) for (const details of body.querySelectorAll('details')) details.open = true;
+          for (const page of pages) page.style.display = 'block';
+          const out = body.innerText;
+          pages.forEach((page, index) => {
+            if (saved[index]) page.style.display = saved[index];
+            else page.style.removeProperty('display');
+          });
+          return out;
+        }""",
+        open_details,
     )
 
 
@@ -1105,7 +1127,7 @@ async def test_live_drawer(browser, page_url: str) -> None:
         await wait_drawer_ready(page, timeout=20000)
         q = query_of(page.url)
         body = await text(page, "#drawerBody")
-        sections = await page.locator("#drawerBody .drawer-section").count()
+        sections = await page.locator("#drawerBody .drawer-page").count()
         terminal = sections == 6 or "官方未返回玩家详情" in body or await page.locator("#drawerBody .drawer-retry").count() == 1
         check("live.drawer_terminal_state",
               terminal and (q.get("player") or [""])[0] == name
@@ -1147,23 +1169,29 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
               and await page.get_attribute("#playerDrawer", "aria-labelledby") == "drawerTitle"
               and await page.evaluate("document.querySelector('#main').hasAttribute('inert')")
               and not await page.evaluate("document.querySelector('#drawerLayer').hidden"))
-        titles = await page.locator("#drawerBody .drawer-section-title").all_inner_texts()
+        titles = await page.locator("#drawerTabs [role='tab']").all_inner_texts()
         check("drawer.six_sections",
               titles == ["总览", "装备", "素质", "天赋与技能", "宠物与战绩", "外观"]
+              and await page.locator("#drawerBody .drawer-page").count() == 6
               and await text(page, "#drawerTitle") == "测试玩家1",
               f"titles={titles}")
-        await page.wait_for_selector("#drawerBody .gear-detail", timeout=15000)
-        if await page.locator("#drawerBody .gear-slot-card[data-gear-slot='weapon']").count():
-            await page.click("#drawerBody .gear-slot-card[data-gear-slot='weapon']")
-        body = await text(page, "#drawerBody")
-        await page.evaluate("() => { document.querySelectorAll('#drawerBody details').forEach((d) => { d.open = true; }); }")
-        body = await text(page, "#drawerBody")
+        await page.click("#drawer-tab-gear")
+        check("drawer.tab_navigation",
+              await page.locator("#drawerBody .drawer-page.is-active").get_attribute("data-page") == "gear"
+              and await page.locator("#drawerBody .drawer-page:visible").count() == 1
+              and await page.get_attribute("#drawer-tab-gear", "aria-selected") == "true"
+              and await page.get_attribute("#drawer-tab-overview", "aria-selected") == "false",
+              f"active={await page.locator('#drawerBody .drawer-page.is-active').get_attribute('data-page')!r}")
+        await page.wait_for_selector("#drawerBody .detail-card", timeout=15000)
+        if await page.locator("#drawerBody .gear-slot[data-gear-slot='weapon']").count():
+            await page.click("#drawerBody .gear-slot[data-gear-slot='weapon']")
+        body = await drawer_all_text(page)
         check("drawer.known_fields_render",
               "Gearscore" in body and "12,345" in body and "99" in body
               and "暴击 +12" in body and "#4001" in body and "未映射的装备字段" in body
-              and "官方附加字段" in body and "其他官方字段" in body
-              and await page.locator("#drawerBody .gear-viewer").count() == 1
-              and await page.locator("#drawerBody .kv-key").count() >= 12,
+              and "官方附加字段" in body and "extraP" in body and "extraRoot" in body
+              and await page.locator("#drawerBody .drawer-gear-grid").count() == 1
+              and await page.locator("#drawerBody .row-label, #drawerBody .affix-label, #drawerBody .base-label").count() >= 12,
               f"body={body[:300]!r}")
 
         await page.keyboard.press("Escape")
@@ -1189,7 +1217,7 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
         await wait_drawer_ready(page)
         notice_text = await text(page, "#drawerBody .drawer-notice")
         check("drawer.refresh_failure_preserves_content",
-              await page.locator("#drawerBody .drawer-section").count() == 6
+              await page.locator("#drawerBody .drawer-page").count() == 6
               and "刷新失败，正在显示上次详情" in notice_text and "官方暂时无法提供详情" in notice_text
               and await text(page, "#drawerUpdated") == updated_before
               and len(mock.inspect_calls) == 2,
@@ -1199,7 +1227,7 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
         await page.wait_for_selector("#drawerBody .drawer-notice", state="detached", timeout=6000)
         await wait_drawer_ready(page)
         check("drawer.refresh_retry_recovers",
-              await page.locator("#drawerBody .drawer-section").count() == 6 and len(mock.inspect_calls) == 3,
+              await page.locator("#drawerBody .drawer-page").count() == 6 and len(mock.inspect_calls) == 3,
               f"calls={mock.inspect_calls}")
 
         trapped = True
@@ -1225,7 +1253,7 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
         check("drawer.deeplink_opens_preserving_filters",
               (q.get("cat") or [""])[0] == "onlineD" and (q.get("job") or [""])[0] == "mage"
               and (q.get("player") or [""])[0] == "测试玩家1"
-              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and await page.locator("#drawerBody .drawer-page").count() == 6
               and await page.get_attribute("#tab-onlineD", "aria-selected") == "true"
               and await page.input_value("#jobSelect") == "mage",
               f"url={page.url}")
@@ -1273,6 +1301,119 @@ async def test_player_drawer_core(browser, page_url: str) -> None:
         await context.close()
 
 
+async def test_drawer_v2_views(browser, page_url: str) -> None:
+    mock = MockRelay()
+    snap = snapshot_fixture("测试玩家1")
+    p = snap["players"]["测试玩家1"]["p"]
+    for key in ("reb", "createdAt", "exp", "jobExp"):
+        p.pop(key, None)
+    p["talents"] = {
+        "thief.1.dagger": 5, "thief.1.quick_hands": 3,
+        "thief.2.hiding_cd": 2, "thief.2.improve_dodge": 1,
+        "assassin.2.s1": 4, "assassin.2.p0": 2,
+        "guillotine_cross.0.s1": 7, "guillotine_cross.0.p0": 3,
+    }
+    p["pet"] = "poporing"
+    mock.snapshot_data = snap
+    context, page, page_errors, _console = await new_page(browser, mock=mock)
+    try:
+        await page.goto(page_url, wait_until="domcontentloaded")
+        await wait_success(page, 30)
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+
+        tabs = await page.locator("#drawerTabs [role='tab']").all_inner_texts()
+        overview = await text(page, "#drawer-page-overview")
+        folds = await page.locator("#drawer-page-overview details").evaluate_all("els => els.map(e => e.open)")
+        check("v2.overview_default",
+              tabs == ["总览", "装备", "素质", "天赋与技能", "宠物与战绩", "外观"]
+              and await page.locator("#drawerBody .drawer-page.is-active").get_attribute("data-page") == "overview"
+              and await page.locator("#drawerBody .drawer-page:visible").count() == 1
+              and await page.locator("#drawer-page-overview .metric").count() == 3
+              and "54,321" in overview and "剑士" in overview
+              and "官方未返回 4 项" in overview and folds == [False, False],
+              f"tabs={tabs} overview={overview[:200]!r} folds={folds}")
+        await page.locator("#drawer-page-overview .missing-fold summary").click()
+        missing = await text(page, "#drawer-page-overview .missing-fold")
+        check("v2.missing_fold",
+              "转生" in missing and "创建时间" in missing and "经验" in missing
+              and await page.locator("#drawer-page-overview .missing-fold .missing-tag").count() == 4,
+              f"missing={missing[:200]!r}")
+
+        await page.focus("#drawer-tab-overview")
+        await page.keyboard.press("ArrowRight")
+        await page.wait_for_timeout(50)
+        check("v2.tabs_keyboard",
+              await page.locator("#drawerBody .drawer-page.is-active").get_attribute("data-page") == "gear"
+              and await page.evaluate("document.activeElement && document.activeElement.id") == "drawer-tab-gear",
+              f"active={await page.locator('#drawerBody .drawer-page.is-active').get_attribute('data-page')!r}")
+        await page.keyboard.press("Home")
+        await page.wait_for_timeout(50)
+
+        await page.click("#drawer-tab-talents")
+        await page.wait_for_selector("#drawer-page-talents .talent-group", timeout=10000)
+        groups = await page.locator("#drawer-page-talents .talent-group").count()
+        group_open = await page.locator("#drawer-page-talents .talent-group").evaluate_all("els => els.map(e => e.open)")
+        group_titles = await page.locator("#drawer-page-talents .talent-group .tg-title").all_inner_texts()
+        first_group = await text(page, "#drawer-page-talents .talent-group", True)
+        check("v2.talent_groups",
+              groups == 4 and group_open == [True, False, False, False]
+              and all(word in group_titles[0] for word in ("盗贼", "战斗"))
+              and all(word in group_titles[1] for word in ("盗贼", "暗影"))
+              and all(word in group_titles[2] for word in ("刺客", "暗影"))
+              and all(word in group_titles[3] for word in ("十字斩首者", "回旋刃舞"))
+              and "刀刃修练" in first_group and "等级 5" in first_group
+              and "thief.1.dagger" not in first_group,
+              f"groups={groups} open={group_open} titles={group_titles} first={first_group[:160]!r}")
+        await page.locator("#drawer-page-talents .talent-group summary").nth(1).click()
+        check("v2.talent_group_toggle",
+              await page.locator("#drawer-page-talents .talent-group[open]").count() == 2)
+
+        await page.click("#drawer-tab-stats")
+        check("v2.stats_grid",
+              await page.locator("#drawer-page-stats .stat-cell").count() == 11
+              and "力量" in await text(page, "#drawer-page-stats .stat-cell", True)
+              and "99" in await text(page, "#drawer-page-stats .stat-cell", True)
+              and await page.locator("#drawer-page-stats details").evaluate_all("els => els.map(e => e.open)") == [False])
+
+        await page.click("#drawer-tab-pet")
+        pet_img = await page.locator("#drawer-page-pet .pet-card img").get_attribute("src")
+        check("v2.pet_and_record",
+              await text(page, "#drawer-page-pet .pet-name") == "波波利"
+              and await text(page, "#drawer-page-pet .pet-en") == "Poporing"
+              and bool(pet_img) and "assets/items/9003.png" in pet_img
+              and await page.locator("#drawer-page-pet .rows-item").count() == 10,
+              f"pet={await text(page, '#drawer-page-pet .pet-name')!r} img={pet_img}")
+
+        await page.click("#drawer-tab-appearance")
+        check("v2.appearance_clean",
+              await page.locator("#drawer-page-appearance .rows-item").count() == 8
+              and "外观头饰" in await text(page, "#drawer-page-appearance")
+              and "extraCos" in await text(page, "#drawer-page-appearance")
+              and "look" in await page.locator("#drawer-page-appearance").text_content()
+              and "equip" not in await text(page, "#drawer-page-appearance"),
+              f"appearance={(await text(page, '#drawer-page-appearance'))[:200]!r}")
+
+        await page.click("#drawer-tab-gear")
+        await page.wait_for_selector("#drawerBody .detail-card", timeout=10000)
+        check("v2.gear_slots_and_selection",
+              await page.locator("#drawer-page-gear .gear-slot").count() == 10
+              and await page.locator("#drawer-page-gear .gear-slot:not(.is-empty)").count() == 2
+              and await page.locator("#drawer-page-gear .gear-slot.is-selected").count() == 1
+              and await text(page, "#gearDetail .detail-name") == "#1502",
+              f"name={await text(page, '#gearDetail .detail-name')!r}")
+        await page.click("#drawer-page-gear .gear-slot[data-gear-slot='weapon']")
+        check("v2.gear_slot_switch",
+              await text(page, "#gearDetail .detail-name") == "#1501"
+              and await page.locator("#gearDetail .detail-name").count() == 1
+              and await page.locator("#drawer-page-gear .gear-slot.is-selected").count() == 1
+              and "暴击 +12" in await text(page, "#gearDetail"),
+              f"name={await text(page, '#gearDetail .detail-name')!r}")
+        check("v2.no_page_errors", not page_errors, f"{page_errors}")
+    finally:
+        await context.close()
+
+
 async def test_player_drawer_snapshot(browser, page_url: str) -> None:
     mock = MockRelay()
     mock.snapshot_data = snapshot_fixture("测试玩家1")
@@ -1282,8 +1423,7 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         await wait_success(page, 30)
         await page.locator("#rankBody button.player-open").first.click()
         await wait_drawer_ready(page)
-        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
-        body = await text(page, "#drawerBody")
+        body = await drawer_all_text(page)
         updated = await text(page, "#drawerUpdated")
         subtitle = await text(page, "#drawerSubtitle")
         refresh_aria = await page.get_attribute("#drawerRefresh", "aria-label") or ""
@@ -1291,7 +1431,7 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         check("drawer.snapshot_preferred_over_relay",
               mock.inspect_calls == [] and len(mock.snapshot_calls) == 1
               and await page.get_attribute("#playerDrawer", "data-source") == "snapshot"
-              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and await page.locator("#drawerBody .drawer-page").count() == 6
               and "Gearscore\n54,321" in body and "Gearscore\n12,345" not in body
               and "关卡进度" in body and "MVP 次数" in body,
               f"inspect={mock.inspect_calls} snap={mock.snapshot_calls} body={body[:220]!r}")
@@ -1322,8 +1462,7 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
             timeout=6000,
         )
         await wait_drawer_ready(page)
-        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
-        body = await text(page, "#drawerBody")
+        body = await drawer_all_text(page)
         check("drawer.snapshot_refresh_reads_latest_and_relay",
               len(mock.snapshot_calls) == 2 and mock.snapshot_calls[1] != mock.snapshot_calls[0]
               and mock.inspect_calls == ["测试玩家1"]
@@ -1338,11 +1477,10 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         await page.click("#drawerRefresh")
         await page.wait_for_selector("#drawerBody .drawer-notice", timeout=6000)
         await wait_drawer_ready(page)
-        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
         notice = await text(page, "#drawerBody .drawer-notice")
-        body = await text(page, "#drawerBody")
+        body = await drawer_all_text(page)
         check("drawer.snapshot_refresh_failure_preserves_snapshot",
-              await page.locator("#drawerBody .drawer-section").count() == 6
+              await page.locator("#drawerBody .drawer-page").count() == 6
               and "刷新失败，仍显示已缓存/已发布的资料" in notice
               and "65,432" in body
               and await text(page, "#drawerUpdated") == updated_before
@@ -1354,7 +1492,7 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         await page.wait_for_selector("#drawerBody .drawer-notice", state="detached", timeout=6000)
         await wait_drawer_ready(page)
         check("drawer.snapshot_retry_recovers",
-              await page.locator("#drawerBody .drawer-section").count() == 6
+              await page.locator("#drawerBody .drawer-page").count() == 6
               and await page.locator("#drawerBody .drawer-notice").count() == 0
               and await page.get_attribute("#playerDrawer", "data-source") == "snapshot"
               and mock.inspect_calls == ["测试玩家1", "测试玩家1", "测试玩家1"],
@@ -1367,7 +1505,7 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         await wait_drawer_ready(page)
         notice = await text(page, "#drawerBody .drawer-notice")
         check("drawer.snapshot_fetch_failure_preserves_snapshot",
-              await page.locator("#drawerBody .drawer-section").count() == 6
+              await page.locator("#drawerBody .drawer-page").count() == 6
               and "刷新失败，仍显示已缓存/已发布的资料" in notice
               and await text(page, "#drawerUpdated") == updated_before
               and await page.get_attribute("#playerDrawer", "data-source") == "snapshot",
@@ -1378,12 +1516,11 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         await wait_drawer_closed(page)
         await page.locator("#rankBody button.player-open").nth(1).click()
         await wait_drawer_ready(page)
-        await page.evaluate("() => { const d = document.querySelector('#drawerBody details'); if (d) d.open = true; }")
-        body = await text(page, "#drawerBody")
+        body = await drawer_all_text(page)
         check("drawer.snapshot_miss_falls_back_to_relay",
               await page.get_attribute("#playerDrawer", "data-source") == "relay"
               and await text(page, "#drawerTitle") == "测试玩家2"
-              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and await page.locator("#drawerBody .drawer-page").count() == 6
               and "12,345" in body and mock.inspect_calls[-1] == "测试玩家2"
               and "刷新失败，仍显示已缓存/已发布的资料" not in body,
               f"inspect={mock.inspect_calls} body={body[:180]!r}")
@@ -1402,7 +1539,7 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
         await wait_drawer_ready(page)
         check("drawer.snapshot_invalid_falls_back_to_relay",
               await page.get_attribute("#playerDrawer", "data-source") == "relay"
-              and await page.locator("#drawerBody .drawer-section").count() == 6
+              and await page.locator("#drawerBody .drawer-page").count() == 6
               and mock_bad.inspect_calls == ["测试玩家1"]
               and len(mock_bad.snapshot_calls) == 1
               and not page_errors,
@@ -1433,17 +1570,18 @@ async def test_gear_viewer(browser, page_url: str) -> None:
         await wait_success(page, 30)
         await page.locator("#rankBody button.player-open").first.click()
         await wait_drawer_ready(page)
-        await page.wait_for_selector("#drawerBody .gear-detail", timeout=15000)
-        detail = await text(page, "#drawerBody .gear-detail")
-        wiki_href = await page.locator("#drawerBody .gear-wiki-link").get_attribute("href")
-        card_href = await page.locator("#drawerBody .gear-card-list a").first.get_attribute("href")
+        await page.click("#drawer-tab-gear")
+        await page.wait_for_selector("#drawerBody .detail-card", timeout=15000)
+        detail = await text(page, "#gearDetail")
+        wiki_href = await page.locator("#gearDetail .wiki-link").get_attribute("href")
+        card_href = await page.locator("#gearDetail .card-link").first.get_attribute("href")
         check(
             "gear.viewer_snapshot_and_wiki_mapping",
             mock.inspect_calls == []
-            and await page.locator("#drawerBody .gear-slot-card").count() == 10
-            and await page.locator("#drawerBody .gear-slot-card:not(.is-empty)").count() == 2
-            and await page.locator("#drawerBody .gear-slot-card.is-selected").count() == 1
-            and await text(page, "#drawerBody .gear-detail-name") == "太阳神头盔"
+            and await page.locator("#drawerBody .gear-slot").count() == 10
+            and await page.locator("#drawerBody .gear-slot:not(.is-empty)").count() == 2
+            and await page.locator("#drawerBody .gear-slot.is-selected").count() == 1
+            and await text(page, "#gearDetail .detail-name") == "太阳神头盔"
             and "Hat of the Sun God" in detail
             and wiki_href == "wiki.html#wiki/equipment/5022"
             and card_href == "wiki.html#wiki/cards/4372"
@@ -1452,32 +1590,31 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             f"inspect={mock.inspect_calls} wiki={wiki_href} card={card_href} detail={detail[:260]!r}",
         )
         monogram = await text(page, "#drawerMonogram")
-        section_meta = await text(page, "#drawerBody .drawer-section[data-section='gear'] .drawer-section-meta")
-        stat_count = await page.locator("#drawerBody .gear-stat-list .kv-row").count()
-        stat_display = await page.locator("#drawerBody .gear-stat-list").evaluate("el => getComputedStyle(el).display")
-        slot_heights = await page.locator("#drawerBody .gear-slot-card").evaluate_all(
+        section_meta = await text(page, "#drawer-page-gear .section-head .section-count")
+        await page.wait_for_timeout(250)
+        stat_count = await page.locator("#gearDetail .base-grid .base-cell").count()
+        stat_display = await page.locator("#gearDetail .base-grid").evaluate("el => getComputedStyle(el).display")
+        slot_heights = await page.locator("#drawerBody .gear-slot").evaluate_all(
             "els => els.map(e => e.getBoundingClientRect().height)"
         )
         drawer_overflow = await page.locator("#drawerBody").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-        wiki_label = await page.locator("#drawerBody .gear-wiki-link .gear-wiki-label").count()
-        wiki_arrow = await page.locator("#drawerBody .gear-wiki-link .gear-wiki-arrow").count()
-        affix_border = await page.locator("#drawerBody .gear-affix-list").evaluate(
-            "el => getComputedStyle(el).borderTopWidth"
-        )
+        wiki_text = await text(page, "#gearDetail .wiki-link")
+        wiki_arrow = await page.locator("#gearDetail .wiki-link span[aria-hidden='true']").count()
+        affix_rows = await page.locator("#drawerBody .affix-row").count()
         check(
             "gear.viewer_visual_hierarchy",
             monogram == "测" and section_meta == "2 件"
             and stat_count == 3 and stat_display == "grid"
-            and min(slot_heights) >= 64 and drawer_overflow
-            and wiki_label == 1 and wiki_arrow == 1 and affix_border == "1px",
+            and min(slot_heights) >= 48 and drawer_overflow
+            and "在图鉴查看" in wiki_text and wiki_arrow == 1 and affix_rows == 2,
             f"monogram={monogram!r} meta={section_meta!r} stats={stat_count}/{stat_display} "
-            f"heights={slot_heights} overflow={drawer_overflow} link={wiki_label}/{wiki_arrow} border={affix_border}",
+            f"heights={slot_heights} overflow={drawer_overflow} link={wiki_text!r}/{wiki_arrow} affixes={affix_rows}",
         )
-        await page.locator("#drawerBody .gear-slot-card[data-gear-slot='weapon']").click()
-        detail = await text(page, "#drawerBody .gear-detail")
+        await page.locator("#drawerBody .gear-slot[data-gear-slot='weapon']").click()
+        detail = await text(page, "#gearDetail")
         check(
             "gear.unknown_item_fallback",
-            await text(page, "#drawerBody .gear-detail-name") == "#999999"
+            await text(page, "#gearDetail .detail-name") == "#999999"
             and "官方未收录" in detail and "4001" in detail
             and await page.locator("#drawerBody details").count() >= 1
             and not page_errors,
@@ -1499,22 +1636,23 @@ async def test_gear_viewer(browser, page_url: str) -> None:
         await wait_success(page, 30)
         await page.locator("#rankBody button.player-open").first.click()
         await wait_drawer_ready(page)
-        await page.wait_for_selector("#drawerBody .gear-state .retry-btn", timeout=10000)
-        failed_text = await text(page, "#drawerBody .gear-state")
+        await page.click("#drawer-tab-gear")
+        await page.wait_for_selector("#drawer-page-gear .gear-state .retry-btn", timeout=10000)
+        failed_text = await text(page, "#drawer-page-gear .gear-state")
         raw_text = await page.locator("#drawerBody").text_content() or ""
         check(
             "gear.lookup_failure_fallback",
-            await page.locator("#drawerBody .gear-detail").count() == 0
+            await page.locator("#drawerBody .detail-card").count() == 0
             and await page.locator("#drawerBody details").count() >= 1
-            and "5022" in raw_text and await page.locator("#drawerBody .gear-state .retry-btn").is_enabled(),
+            and "5022" in raw_text and await page.locator("#drawer-page-gear .gear-state .retry-btn").is_enabled(),
             f"state={failed_text!r}",
         )
         await page.unroute("**/data/wiki/gear-lookup.json*")
-        await page.click("#drawerBody .gear-state .retry-btn")
-        await page.wait_for_selector("#drawerBody .gear-detail", timeout=15000)
+        await page.click("#drawer-page-gear .gear-state .retry-btn")
+        await page.wait_for_selector("#drawerBody .detail-card", timeout=15000)
         check(
             "gear.lookup_retry_recovers",
-            await text(page, "#drawerBody .gear-detail-name") == "太阳神头盔"
+            await text(page, "#gearDetail .detail-name") == "太阳神头盔"
             and not page_errors,
             f"errors={page_errors}",
         )
@@ -1544,14 +1682,14 @@ async def test_player_drawer_states(browser, page_url: str) -> None:
             check(f"drawer.error.{mode}",
                   expected in body and (not extra or extra in body)
                   and await page.locator("#drawerBody .drawer-retry").count() == 1
-                  and await page.locator("#drawerBody .drawer-section").count() == 0,
+                  and await page.locator("#drawerBody .drawer-page").count() == 0,
                   f"body={body[:180]!r}")
             if mode == "404":
                 mock.inspect_mode = "full"
                 await page.click("#drawerBody .drawer-retry")
                 await wait_drawer_ready(page)
                 check("drawer.error.retry_recovers",
-                      await page.locator("#drawerBody .drawer-section").count() == 6
+                      await page.locator("#drawerBody .drawer-page").count() == 6
                       and await page.locator("#drawerBody .drawer-retry").count() == 0)
             await page.keyboard.press("Escape")
             await wait_drawer_closed(page)
@@ -1565,7 +1703,7 @@ async def test_player_drawer_states(browser, page_url: str) -> None:
         await page.click("#drawerBody .drawer-retry")
         await wait_drawer_ready(page)
         check("drawer.timeout_retry_recovers",
-              await page.locator("#drawerBody .drawer-section").count() == 6 and not page_errors)
+              await page.locator("#drawerBody .drawer-page").count() == 6 and not page_errors)
         await page.keyboard.press("Escape")
         await wait_drawer_closed(page)
 
@@ -1578,7 +1716,7 @@ async def test_player_drawer_states(browser, page_url: str) -> None:
         empty_body = await text(page, "#drawerBody")
         check("drawer.empty_ok_only",
               "官方未返回玩家详情" in empty_body and "官方响应" in empty_body and "ok" in empty_body
-              and await page.locator("#drawerBody .drawer-section").count() == 0
+              and await page.locator("#drawerBody .drawer-page").count() == 0
               and await page.locator("#drawerBody .drawer-retry").count() == 0
               and "更新于" in await text(page, "#drawerUpdated"),
               f"body={empty_body[:180]!r}")
@@ -1588,9 +1726,9 @@ async def test_player_drawer_states(browser, page_url: str) -> None:
         mock.inspect_mode = "partial"
         await page.locator("#rankBody button.player-open").nth(9).click()
         await wait_drawer_ready(page)
-        partial_body = await text(page, "#drawerBody")
+        partial_body = await drawer_all_text(page)
         check("drawer.partial_fields_show_official_missing",
-              await page.locator("#drawerBody .drawer-section").count() == 6
+              await page.locator("#drawerBody .drawer-page").count() == 6
               and "官方未返回" in partial_body and "官方返回为空" in partial_body and "99" in partial_body,
               f"body={partial_body[:200]!r}")
         await page.keyboard.press("Escape")
@@ -1607,9 +1745,9 @@ async def test_player_drawer_states(browser, page_url: str) -> None:
         await wait_success(page, 30)
         await page.locator("#rankBody button.player-open").first.click()
         await wait_drawer_ready(page)
-        xss_body = await text(page, "#drawerBody")
+        xss_body = await drawer_all_text(page)
         check("drawer.xss_text_content_only",
-              "<img src=x" in xss_body and await page.locator("#drawerBody img").count() == 0
+              "<img src=x" in xss_body and await page.locator("#drawerBody img[src='x']").count() == 0
               and not await page.evaluate("Boolean(window.__xss)") and not page_errors,
               f"img={await page.locator('#drawerBody img').count()} xss={await page.evaluate('Boolean(window.__xss)')} errors={page_errors}")
     finally:
@@ -1634,6 +1772,8 @@ async def test_player_drawer_responsive_theme_i18n(browser, page_url: str) -> No
                     await page.wait_for_timeout(50)
                 await page.locator("#rankBody button.player-open").first.click()
                 await wait_drawer_ready(page)
+                await page.wait_for_selector("#drawerBody .detail-card", state="attached", timeout=15000)
+                await page.wait_for_timeout(350)
                 layout = await drawer_layout(page)
                 mobile = vw <= 720
                 r = layout["rect"]
@@ -1651,9 +1791,9 @@ async def test_player_drawer_responsive_theme_i18n(browser, page_url: str) -> No
                     geometry_ok = geometry_ok and r["right"] <= vw + 1 and r["width"] <= 561 and r["right"] >= vw - 1
                 body = await text(page, "#drawerBody")
                 raw_body = await page.locator("#drawerBody").text_content() or ""
-                sections = await page.locator("#drawerBody .drawer-section-title").all_inner_texts()
-                has_gear_viewer = await page.locator("#drawerBody .gear-viewer").count() == 1
-                has_gear_detail = await page.locator("#drawerBody .gear-detail").count() == 1
+                sections = await page.locator("#drawerTabs [role='tab']").all_inner_texts()
+                has_gear_viewer = await page.locator("#drawerBody .drawer-gear-grid").count() == 1
+                has_gear_detail = await page.locator("#drawerBody .detail-card").count() == 1
                 expected_titles = ["總覽", "裝備", "素質", "天賦與技能", "寵物與戰績", "外觀"] if hant else [
                     "总览", "装备", "素质", "天赋与技能", "宠物与战绩", "外观"]
                 check(
@@ -1663,11 +1803,13 @@ async def test_player_drawer_responsive_theme_i18n(browser, page_url: str) -> No
                     f"layout={layout} sections={sections} viewer={has_gear_viewer}/{has_gear_detail} errors={page_errors}",
                 )
                 if hant:
+                    hant_body = await drawer_all_text(page)
                     check("drawer.i18n_zh_hant",
-                          await text(page, "#drawerKicker") == "玩家詳情"
+                          sections[0] == "總覽"
                           and await text(page, "#drawerSubtitle") == "唯讀 · 來自 GUOFU 官方詳情介面"
-                          and "官方未返回" in body,
-                          f"kicker={await text(page, '#drawerKicker')!r} sub={await text(page, '#drawerSubtitle')!r}")
+                          and "官方未返回" in hant_body
+                          and await page.get_attribute("#drawer-tab-overview", "aria-selected") == "true",
+                          f"tabs={sections!r} sub={await text(page, '#drawerSubtitle')!r}")
                 audit = await contrast_audit(page)
                 bad = [x for x in audit if x["sel"] in DRAWER_AUDIT_SELECTORS and x.get("found") and x["ratio"] < 4.5]
                 check(f"drawer.contrast.{vw}.{scheme}", not bad, f"bad={bad}")
@@ -1708,6 +1850,7 @@ async def main() -> int:
             await test_mock_loading_and_failures(browser, page_url)
             await test_theme_auto(browser, page_url)
             await test_player_drawer_core(browser, page_url)
+            await test_drawer_v2_views(browser, page_url)
             await test_gear_viewer(browser, page_url)
             await test_player_drawer_snapshot(browser, page_url)
             await test_player_drawer_states(browser, page_url)

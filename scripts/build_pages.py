@@ -214,8 +214,8 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
         lookup = json.loads(wiki_files[lookup_rel].decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         fail(f"data/wiki/{lookup_rel} is not valid UTF-8 JSON: {exc}")
-    if not isinstance(lookup, dict) or lookup.get("schemaVersion") != 1:
-        fail("data/wiki/gear-lookup.json must have schemaVersion 1")
+    if not isinstance(lookup, dict) or lookup.get("schemaVersion") != 2:
+        fail("data/wiki/gear-lookup.json must have schemaVersion 2")
     if lookup.get("sourceVersion") != meta.get("source", {}).get("version"):
         fail("data/wiki/gear-lookup.json sourceVersion does not match meta.json")
     lookup_sections = {}
@@ -229,8 +229,31 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
             if not isinstance(record.get("name"), str) and not isinstance(record.get("en"), str):
                 fail(f"data/wiki/gear-lookup.json {key} record has no name/en: {record_id}")
         lookup_sections[key] = len(section)
+    for key in ("talents", "pets", "jobs"):
+        section = lookup.get(key)
+        if not isinstance(section, dict):
+            fail(f"data/wiki/gear-lookup.json section {key} must be an object")
+        for record_id, record in section.items():
+            if not isinstance(record, dict) or not str(record.get("id", record_id)) == str(record_id):
+                fail(f"data/wiki/gear-lookup.json has an invalid {key} record: {record_id}")
+            if not isinstance(record.get("name"), str) and not isinstance(record.get("en"), str):
+                fail(f"data/wiki/gear-lookup.json {key} record has no name/en: {record_id}")
     snapshot = json.loads(DATA_FILE.read_text(encoding="utf-8"))
     for player in snapshot.get("players", {}).values():
+        look = player.get("look") if isinstance(player.get("look"), dict) else {}
+        for key in ("job", "promotion"):
+            value = look.get(key)
+            if value is not None and str(value).strip() != "" and str(value) not in lookup["jobs"]:
+                fail(f"data/wiki/gear-lookup.json misses job {value} used by the snapshot")
+        pet = look.get("pet")
+        # Pets absent from the exported wiki pack (for example picky_acc) are
+        # intentionally omitted from gear-lookup; the drawer falls back to the
+        # raw official value instead of inventing a name.
+        if pet is not None and str(pet).strip() != "" and str(pet) not in lookup["pets"]:
+            print(f"note: snapshot pet {pet} is not in the exported wiki pack; using raw id")
+        for talent_id in ((player.get("p") or {}).get("talents") or {}):
+            if str(talent_id) not in lookup["talents"]:
+                fail(f"data/wiki/gear-lookup.json misses talent {talent_id} used by the snapshot")
         for entry in (player.get("p") or {}).get("gear") or []:
             if not isinstance(entry, dict):
                 continue

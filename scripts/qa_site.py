@@ -30,8 +30,8 @@ REQUIRED_IDS = [
     "rankTable", "tableCaption", "thRank", "thPlayer", "thJob", "thValue", "thExtra",
     "rankBody", "statePanel", "capNote", "shownNote", "liveRegion", "footerSource",
     "buildVersion", "main", "drawerLayer", "drawerBackdrop", "playerDrawer",
-    "drawerKicker", "drawerTitle", "drawerSubtitle", "drawerMonogram", "drawerClose", "drawerUpdated",
-    "drawerRefresh", "drawerRefreshLabel", "drawerBody", "drawerLive",
+    "drawerTitle", "drawerSubtitle", "drawerMonogram", "drawerClose", "drawerUpdated",
+    "drawerTabsWrap", "drawerTabs", "drawerRefresh", "drawerRefreshLabel", "drawerBody", "drawerLive",
 ]
 SECRET_PATTERNS = [
     re.compile(r"\bghp_[A-Za-z0-9]{20,}"),
@@ -340,7 +340,7 @@ def main() -> int:
         check(
             "gear.lookup_contract",
             isinstance(gear_lookup, dict)
-            and gear_lookup.get("schemaVersion") == 1
+            and gear_lookup.get("schemaVersion") == 2
             and gear_lookup.get("sourceVersion") == wiki_source.get("version")
             and all(isinstance(section, dict) and section for section in gear_sections)
             and not any('"cid"' in json.dumps(section, ensure_ascii=False) for section in gear_sections),
@@ -386,6 +386,52 @@ def main() -> int:
             isinstance(wiki_manifest, dict)
             and wiki_manifest.get("gearLookup") == gear_section_counts,
             f"manifest={wiki_manifest.get('gearLookup') if isinstance(wiki_manifest, dict) else None} actual={gear_section_counts}",
+        )
+        profile_talent_ids, profile_pet_ids, profile_job_ids = set(), set(), set()
+        for entry in (players or {}).values():
+            if not isinstance(entry, dict):
+                continue
+            p = entry.get("p") if isinstance(entry.get("p"), dict) else {}
+            look = entry.get("look") if isinstance(entry.get("look"), dict) else {}
+            profile_talent_ids.update(str(talent_id) for talent_id in (p.get("talents") or {}))
+            for key in ("job", "promotion"):
+                if look.get(key) not in (None, ""):
+                    profile_job_ids.add(str(look[key]))
+            if look.get("pet") not in (None, ""):
+                profile_pet_ids.add(str(look["pet"]))
+        try:
+            official_pets = json.loads(read("data/wiki/pets.json")).get("items") or []
+            official_pet_ids = {
+                str(pet.get("id")) for pet in official_pets
+                if isinstance(pet, dict) and pet.get("id") not in (None, "")
+            }
+        except (OSError, json.JSONDecodeError, AttributeError):
+            official_pet_ids = set()
+        profile_sections = {
+            key: gear_lookup.get(key) if isinstance(gear_lookup.get(key), dict) else {}
+            for key in ("talents", "pets", "jobs")
+        }
+        profile_section_counts = {key: len(section) for key, section in profile_sections.items()}
+        profile_coverage = {
+            "talents": profile_talent_ids <= set(profile_sections["talents"]),
+            # The public export omits a few pets (for example picky_acc); only
+            # pets present in the official pack are expected in the lookup.
+            "pets": (profile_pet_ids & official_pet_ids) <= set(profile_sections["pets"]),
+            "jobs": profile_job_ids <= set(profile_sections["jobs"]),
+        }
+        check(
+            "gear.lookup_profile_sections",
+            all(profile_coverage.values())
+            and profile_section_counts["talents"] == 3013
+            and profile_section_counts["pets"] == 56
+            and profile_section_counts["jobs"] == 40
+            and profile_sections["talents"].get("thief.1.dagger", {}).get("name")
+            and profile_sections["pets"].get("poporing", {}).get("name") == "波波利"
+            and profile_sections["jobs"].get("thief", {}).get("name") == "盜賊"
+            and not any('"cid"' in json.dumps(section, ensure_ascii=False) for section in profile_sections.values()),
+            f"counts={profile_section_counts} covered={profile_coverage} "
+            f"missingTalents={sorted(profile_talent_ids - set(profile_sections['talents']))[:5]} "
+            f"missingJobs={sorted(profile_job_ids - set(profile_sections['jobs']))[:5]}",
         )
     check(
         "html.wiki_contract",

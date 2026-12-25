@@ -147,27 +147,31 @@
     <aside class="player-drawer" id="playerDrawer" role="dialog" aria-modal="true"
       aria-labelledby="drawerTitle" aria-describedby="drawerSubtitle" tabindex="-1">
       <header class="drawer-head">
-        <span class="drawer-monogram" id="drawerMonogram" aria-hidden="true"></span>
-        <div class="drawer-head-text">
-          <p class="drawer-kicker" id="drawerKicker"></p>
-          <h2 class="drawer-title" id="drawerTitle"></h2>
-          <p class="drawer-subtitle" id="drawerSubtitle"></p>
+        <div class="drawer-head-main">
+          <span class="drawer-monogram" id="drawerMonogram" aria-hidden="true"></span>
+          <div class="drawer-head-text">
+            <h2 class="drawer-title" id="drawerTitle"></h2>
+            <p class="drawer-subtitle" id="drawerSubtitle"></p>
+          </div>
+          <button type="button" class="drawer-close" id="drawerClose">
+            <svg class="drawer-close-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+            </svg>
+          </button>
         </div>
-        <button type="button" class="drawer-close" id="drawerClose">
-          <svg class="drawer-close-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
-          </svg>
-        </button>
+        <div class="drawer-meta">
+          <span class="drawer-updated" id="drawerUpdated"></span>
+          <button type="button" class="drawer-refresh" id="drawerRefresh">
+            <svg class="refresh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span id="drawerRefreshLabel"></span>
+          </button>
+        </div>
       </header>
-      <div class="drawer-toolbar">
-        <span class="drawer-updated" id="drawerUpdated"></span>
-        <button type="button" class="drawer-refresh" id="drawerRefresh">
-          <svg class="refresh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-          </svg>
-          <span id="drawerRefreshLabel"></span>
-        </button>
-      </div>
+      <nav class="drawer-tabs-wrap" id="drawerTabsWrap" aria-label="玩家详情分区">
+        <div class="drawer-tabs" id="drawerTabs" role="tablist" aria-label="玩家详情分区"></div>
+      </nav>
       <div class="drawer-body" id="drawerBody" tabindex="-1"></div>
       <p class="sr-only" id="drawerLive" role="status" aria-live="polite" aria-atomic="true"></p>
     </aside>

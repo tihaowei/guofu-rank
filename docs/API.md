@@ -132,7 +132,7 @@ Origin: https://<pages-origin>
 - `meta.json`：数据版本、来源、分类名与各类条数；
 - `index.json`：全量搜索索引 `{schemaVersion, count, items}`；
 - `jobs.json`、`skills.json`、`talents.json`、`equipment.json`、`items.json`、`cards.json`、`monsters.json`、`stages.json`、`maps.json`、`pets.json`：统一 `{schemaVersion, cat, count, items}`；
-- `gear-lookup.json`：玩家详情装备查看器使用的精简查表 `{schemaVersion, sourceVersion, equipment, cards, skills}`（装备按 itemId、卡片按基础卡 ID、技能按 key；名称含简体/繁体 `nameS`/`name`，优先采用官方客户端内置的繁体中文名称表，简体由官方转换表生成）；
+- `gear-lookup.json`：玩家详情抽屉使用的精简查表 schemaVersion 2，结构 `{schemaVersion, sourceVersion, equipment, cards, skills, talents, pets, jobs}`（装备按 itemId、卡片按基础卡 ID、技能按 key；天赋 3,013 条名称与职业/分支信息、宠物 56 条名称/图标、职业 40 条名称；名称含简体/繁体 `nameS`/`name`，优先采用官方客户端内置的繁体中文名称表，简体由官方转换表生成；当前 643,208 字节）；
 - `assets/`：公开图标、道具与卡面图片的静态副本。
 
 浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的条目保留官方英文原文并标注，不做机器翻译或补造。`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。
