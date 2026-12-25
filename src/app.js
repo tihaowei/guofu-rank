@@ -91,7 +91,12 @@ const state = {
     gearSlot: null,
     tab: 'overview',
     scrollTops: {},
+    historyPushed: false,
   },
+  pendingTab: null,
+  pendingSlot: null,
+  listScrollY: 0,
+  mobilePanel: null,
 };
 const DRAWER_TABS = ['overview', 'gear', 'stats', 'talents', 'pet', 'appearance'];
 
@@ -126,8 +131,12 @@ const DOM_IDS = [
   'rankBody', 'statePanel', 'capNote', 'shownNote', 'liveRegion',
   'footerSource', 'buildVersion', 'main',
   'drawerLayer', 'drawerBackdrop', 'playerDrawer', 'drawerMonogram', 'drawerTitle',
-  'drawerSubtitle', 'drawerClose', 'drawerUpdated', 'drawerRefresh', 'drawerRefreshLabel',
+  'drawerSubtitle', 'drawerClose', 'drawerUpdated', 'drawerShare', 'drawerRefresh', 'drawerRefreshLabel',
   'drawerTabsWrap', 'drawerTabs', 'drawerBody', 'drawerLive',
+  'mobileFiltersBtn', 'mobileFiltersLabel', 'mobileFilterCount',
+  'mobileMoreBtn', 'mobileMoreLabel', 'mobileFiltersPanel', 'mobileCatLabel',
+  'mobileCatSelect', 'mobileJobLabel', 'mobileJobSelect', 'mobileFiltersDone',
+  'mobileMorePanel', 'mobileMoreTitle', 'mobileLangLabel', 'mobileThemeLabel', 'mobileThemeSelect',
 ];
 
 function h(tag, className, text) {
@@ -291,6 +300,22 @@ function buildControls() {
   }
   D.jobSelect.replaceChildren(jobFragment);
 
+  const mobileCatFragment = document.createDocumentFragment();
+  for (const cat of CATS) {
+    const option = document.createElement('option');
+    option.value = cat;
+    mobileCatFragment.appendChild(option);
+  }
+  D.mobileCatSelect.replaceChildren(mobileCatFragment);
+
+  const mobileJobFragment = document.createDocumentFragment();
+  for (const key of JOB_FILTERS) {
+    const option = document.createElement('option');
+    option.value = key;
+    mobileJobFragment.appendChild(option);
+  }
+  D.mobileJobSelect.replaceChildren(mobileJobFragment);
+
   const themeFragment = document.createDocumentFragment();
   for (const theme of THEMES) {
     const option = document.createElement('option');
@@ -298,6 +323,7 @@ function buildControls() {
     themeFragment.appendChild(option);
   }
   D.themeSelect.replaceChildren(themeFragment);
+  D.mobileThemeSelect.replaceChildren(themeFragment.cloneNode(true));
 }
 
 function isValidPlayerName(name) {
@@ -332,6 +358,22 @@ function readInitialQuery() {
     url.searchParams.delete('player');
     changed = true;
   }
+  const rawTab = url.searchParams.get('tab');
+  const rawSlot = url.searchParams.get('slot');
+  if (rawTab !== null) {
+    if (DRAWER_TABS.includes(rawTab)) state.pendingTab = rawTab;
+    else {
+      url.searchParams.delete('tab');
+      changed = true;
+    }
+  }
+  if (rawSlot !== null) {
+    if (/^[a-z][a-z0-9_]{0,23}$/.test(rawSlot)) state.pendingSlot = rawSlot;
+    else {
+      url.searchParams.delete('slot');
+      changed = true;
+    }
+  }
 
   if (changed) {
     const query = url.searchParams.toString();
@@ -339,16 +381,31 @@ function readInitialQuery() {
   }
 }
 
-function writeUrl() {
+function writeUrl({ push = false } = {}) {
   const url = new URL(window.location.href);
   url.searchParams.set('cat', state.cat);
   url.searchParams.set('job', state.job);
   if (state.drawer.open && state.drawer.player) {
     url.searchParams.set('player', state.drawer.player);
+    if (DRAWER_TABS.includes(state.drawer.tab) && state.drawer.tab !== 'overview') {
+      url.searchParams.set('tab', state.drawer.tab);
+    } else {
+      url.searchParams.delete('tab');
+    }
+    if (state.drawer.gearSlot) url.searchParams.set('slot', state.drawer.gearSlot);
+    else url.searchParams.delete('slot');
   } else {
     url.searchParams.delete('player');
+    url.searchParams.delete('tab');
+    url.searchParams.delete('slot');
   }
-  window.history.replaceState(window.history.state, '', `${url.pathname}?${url.searchParams.toString()}${url.hash}`);
+  const next = `${url.pathname}?${url.searchParams.toString()}${url.hash}`;
+  if (push) {
+    window.history.pushState({ roguofu: true }, '', next);
+    state.drawer.historyPushed = true;
+  } else {
+    window.history.replaceState(window.history.state, '', next);
+  }
 }
 
 function applyTheme() {
@@ -584,6 +641,20 @@ function renderStaticText() {
   D.themeSelect.setAttribute('aria-label', t(lang, 'label.theme'));
   for (const option of D.themeSelect.options) option.textContent = t(lang, `theme.${option.value}`);
   D.themeSelect.value = state.theme;
+  D.mobileMoreTitle.textContent = t(lang, 'mobile.menu');
+  D.mobileLangLabel.textContent = t(lang, 'mobile.language');
+  D.mobileThemeLabel.textContent = t(lang, 'mobile.theme');
+  for (const option of D.mobileThemeSelect.options) option.textContent = t(lang, `theme.${option.value}`);
+  D.mobileThemeSelect.value = state.theme;
+  D.mobileFiltersLabel.textContent = t(lang, 'mobile.filters');
+  D.mobileMoreLabel.textContent = t(lang, 'mobile.more');
+  D.mobileCatLabel.textContent = t(lang, 'label.categoryTabs');
+  D.mobileJobLabel.textContent = t(lang, 'label.jobFilter');
+  D.mobileFiltersDone.textContent = t(lang, 'mobile.apply');
+  D.mobileFiltersBtn.setAttribute('aria-label', t(lang, 'mobile.openFilters'));
+  D.mobileMoreBtn.setAttribute('aria-label', t(lang, 'mobile.openMore'));
+  D.drawerShare.setAttribute('aria-label', t(lang, 'ui.copyLink'));
+  D.drawerShare.title = t(lang, 'ui.copyLink');
 
   D.heroTitle.textContent = t(lang, 'hero.title');
   D.heroEyebrow.textContent = t(lang, 'hero.eyebrow');
@@ -620,6 +691,13 @@ function renderControls() {
 
   for (const option of D.jobSelect.options) option.textContent = jobFilterLabel(option.value);
   D.jobSelect.value = state.job;
+  for (const option of D.mobileCatSelect.options) option.textContent = catLabel(lang, option.value);
+  D.mobileCatSelect.value = state.cat;
+  for (const option of D.mobileJobSelect.options) option.textContent = jobFilterLabel(option.value);
+  D.mobileJobSelect.value = state.job;
+  const activeFilters = (state.cat !== 'power' ? 1 : 0) + (state.job !== 'all' ? 1 : 0);
+  D.mobileFilterCount.textContent = activeFilters ? t(lang, 'mobile.filterCount', { n: activeFilters }) : '';
+  D.mobileFilterCount.hidden = !activeFilters;
 
   D.catDesc.textContent = catDesc(lang, state.cat);
   D.rankPanel.setAttribute('aria-labelledby', `tab-${state.cat}`);
@@ -1267,6 +1345,8 @@ function gearStatLabel(key) {
   const lang = state.lang;
   const statKey = `stat.${key}`;
   if (hasKey(lang, statKey)) return t(lang, statKey);
+  const baseKey = `gear.base.${key}`;
+  if (hasKey(lang, baseKey)) return t(lang, baseKey);
   const gearKey = `gear.stat.${key}`;
   if (hasKey(lang, gearKey)) return t(lang, gearKey);
   return String(key);
@@ -1652,29 +1732,39 @@ function renderGearDetail(host, entry, lookup, rawIdOverride) {
   }
   const wtypeName = itemRecord ? gearWtypeName(itemRecord, lang) : '';
   if (wtypeName) specRows.push([t(lang, 'gear.wtype'), wtypeName]);
-  if (specRows.length > 0) {
-    const spec = h('div', 'detail-spec');
-    for (const [label, value] of specRows) {
-      const span = document.createElement('span');
-      span.appendChild(document.createTextNode(`${label}`));
-      span.appendChild(h('b', '', value));
-      spec.appendChild(span);
+  const baseStats = itemRecord && isPlainObject(itemRecord.base) ? itemRecord.base : null;
+  if (baseStats) {
+    for (const key of ['wlv', 'elv']) {
+      if (fieldPresent(baseStats, key)) specRows.push([gearStatLabel(key), compactValueText(baseStats[key])]);
     }
-    card.appendChild(spec);
   }
+  const weight = itemRecord && fieldPresent(itemRecord, 'weight')
+    ? compactValueText(itemRecord.weight)
+    : t(lang, 'gear.notProvided');
+  specRows.push([t(lang, 'gear.weight'), weight]);
+  const spec = h('div', 'detail-spec');
+  for (const [label, value] of specRows) {
+    const span = document.createElement('span');
+    span.appendChild(document.createTextNode(`${label}`));
+    span.appendChild(h('b', '', value));
+    spec.appendChild(span);
+  }
+  card.appendChild(spec);
 
   const desc = gearDescription(itemRecord, lang);
+  const descSection = h('div', 'detail-section');
+  descSection.appendChild(h('div', 'detail-label', t(lang, 'gear.description')));
   if (desc) {
-    const descSection = h('div', 'detail-section');
-    descSection.appendChild(h('div', 'detail-label', t(lang, 'gear.description')));
     descSection.appendChild(h('p', 'detail-desc-text', desc));
-    card.appendChild(descSection);
+  } else {
+    descSection.appendChild(h('p', 'empty-note', t(lang, 'gear.notProvided')));
   }
+  card.appendChild(descSection);
 
   const baseSection = h('div', 'detail-section');
   baseSection.appendChild(h('div', 'detail-label', t(lang, 'gear.officialBase')));
   if (!itemRecord) {
-    baseSection.appendChild(h('p', 'empty-note', t(lang, 'gear.noBaseStats')));
+    baseSection.appendChild(h('p', 'empty-note', t(lang, 'gear.notProvided')));
   } else {
     const computed = gearOfficialBase(entry, itemRecord);
     const grid = h('div', 'base-grid');
@@ -1691,19 +1781,25 @@ function renderGearDetail(host, entry, lookup, rawIdOverride) {
   card.appendChild(baseSection);
 
   const jobs = gearJobNames(itemRecord);
-  if (jobs.length > 0) {
-    const jobsSection = h('div', 'detail-section');
-    jobsSection.appendChild(h('div', 'detail-label', t(lang, 'gear.jobs')));
-    const jobList = h('div', 'chip-list');
+  const jobsSection = h('div', 'detail-section');
+  jobsSection.appendChild(h('div', 'detail-label', t(lang, 'gear.jobs')));
+  const jobList = h('div', 'chip-list');
+  if (!itemRecord) {
+    jobList.appendChild(h('span', 'chip', t(lang, 'gear.notProvided')));
+  } else if (jobs.length === 0) {
+    jobList.appendChild(h('span', 'chip', t(lang, 'gear.allJobs')));
+  } else {
     for (const job of jobs) jobList.appendChild(h('span', 'chip', job));
-    jobsSection.appendChild(jobList);
-    card.appendChild(jobsSection);
   }
+  jobsSection.appendChild(jobList);
+  card.appendChild(jobsSection);
 
   const effects = gearEffects(itemRecord, lang);
   const effectsSection = h('div', 'detail-section');
   effectsSection.appendChild(h('div', 'detail-label', t(lang, 'gear.effectsTitle')));
-  if (effects.length === 0) {
+  if (!itemRecord) {
+    effectsSection.appendChild(h('p', 'empty-note', t(lang, 'gear.notProvided')));
+  } else if (effects.length === 0) {
     effectsSection.appendChild(h('p', 'empty-note', t(lang, 'gear.noEffects')));
   } else {
     const effectList = h('ul', 'effect-list');
@@ -1713,14 +1809,32 @@ function renderGearDetail(host, entry, lookup, rawIdOverride) {
   card.appendChild(effectsSection);
 
   const tierNumber = gearClampTier(fieldPresent(entry, 'tier') ? entry.tier : 1);
-  const tierEffects = gearTierEffects(itemRecord, tierNumber, lang);
+  const tierRows = Array.from({ length: 12 }, (_, index) => ({
+    tier: index + 1,
+    lines: gearTierEffects(itemRecord, index + 1, lang),
+  }));
   const tierSection = h('div', 'detail-section');
-  tierSection.appendChild(h('div', 'detail-label', t(lang, 'gear.tierEffectsAt', { tier: tierNumber })));
-  if (tierEffects.length === 0) {
+  tierSection.appendChild(h('div', 'detail-label', t(lang, 'gear.tierEffectsTitle')));
+  if (!itemRecord) {
+    tierSection.appendChild(h('p', 'empty-note', t(lang, 'gear.notProvided')));
+  } else if (tierRows.every((row) => row.lines.length === 0)) {
     tierSection.appendChild(h('p', 'empty-note', t(lang, 'gear.noTierEffects')));
   } else {
-    const tierList = h('ul', 'effect-list tier-effect-list');
-    for (const line of tierEffects) tierList.appendChild(h('li', 'effect-line', line));
+    const tierList = h('div', 'tier-effect-list');
+    for (const row of tierRows) {
+      const block = h('div', `tier-effect-row${row.tier === tierNumber ? ' is-current' : ''}`);
+      const label = h('div', 'tier-effect-label', t(lang, 'gear.tierN', { tier: row.tier }));
+      if (row.tier === tierNumber) label.appendChild(h('span', 'tier-current', t(lang, 'gear.currentTier')));
+      block.appendChild(label);
+      if (row.lines.length === 0) {
+        block.appendChild(h('p', 'empty-note', t(lang, 'gear.noTierEffects')));
+      } else {
+        const list = h('ul', 'effect-list');
+        for (const line of row.lines) list.appendChild(h('li', 'effect-line', line));
+        block.appendChild(list);
+      }
+      tierList.appendChild(block);
+    }
     tierSection.appendChild(tierList);
   }
   card.appendChild(tierSection);
@@ -1951,6 +2065,7 @@ function buildGearSection(rawP) {
     button.addEventListener('click', () => {
       if (state.drawer.gearSlot === slot) return;
       state.drawer.gearSlot = slot;
+      writeUrl({ push: true });
       for (const sibling of grid.querySelectorAll('.gear-slot')) {
         const on = sibling.dataset.slot === slot;
         sibling.classList.toggle('is-selected', on);
@@ -2371,10 +2486,13 @@ function syncDrawerTabLabels(lang) {
 function showDrawerTab(id) {
   const d = state.drawer;
   if (d.kind !== 'full' || !DRAWER_TABS.includes(id)) return;
+  if (d.tab === id && !d.gearSlot) return;
   const body = D.drawerBody;
   const oldPage = body.querySelector('.drawer-page.is-active');
   if (oldPage) d.scrollTops[d.tab] = body.scrollTop;
   d.tab = id;
+  d.gearSlot = null;
+  writeUrl({ push: true });
   if (D.drawerTabs) {
     for (const button of D.drawerTabs.querySelectorAll('[role="tab"]')) {
       const on = button.dataset.tab === id;
@@ -2540,12 +2658,23 @@ function abortDrawerRequest() {
   d.loading = false;
 }
 
-function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
+function openDrawer(
+  name,
+  { updateUrl = true, trigger = null, tab = 'overview', slot = null, fromUrl = false } = {},
+) {
   if (!isValidPlayerName(name)) return;
-  if (!currentRowNames().has(name)) return;
   const d = state.drawer;
+  const nextTab = DRAWER_TABS.includes(tab) ? tab : 'overview';
+  const nextSlot = nextTab === 'gear' && slot && /^[a-z][a-z0-9_]{0,23}$/.test(slot) ? slot : null;
   if (d.open && d.player === name) {
-    if (updateUrl) writeUrl();
+    const changed = d.tab !== nextTab || d.gearSlot !== nextSlot;
+    d.tab = nextTab;
+    d.gearSlot = nextSlot;
+    if (changed) {
+      d.scrollTops = {};
+      renderDrawer();
+    }
+    if (updateUrl) writeUrl({ push: true });
     return;
   }
 
@@ -2561,7 +2690,6 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
     d.loadedAt = null;
     d.loading = false;
     d.renderedPlayer = null;
-    d.gearSlot = null;
   } else {
     d.open = true;
     d.player = name;
@@ -2574,15 +2702,16 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
     d.loadedAt = null;
     d.loading = false;
     d.renderedPlayer = null;
-    d.gearSlot = null;
     d.returnFocus = trigger || findPlayerTrigger(name) || D.rankPanel;
     setBackgroundInert(true);
     D.drawerLayer.hidden = false;
     document.documentElement.classList.add('drawer-open');
   }
+  if (fromUrl) d.historyPushed = false;
 
-  if (updateUrl) writeUrl();
-  d.tab = 'overview';
+  d.tab = nextTab;
+  d.gearSlot = nextSlot;
+  if (updateUrl) writeUrl({ push: true });
   d.scrollTops = {};
   renderDrawer();
   D.drawerClose.focus({ preventScroll: true });
@@ -2791,14 +2920,29 @@ function loadInspect(name, { force = false, reason = 'open' } = {}) {
 }
 
 function syncDrawerAfterRank() {
-  const rawPlayer = new URL(window.location.href).searchParams.get('player');
-  const names = currentRowNames();
+  const url = new URL(window.location.href);
+  const rawPlayer = url.searchParams.get('player');
   const d = state.drawer;
-  if (rawPlayer !== null && isValidPlayerName(rawPlayer) && names.has(rawPlayer)) {
-    if (!(d.open && d.player === rawPlayer)) openDrawer(rawPlayer, { updateUrl: false });
+  const known = rawPlayer !== null && dataRows(state.data).some((row) => row && row.name === rawPlayer);
+  if (known && isValidPlayerName(rawPlayer)) {
+    if (!(d.open && d.player === rawPlayer)) {
+      const tab = state.pendingTab || url.searchParams.get('tab');
+      const slot = state.pendingSlot || url.searchParams.get('slot');
+      state.pendingTab = null;
+      state.pendingSlot = null;
+      openDrawer(rawPlayer, {
+        updateUrl: false,
+        tab: DRAWER_TABS.includes(tab) ? tab : 'overview',
+        slot: slot && /^[a-z][a-z0-9_]{0,23}$/.test(slot) ? slot : null,
+        fromUrl: true,
+      });
+    } else {
+      state.pendingTab = null;
+      state.pendingSlot = null;
+    }
     return;
   }
-  if (d.open && (!d.player || !names.has(d.player))) {
+  if (d.open && !d.player) {
     closeDrawer({ restoreFocus: false, updateUrl: false, silent: true });
   }
 }
@@ -2812,6 +2956,11 @@ function drawerFocusable() {
 
 function onDocumentKeydown(event) {
   const d = state.drawer;
+  if (event.key === 'Escape' && state.mobilePanel) {
+    event.preventDefault();
+    closeMobilePanels();
+    return;
+  }
   if (!d.open) return;
   if (event.key === 'Escape') {
     event.preventDefault();
@@ -2841,12 +2990,28 @@ function onDocumentKeydown(event) {
 
 function handlePopState() {
   const d = state.drawer;
-  const rawPlayer = new URL(window.location.href).searchParams.get('player');
-  if (rawPlayer === null || !isValidPlayerName(rawPlayer) || !currentRowNames().has(rawPlayer)) {
+  const url = new URL(window.location.href);
+  const rawPlayer = url.searchParams.get('player');
+  closeMobilePanels();
+  if (rawPlayer === null || !isValidPlayerName(rawPlayer)) {
     if (d.open) closeDrawer({ updateUrl: false, restoreFocus: true });
     return;
   }
-  if (!(d.open && d.player === rawPlayer)) openDrawer(rawPlayer, { updateUrl: false });
+  const tab = url.searchParams.get('tab');
+  const slot = url.searchParams.get('slot');
+  const nextTab = DRAWER_TABS.includes(tab) ? tab : 'overview';
+  const nextSlot = nextTab === 'gear' && slot && /^[a-z][a-z0-9_]{0,23}$/.test(slot) ? slot : null;
+  if (!(d.open && d.player === rawPlayer)) {
+    openDrawer(rawPlayer, { updateUrl: false, tab: nextTab, slot: nextSlot, fromUrl: true });
+    d.historyPushed = true;
+    return;
+  }
+  if (d.tab !== nextTab || d.gearSlot !== nextSlot) {
+    d.tab = nextTab;
+    d.gearSlot = nextSlot;
+    d.scrollTops = {};
+    renderDrawer();
+  }
 }
 
 function renderAll() {
@@ -2957,13 +3122,57 @@ async function loadRank(reason = 'refresh') {
   }
 }
 
+function setMobilePanel(name) {
+  const next = name === 'filters' || name === 'more' ? name : null;
+  state.mobilePanel = next;
+  D.mobileFiltersBtn.setAttribute('aria-expanded', String(next === 'filters'));
+  D.mobileMoreBtn.setAttribute('aria-expanded', String(next === 'more'));
+  D.mobileFiltersPanel.hidden = next !== 'filters';
+  D.mobileMorePanel.hidden = next !== 'more';
+  document.documentElement.classList.toggle('mobile-panel-open', Boolean(next));
+}
+
+function closeMobilePanels() {
+  if (state.mobilePanel) setMobilePanel(null);
+}
+
+async function copyDrawerLink() {
+  const url = window.location.href;
+  let copied = false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch (_) {
+    /* Clipboard API unavailable: fall back to a temporary selection. */
+  }
+  if (!copied) {
+    const field = document.createElement('textarea');
+    field.value = url;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch (_) {
+      copied = false;
+    }
+    field.remove();
+  }
+  if (copied) announce(t(state.lang, 'ui.copied'));
+}
+
 function bindEvents() {
-  D.langGroup.addEventListener('click', (event) => {
+  document.querySelector('.site-header').addEventListener('click', (event) => {
     const button = event.target && event.target.closest
       ? event.target.closest('button[data-lang]')
       : null;
     if (!button) return;
     const next = button.dataset.lang;
+    closeMobilePanels();
     if (!SUPPORTED_LANGS.includes(next) || next === state.lang) return;
     state.lang = next;
     updateNumberFormatter();
@@ -2975,6 +3184,38 @@ function bindEvents() {
     state.theme = normalizeTheme(D.themeSelect.value);
     writeStored(STORAGE_KEYS.theme, state.theme);
     applyTheme();
+    renderControls();
+    D.mobileThemeSelect.value = state.theme;
+  });
+
+  D.mobileThemeSelect.addEventListener('change', () => {
+    state.theme = normalizeTheme(D.mobileThemeSelect.value);
+    writeStored(STORAGE_KEYS.theme, state.theme);
+    applyTheme();
+    renderControls();
+    D.themeSelect.value = state.theme;
+  });
+
+  D.mobileFiltersBtn.addEventListener('click', () => {
+    setMobilePanel(state.mobilePanel === 'filters' ? null : 'filters');
+  });
+  D.mobileMoreBtn.addEventListener('click', () => {
+    setMobilePanel(state.mobilePanel === 'more' ? null : 'more');
+  });
+  D.mobileFiltersDone.addEventListener('click', () => {
+    closeMobilePanels();
+    D.mobileFiltersBtn.focus();
+  });
+  D.mobileCatSelect.addEventListener('change', () => {
+    selectCategory(D.mobileCatSelect.value);
+  });
+  D.mobileJobSelect.addEventListener('change', () => {
+    selectJob(D.mobileJobSelect.value);
+  });
+  document.addEventListener('click', (event) => {
+    if (!state.mobilePanel) return;
+    if (event.target.closest && event.target.closest('.site-header')) return;
+    closeMobilePanels();
   });
 
   D.refreshBtn.addEventListener('click', () => {
@@ -3028,6 +3269,9 @@ function bindEvents() {
 
   D.drawerClose.addEventListener('click', () => closeDrawer());
   D.drawerBackdrop.addEventListener('click', () => closeDrawer());
+  D.drawerShare.addEventListener('click', () => {
+    copyDrawerLink();
+  });
   D.drawerRefresh.addEventListener('click', () => {
     const player = state.drawer.player;
     if (!player || state.drawer.loading) return;

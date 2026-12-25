@@ -931,13 +931,13 @@ async def test_motion_and_touch(browser, page_url: str) -> None:
         await wait_success(page, 30)
 
         targets = await page.evaluate(
-            """() => ['langHans', 'langHant', 'themeSelect', 'refreshBtn', 'jobSelect', 'tab-power']
+            """() => ['mobileFiltersBtn', 'mobileMoreBtn', 'refreshBtn', 'jobSelect', 'tab-power']
               .map(id => { const el = document.getElementById(id); if (!el) return {id, h: 0};
                 const r = el.getBoundingClientRect(); return {id, h: Math.round(r.height * 10) / 10}; })"""
         )
         check(
             "a11y.touch_targets_44px_390",
-            len(targets) == 6 and all(t["h"] >= 44 for t in targets),
+            len(targets) == 5 and all(t["h"] >= 44 for t in targets),
             f"targets={targets}",
         )
 
@@ -1601,7 +1601,7 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             and "+50% 肉类回复量" not in detail
             and base_values == ["0", "0", "37.8"]
             and "官方计算基础属性" in detail and "按实例的精炼、品质、星级、阶级换算" in detail
-            and "第 10 阶 ★ 效果" in detail and "★ +10 STR" in detail
+            and "第 10 阶" in detail and "当前阶级" in detail and "★ +10 STR" in detail
             and "急速 +10" in detail and "范围 +10%（技能效果、光环）" in detail
             and "箭雨 伤害 +17%" in detail and "+10 STR" in detail
             and "官方未提供繁中" not in detail
@@ -1638,7 +1638,7 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             await text(page, "#gearDetail .detail-name") == "卡卡普剑"
             and "短剑" in detail and "职业限制" in detail
             and "弓箭手" in detail and "剑士" in detail and "魔法师" in detail
-            and "第 12 阶 ★ 效果" in detail
+            and "第 12 阶" in detail
             and "★ 中毒、燃烧与出血伤害 +36%" in detail and "★ 命中时晕眩机率 +12%" in detail
             and "第2章" in detail and "官方计算基础属性" in detail
             and weapon_base == ["237", "0", "0"]
@@ -1664,7 +1664,7 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             "gear.official_zh_hant",
             "卡卡普劍" in detail_trad and "短劍" in detail_trad and "職業限制" in detail_trad
             and "官方計算基礎屬性" in detail_trad and "官方效果" in detail_trad
-            and "第 12 階 ★ 效果" in detail_trad
+            and "第 12 階" in detail_trad and "目前階級" in detail_trad
             and "★ 中毒、燃燒與出血傷害 +36%" in detail_trad
             and "白色素貞卡片" not in detail_trad and "白素貞卡片" in detail_trad
             and "#4372 · 頭飾" in detail_trad and "+50% 肉類回復量" in detail_trad
@@ -1686,7 +1686,7 @@ async def test_gear_viewer(browser, page_url: str) -> None:
         detail_simp = await text(page, "#gearDetail")
         check(
             "gear.official_switch_back_hans",
-            "短剑" in detail_simp and "第 12 阶 ★ 效果" in detail_simp
+            "短剑" in detail_simp and "第 12 阶" in detail_simp and "当前阶级" in detail_simp
             and "★ 中毒、燃烧与出血伤害 +36%" in detail_simp
             and "+50% 肉类回复量" in detail_simp and "#4372 · 头饰" in detail_simp,
             f"detail={detail_simp[:320]!r}",
@@ -1850,7 +1850,9 @@ async def test_player_drawer_responsive_theme_i18n(browser, page_url: str) -> No
                 await wait_success(page, 30)
                 hant = vw == 390 and scheme == "dark"
                 if hant:
-                    await page.click("#langHant")
+                    await page.click("#mobileMoreBtn")
+                    await page.locator("#mobileMorePanel .lang-btn[data-lang='zh-Hant']").click()
+                    await page.keyboard.press("Escape")
                     await page.wait_for_timeout(50)
                 await page.locator("#rankBody button.player-open").first.click()
                 await wait_drawer_ready(page)

@@ -6,7 +6,7 @@
 
 - 来源：GUOFU 官方前端公开静态文件（`build/main-*.js`、`build/soul_linker-*.js`、官方资源清单 `assets/index.json`）与公开图片资源。
 - 不来源：登录接口、账号角色、排行榜玩家资料、私聊/组队等任何私有数据；抽取脚本不使用测试凭据，也不调用写接口。
-- 中文内容：只采用官方静态数据中已经有中文的字段（`name` / `nameS`、`desc` / `descS`、`effects` / `effectsS`、装备 `wtypeName` / `wtypeNameS`），装备武器类型由官方 `main.js` 的 `AH_WT` 表解析繁体并生成简体。缺失官方中文时，简体界面保留英文并标注来源语言，**不做机器翻译**；缺少 `effectsS` 的卡片/装备回退到官方繁体 `effects`。因此部分道具、卡片、装备在当前数据版本仍显示英文名与英文描述。
+- 中文内容：只采用官方静态数据中已经有中文的字段（`name` / `nameS`、`desc` / `descS`、`effects` / `effectsS`、装备 `wtypeName` / `wtypeNameS`），装备武器类型由官方 `main.js` 的 `AH_WT` 表解析繁体并生成简体。缺失官方中文时，简体界面保留英文/原文并标注，**不做机器翻译**；缺少 `effectsS` 的卡片/装备回退到官方繁体 `effects`。因此部分道具、卡片、装备在当前数据版本仍显示英文名与英文描述。
 - 官方未提供的结构化字段（例如 NPC 对话、任务文本、剧情正文）不收录，也不推测补写。
 - 资源全部为官方公开图标/卡面/道具图的静态副本，运行时只从本站 `data/wiki/assets/` 读取。
 
@@ -27,12 +27,36 @@ data/wiki/
   maps.json            地图
   pets.json            宠物
   gear-lookup.json     详情抽屉精简查表 schemaVersion 3（equipment/cards/skills 与 talents/pets/jobs 名称及官方效果）
+  local-usage.json     本服玩家公开快照的使用聚合（schemaVersion 1，非官方数据）
   assets/              目录内图片（icons / items / cards 等）
 ```
 
 `data/wiki/index.json` 是搜索用的轻量索引，每项至少含 `cat`、`id`、`name`、`nameS`、`en`、`icon`、`image`、`sub`、`search`。分类文件统一为 `{schemaVersion, cat, count, items}`；每条记录保留 `id`、名称、英文名、描述、图标/图片路径与分类专属字段（例如职业 `branches` / `tier` / `hp`，装备 `slot` / `wtypeName` / `effects` / `tierEffects` / `cards` / `holders`，卡片 `compound` / `effects` / `bonuses` / `cardSlots` / `holders`）。`cards[].effects` 与 `cards[].effectsS` 为 3,950 张卡片全量非空的官方效果行；装备 `effects`/`effectsS` 覆盖 58 条带静态效果的装备，`tierEffects`/`tierEffectsS` 为 756 条装备的 12 阶嵌套数组（`tierEffects[0]` 为第 1 阶），`wtypeName`/`wtypeNameS` 覆盖 445 条。`cardSlots` 属于历史字段，只在原始 JSON 中保留，图鉴与详情抽屉主界面不展示。完整字段以 `data/wiki/meta.json` 的 `source` 与各分类 JSON 为准。
 
-`data/wiki/gear-lookup.json` 供玩家详情抽屉使用，schemaVersion 3，顶层为 `{schemaVersion:3, sourceVersion, equipment, cards, skills, talents, pets, jobs}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/武器类型（`wtypeName`/`wtypeNameS`）/官方说明/静态官方效果（`effects`/`effectsS`）/12 阶阶级效果（`tierEffects`/`tierEffectsS`）/职业限制/状态；`cards` 同时保留原始变体卡号（如 `5004372`）与基础卡 ID（如 `4372`，玩家卡片实例 `%10000` 的回落键），含名称/描述/卡图与缩略图/怪物/合成部位/官方效果（`effects`/`effectsS`）/加成/状态；`skills` 以技能 key 为键，含名称/英文名；`talents` 为全部 3,013 条天赋的名称与职业/分支信息，`pets` 为 56 条宠物名称/图标，`jobs` 为 40 条职业名称。当前 `equipment` 90 / `cards` 258 / `skills` 60。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。该文件由 `scripts/build_gear_lookup.py` 在 `update_wiki.py` 之后生成（`update_wiki.py` 同步调用生成逻辑），当前为 861,679 字节；当前构建 `data/wiki/` 共 3,420 个文件（含 gear-lookup.json 与 assets）、28,360,535 字节，图鉴本体仍为 10 类、9,865 条。
+`data/wiki/gear-lookup.json` 供玩家详情抽屉使用，schemaVersion 3，顶层为 `{schemaVersion:3, sourceVersion, equipment, cards, skills, talents, pets, jobs}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/武器类型（`wtypeName`/`wtypeNameS`）/官方说明/静态官方效果（`effects`/`effectsS`）/12 阶阶级效果（`tierEffects`/`tierEffectsS`）/职业限制/状态；`cards` 同时保留原始变体卡号（如 `5004372`）与基础卡 ID（如 `4372`，玩家卡片实例 `%10000` 的回落键），含名称/描述/卡图与缩略图/怪物/合成部位/官方效果（`effects`/`effectsS`）/加成/状态；`skills` 以技能 key 为键，含名称/英文名；`talents` 为全部 3,013 条天赋的名称与职业/分支信息，`pets` 为 56 条宠物名称/图标，`jobs` 为 40 条职业名称。当前 `equipment` 90 / `cards` 258 / `skills` 60。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。该文件由 `scripts/build_gear_lookup.py` 在 `update_wiki.py` 之后生成（`update_wiki.py` 同步调用生成逻辑），当前为 861,679 字节。
+
+`data/wiki/local-usage.json` 是**本服公开快照聚合**，不是官方数据。由 `scripts/build_local_usage.py` 读取 `data/profiles.json` 的 27 名玩家离线生成，页面与构建过程都不发网络请求。结构：
+
+```json
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-25T04:15:40Z",
+  "source": "本地玩家快照（data/profiles.json）",
+  "playerCount": 27,
+  "categories": {
+    "equipment": { "<itemId>": { "players": ["玩家名"], "occurrences": 10 } },
+    "cards": { "<baseCardId>": { "players": ["玩家名"], "occurrences": 12,
+      "variants": { "<rawCardId>": { "players": ["玩家名"], "occurrences": 12 } } } },
+    "items": {}, "skills": {}, "talents": {}, "jobs": {}, "pets": {}
+  }
+}
+```
+
+- `players` 按玩家名去重，`occurrences` 为快照中出现次数；`cards` 以 `%10000` 基础卡 ID 聚合，同时保留原始变体统计。
+- 当前类别条目数：jobs 7 / pets 11 / equipment 90 / items 90 / cards 97 / skills 60 / talents 206。
+- 主页“本服玩家正在使用”取使用最多的 18 个条目；详情页合并“本榜持有玩家”为单一聚合区，显示去重人数、出现次数与玩家名（链到榜单抽屉深链），并明确标注“来自本服快照（27 名玩家）”。旧的 `holders` 字段仅作为无 `local-usage.json` 时的回退。
+
+当前构建 `data/wiki/` 共 3,421 个文件（含 gear-lookup.json、local-usage.json 与 assets）、28,442,353 字节，图鉴本体仍为 10 类、9,865 条。
 
 ### 官方效果与装备资料抽取
 
@@ -50,34 +74,41 @@ data/wiki/
 python scripts/update_wiki.py
 python scripts/update_wiki.py --refresh-assets
 python scripts/update_wiki.py --max-workers 8
+python scripts/build_gear_lookup.py
+python scripts/build_local_usage.py
 ```
 
 - 需要本机能访问 GUOFU 公开静态站点；不需要账号、密码、token 或 relay。
-- 脚本只读官方公开资产，写出 `data/wiki/meta.json`、`index.json`、10 个分类 JSON 与 `data/wiki/assets/`；更新前建议备份当前 `data/wiki/`，脚本重跑会覆盖生成的 JSON 数据。完成后再运行 `scripts/build_pages.py`，构建脚本会校验 Wiki 数据文件、复制到 `dist/data/wiki/`，并把它计入构建版本的 SHA-256。
+- 脚本只读官方公开资产，写出 `data/wiki/meta.json`、`index.json`、10 个分类 JSON 与 `data/wiki/assets/`；更新前建议备份当前 `data/wiki/`，脚本重跑会覆盖生成的 JSON 数据。完成后再运行 `build_gear_lookup.py`（若未同步生成）、`build_local_usage.py` 与 `scripts/build_pages.py`，构建脚本会校验 Wiki 数据文件、复制到 `dist/data/wiki/`，并把它计入构建版本的 SHA-256。
 
 ## 页面与交互
 
-- 入口：顶栏「图鉴」→ `wiki.html`；首页展示 10 个分类卡片与「榜单在用」，搜索框对 `index.json` 建立内存索引，支持中文名、英文名、ID 与关键词，全部用文本节点渲染。
-- 路由：`#wiki/<cat>` 分类列表、`#wiki/<cat>/<id>` 详情、`#wiki/search/<query>` 搜索；无 hash 为图鉴首页，非法分类/不存在的条目显示明确空态。详情页含官方字段、装备命名后的基础属性 chips 与 12 阶效果表、卡片官方效果、关联条目、本榜持有玩家（若有）、原始官方数据折叠块；所有官方文本通过 `textContent` 写入。
-- 主题与语言：沿用站点的简体/繁体与浅色/深色设置，改动不触发重新请求。
-- 移动端：≤720px 单列布局，无页面级横向溢出；跳转链接、键盘焦点与 `aria-live` 状态与榜单页一致。
-- 不提供任意玩家资料查询、不写站点数据、不需要登录；本页不调用中继 `/api/inspect`。
+- 入口：桌面顶栏「图鉴」→ `wiki.html`，移动端可通过图鉴 URL 或页面内入口进入；首页展示 10 个分类入口、“本服玩家正在使用”（最多 18 个）与搜索框，搜索对 `index.json` 建立内存索引，支持中文名、英文名、ID 与关键词，全部用文本节点渲染。
+- 路由：`#wiki/<cat>` 分类列表（可带 `?q=<搜索词>&sort=name|id`）、`#wiki/<cat>/<id>` 详情、`#wiki/search?q=<query>` 搜索；无 hash 为图鉴首页，非法分类/不存在的条目显示明确空态。
+- 详情：面包屑返回分类；主区展示图标/卡面、名称、英文名、ID、描述，随后是官方字段（装备含部位、武器类型、官方公式计算的基础属性、静态官方效果与 12 阶效果表；卡片含关联怪物、镶嵌部位与官方效果）、关联条目、“本服玩家正在使用”聚合与原始官方数据折叠块。`cardSlots` 不进入主展示字段，只保留在原始官方数据中。所有官方文本通过 `textContent` 写入；缺失官方字段显示统一灰字占位。
+- 首页搜索快捷键：`/` 或 `Ctrl/Cmd+K` 聚焦并选中搜索框；输入框内 `Esc` 先清空、再按一次移出焦点；分类筛选输入框内 `Esc` 同样先清空再离开。搜索框带 `aria-keyshortcuts` 宣告。
+- 筛选与位置恢复：分类/搜索词/排序写进 hash 的 `q`/`sort`，从详情返回或 Browser Back 会恢复筛选；列表滚动位置与“加载更多”后的已加载数量通过 history state + `sessionStorage` 保存并在返回时恢复，刷新页面也能恢复当前会话的列表位置。
+- 数据时间与刷新：meta 条显示官方数据版本、构建数据时间（`build.json` 的 `builtAt`）、快照人数与刷新按钮。点击刷新只重新获取 `build.json`、`meta.json`、`index.json`、`local-usage.json` 与当前分类（详情再取当前条目），不整页 reload；保留当前条目、搜索词、排序、筛选、分段状态与滚动位置，刷新后焦点回到刷新按钮。失败在 meta 条就地提示并保留旧数据。
+- 主题与语言：沿用站点的简体/繁体与浅色/深色设置，改动不触发数据重新请求。
+- 移动端：≤720px 单列布局，无页面级横向溢出；分类入口 2 列；列表/详情文本与图片不撑破容器；跳转链接、键盘焦点与 `aria-live` 状态与榜单页一致。移动端顶栏只保留品牌与「更多」（语言/主题），刷新仍在数据 meta 条。
+- 不提供任意玩家资料查询、不写站点数据、不需要登录；本页不调用中继 `/api/inspect`，但“本服玩家正在使用”的玩家名会链到 `index.html?player=...` 的只读抽屉。
 
 ## 构建与验收
 
 ```powershell
 python scripts/build_pages.py --dev
 python scripts/qa_site.py --allow-local
-python scripts/qa_wiki_browser.py --node <node.exe 路径>
+python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000
 python scripts/qa_browser.py --node <node.exe 路径>
 ```
 
 - `scripts/qa_site.py` 校验 10 类必需文件、分类计数、索引数量、资源路径与引用、`effects`/`tierEffects`/`wtypeName` 数据完整性与查表 schema 3 字段契约、i18n、文档契约与敏感串。
-- `scripts/qa_wiki_browser.py` 是专用浏览器验收，覆盖首页、全部 10 类列表与详情、深链、搜索、键盘 skip link、简繁、深浅色、390×844 移动端、无 404、无 console/page error、无外部请求或无中继请求。
-- 具体数字与日志见 [README.md](../README.md) 的 QA 小节及 `docs/qa/` 下的验收记录。
+- `scripts/qa_wiki_browser.py` 是专用浏览器验收（当前 250 项），覆盖首页、全部 10 类列表与详情、深链、搜索、键盘 skip link、简繁、深浅色、390×844 移动端、无 404、无 console/page error、无外部请求或中继请求；并覆盖本服聚合、meta 数据时间与刷新、`/`/`Ctrl/Cmd+K`/`Esc`、筛选写 URL 与返回恢复、加载更多后的滚动恢复、刷新只更新当前数据区且保留状态。
+- 具体数字与日志见 [README.md](../README.md) 的 QA 小节及 `docs/qa/acceptance-2026-12-25-redesign.md`。
 
 ## 已知限制
 
-- 数据随官方静态包更新，不是实时抓取；`meta.json` 的 `source.version` 与构建版本用于追溯。
+- 数据随官方静态包更新，不是实时抓取；`meta.json` 的 `source.version` 与构建版本用于追溯。数据时间显示的是本次构建时间，不代表官方数据的发布精确时刻。
 - 未在官方静态包中提供中文的条目按英文原样显示；不做机器翻译，避免引入不可追溯文本。
-- 官方静态数据未包含的字段保持缺省，不补造；部分关系列表（如持有玩家）来自公开 Top30 快照，只代表当前快照覆盖面。
+- 官方静态数据未包含的字段保持缺省，不补造；`local-usage.json` 只代表 27 名公开快照玩家的覆盖情况，不代表全服真实持有率，也不等同于官方资料。
+- 图鉴刷新只重新读取同源静态文件；若线上静态文件未更新，刷新后内容不变。`build.json` 或 `local-usage.json` 读取失败时保留已有内存数据并继续展示。

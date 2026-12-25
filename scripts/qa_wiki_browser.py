@@ -532,12 +532,23 @@ async def test_mobile(browser):
         info = await overflow_info(page)
         check("mobile.home.no_overflow", info["doc"] <= info["win"] + 1 and not info["bad"], str(info))
         check("mobile.home.categories", await page.locator(".wiki-cat-card").count() == 10)
-        boxes = await page.evaluate("""() => ['#boardLink','#wikiLink','#themeSelect','#langHans','#langHant'].map(s => {
+        boxes = await page.evaluate("""() => ['#brandLink','#mobileMoreBtn'].map(s => {
             const r = document.querySelector(s).getBoundingClientRect();
             return {s, l:r.left, r:r.right, w:r.width, h:r.height, vw: window.innerWidth};
         })""")
         check("mobile.header.in_viewport", all(b["l"] >= -1 and b["r"] <= b["vw"] + 1 and b["w"] > 0 for b in boxes), str(boxes))
-        check("mobile.tap_targets", all(b["h"] >= 32 for b in boxes), str(boxes))
+        check("mobile.tap_targets", all(b["h"] >= 32 for b in boxes)
+              and await page.locator("#mobileMoreBtn").evaluate("(el) => el.getBoundingClientRect().height") >= 44, str(boxes))
+        await page.locator("#mobileMoreBtn").click()
+        await page.wait_for_function("() => !document.getElementById('mobileMorePanel').hidden")
+        check("mobile.more_panel", await page.locator("#mobileMorePanel .lang-btn").count() == 2
+              and await page.locator("#mobileThemeSelect option").count() >= 3, str(boxes))
+        await page.locator("#mobileThemeSelect").select_option("dark")
+        await page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'")
+        await page.locator("#mobileThemeSelect").select_option("light")
+        await page.wait_for_function("() => document.documentElement.dataset.theme === 'light'")
+        await page.keyboard.press("Escape")
+        await page.wait_for_function("() => document.getElementById('mobileMorePanel').hidden")
 
         await page.evaluate("() => { location.hash = '#wiki/jobs'; }")
         await wait_category(page, "职业")
@@ -568,8 +579,12 @@ async def test_mobile(browser):
         )
 
         # dark theme + strengthened card effect block on mobile
-        await page.locator("#themeSelect").select_option("dark")
+        await page.locator("#mobileMoreBtn").click()
+        await page.wait_for_function("() => !document.getElementById('mobileMorePanel').hidden")
+        await page.locator("#mobileThemeSelect").select_option("dark")
         await page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'")
+        await page.keyboard.press("Escape")
+        await page.wait_for_function("() => document.getElementById('mobileMorePanel').hidden")
         await page.evaluate("() => { location.hash = '#wiki/cards/5004372'; }")
         await wait_title(page, "白素贞卡片")
         info = await overflow_info(page)
@@ -581,6 +596,164 @@ async def test_mobile(browser):
             and await page.locator(".detail-main-col .effect-list li").count() == 4
             and "+175% 肉类回复量" in main and "【水漫金山】" in main and "头饰" in main,
             f"{info} main={main[:300]!r}",
+        )
+    finally:
+        await context.close()
+
+
+async def test_wiki_enhancements(browser, signals_acc):
+    context, page, signals = await new_page(browser)
+    try:
+        await goto(page)
+        meta = await page.locator("#wikiMetaBar").inner_text()
+        check(
+            "wiki.metabar.data",
+            "官方数据版本" in meta and "数据时间" in meta and "20261224d" in meta
+            and "本服快照（27 名玩家）" in meta and "数据时间: —" not in meta,
+            repr(meta),
+        )
+        refresh_btn = page.locator("#wikiRefreshBtn")
+        check(
+            "wiki.metabar.refresh_button",
+            await refresh_btn.count() == 1 and "刷新" in await refresh_btn.inner_text(),
+            repr(await refresh_btn.inner_text() if await refresh_btn.count() else ""),
+        )
+        home_text = await page.locator("#wikiView").inner_text()
+        used_cards = await page.locator(".used-strip .used-card").count()
+        first_used = await page.locator(".used-strip .used-card").first.inner_text() if used_cards else ""
+        check(
+            "wiki.home.local_usage",
+            "本服玩家正在使用" in home_text and "来自本服快照（27 名玩家）" in home_text
+            and 0 < used_cards <= 18 and "人" in first_used,
+            f"count={used_cards} first={first_used!r}",
+        )
+
+        await page.keyboard.press("/")
+        focused = await page.evaluate("() => document.activeElement && document.activeElement.id")
+        check("wiki.shortcut.slash_focus", focused == "wikiSearchInput", str(focused))
+        await page.keyboard.type("白素贞")
+        await page.keyboard.press("Escape")
+        value = await page.locator("#wikiSearchInput").input_value()
+        focused = await page.evaluate("() => document.activeElement && document.activeElement.id")
+        check("wiki.shortcut.esc_clear", value == "" and focused == "wikiSearchInput", f"{value!r} {focused!r}")
+        await page.keyboard.press("Escape")
+        focused = await page.evaluate("() => document.activeElement && document.activeElement.id")
+        check("wiki.shortcut.esc_blur", focused != "wikiSearchInput", str(focused))
+        await page.keyboard.press("Control+k")
+        focused = await page.evaluate("() => document.activeElement && document.activeElement.id")
+        shortcuts = await page.locator("#wikiSearchInput").get_attribute("aria-keyshortcuts") or ""
+        check("wiki.shortcut.ctrl_k_focus", focused == "wikiSearchInput" and "Control+K" in shortcuts and "Meta+K" in shortcuts,
+              f"{focused!r} {shortcuts!r}")
+
+        await page.evaluate("() => { location.hash = '#wiki/equipment/5022'; }")
+        await wait_detail(page)
+        panel = await page.locator("#localUsage").inner_text()
+        holder_href = await page.locator("#localUsage .holder-link").first.get_attribute("href")
+        check(
+            "wiki.detail.local_usage",
+            "本服玩家正在使用" in panel and "来自本服快照（27 名玩家）" in panel
+            and "去重 10 人 · 共 10 次" in panel and "0o弑o0" in panel
+            and holder_href is not None and "index.html?player=" in holder_href,
+            f"{panel!r} href={holder_href!r}",
+        )
+
+        await page.evaluate("() => { location.hash = '#wiki/jobs'; }")
+        await wait_category(page, "职业")
+        await page.locator(".wiki-filter").fill("初心者")
+        await page.wait_for_function("() => new URLSearchParams(location.hash.split('?')[1] || '').get('q') === '初心者'")
+        filtered_count = await page.locator(".wiki-results .wiki-card").count()
+        await page.locator(".wiki-sort").select_option("id")
+        await page.wait_for_function("() => new URLSearchParams(location.hash.split('?')[1] || '').get('sort') === 'id'")
+        check(
+            "wiki.filter.url",
+            0 < filtered_count < 40 and "sort=id" in await page.evaluate("() => location.hash"),
+            f"count={filtered_count} hash={await page.evaluate('() => location.hash')}",
+        )
+        await page.evaluate("() => { const a = document.querySelector('.wiki-results .wiki-card'); if (a) a.click(); }")
+        await wait_detail(page)
+        await page.go_back()
+        await wait_category(page, "职业")
+        await page.wait_for_function("() => { const el = document.querySelector('.wiki-filter'); return el && el.value === '初心者'; }")
+        restored_count = await page.locator(".wiki-results .wiki-card").count()
+        restored_q = await page.evaluate("() => new URLSearchParams(location.hash.split('?')[1] || '').get('q')")
+        check(
+            "wiki.filter.back_restores",
+            restored_count == filtered_count and restored_q == "初心者" and await page.locator(".wiki-sort").input_value() == "id",
+            f"count={restored_count}/{filtered_count} q={restored_q!r}",
+        )
+        await page.locator(".wiki-filter").focus()
+        await page.keyboard.press("Escape")
+        await page.wait_for_function("() => { const el = document.querySelector('.wiki-filter'); return el && el.value === ''; }")
+        cleared_count = await page.locator(".wiki-results .wiki-card").count()
+        cleared_q = await page.evaluate("() => new URLSearchParams(location.hash.split('?')[1] || '').get('q')")
+        focused = await page.evaluate("() => document.activeElement && document.activeElement.id")
+        check(
+            "wiki.filter.esc_clear",
+            cleared_count == 40 and cleared_q is None and focused == "wikiFilterInput",
+            f"count={cleared_count} q={cleared_q!r} focus={focused!r}",
+        )
+        await page.keyboard.press("Escape")
+        focused = await page.evaluate("() => document.activeElement && document.activeElement.id")
+        check("wiki.filter.esc_blur", focused != "wikiFilterInput", str(focused))
+
+        await page.evaluate("() => { location.hash = '#wiki/skills'; }")
+        await wait_category(page, "技能")
+        await page.locator(".wiki-more").click()
+        await page.wait_for_function("() => document.querySelectorAll('.wiki-results .wiki-card').length >= 240")
+        await page.evaluate("() => window.scrollTo(0, 1400)")
+        await page.wait_for_timeout(300)
+        y0 = await page.evaluate("() => window.scrollY")
+        clicked = await page.evaluate(
+            """() => {
+                const cards = [...document.querySelectorAll('.wiki-results .wiki-card')];
+                const card = cards.find((el) => {
+                    const r = el.getBoundingClientRect();
+                    return r.top > 120 && r.bottom < window.innerHeight - 10;
+                });
+                if (!card) return false;
+                card.click();
+                return true;
+            }"""
+        )
+        await wait_detail(page)
+        await page.go_back()
+        await wait_category(page, "技能")
+        await page.wait_for_timeout(450)
+        y1 = await page.evaluate("() => window.scrollY")
+        restored_cards = await page.locator(".wiki-results .wiki-card").count()
+        check(
+            "wiki.scroll.restored_with_load_more",
+            clicked and y0 > 900 and abs(y1 - y0) <= 120 and restored_cards >= 240,
+            f"clicked={clicked} y0={y0} y1={y1} cards={restored_cards}",
+        )
+
+        await page.evaluate("() => { location.hash = '#wiki/equipment/5022'; }")
+        await wait_detail(page)
+        await page.evaluate("() => { window.__wikiMarker = 'keep'; window.scrollTo(0, 420); }")
+        await page.wait_for_timeout(250)
+        refresh_y0 = await page.evaluate("() => window.scrollY")
+        request_start = len(signals[3])
+        await page.evaluate("() => { document.getElementById('wikiRefreshBtn').click(); }")
+        await page.wait_for_function("() => { const b = document.getElementById('wikiRefreshBtn'); return b && !b.disabled; }")
+        await page.wait_for_timeout(300)
+        refresh_y1 = await page.evaluate("() => window.scrollY")
+        marker = await page.evaluate("() => window.__wikiMarker")
+        refresh_requests = signals[3][request_start:]
+        check(
+            "wiki.refresh.region_only",
+            marker == "keep" and await page.locator("#localUsage").count() == 1
+            and "本服玩家正在使用" in await page.locator("#localUsage").inner_text()
+            and abs(refresh_y1 - refresh_y0) <= 80
+            and any("equipment.json" in url for url in refresh_requests)
+            and any("local-usage.json" in url for url in refresh_requests)
+            and any("meta.json" in url for url in refresh_requests),
+            f"marker={marker!r} y={refresh_y0}->{refresh_y1} reqs={refresh_requests[:8]}",
+        )
+        errors, console_errors, bad_responses, _ = signals
+        check(
+            "wiki.enhancements.no_errors",
+            not errors and not console_errors and not bad_responses,
+            f"errors={errors} console={console_errors} bad={bad_responses}",
         )
     finally:
         await context.close()
@@ -604,6 +777,7 @@ async def main() -> int:
             await test_equipment_and_card_effects(browser, acc)
             await test_lang_theme_storage(browser)
             await test_auto_theme(browser)
+            await test_wiki_enhancements(browser, acc)
             await test_mobile(browser)
         finally:
             await browser.close()

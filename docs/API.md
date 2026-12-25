@@ -70,7 +70,7 @@
 ```
 
 - 中继响应形状接受两类：完整详情（`name` 非空字符串 + `look` 对象 + `p` 对象）；或最小空态 `{"ok":true}` 且不带 `name`/`look`/`p`。其余视为 `upstream_invalid_shape`。
-- 站点只按字段原样展示：`look`、`p.stats`、`talents`、`gear[].cards/affixes`、`record` 等 map/数组按 key/value 遍历，`look.pet` 等字符串直接显示；不套用旧 RORank 的公式或百科，服务端未来新增的未知字段由只读通用兜底展示。缺失字段显示“官方未返回”。
+- 站点只按字段原样展示 `look`、`p.stats`、`talents`、`gear[].cards/affixes`、`record` 等 map/数组，`look.pet` 等字符串直接显示；不套用旧 RORank 的公式或百科，服务端未来新增的未知字段由只读通用兜底展示。缺失字段显示“官方未返回”。唯一的前端派生值是装备基础属性（见下文官方公式）与词缀格式，界面均标明来源口径。
 - 官方未返回、404、429、502、超时、非法 JSON/形状均由中继映射为下表错误，不把上游原文或堆栈透传给浏览器。
 
 ## 2. 浏览器 → 中继
@@ -133,11 +133,22 @@ Origin: https://<pages-origin>
 - `index.json`：全量搜索索引 `{schemaVersion, count, items}`；
 - `jobs.json`、`skills.json`、`talents.json`、`equipment.json`、`items.json`、`cards.json`、`monsters.json`、`stages.json`、`maps.json`、`pets.json`：统一 `{schemaVersion, cat, count, items}`；
 - `gear-lookup.json`：玩家详情抽屉使用的精简查表 schemaVersion 3，结构 `{schemaVersion, sourceVersion, equipment, cards, skills, talents, pets, jobs}`（装备 90 条按 itemId，卡片 258 条同时保留原始变体卡号与基础卡 ID，技能 60 条按 key；天赋 3,013 条名称与职业/分支信息、宠物 56 条名称/图标、职业 40 条名称；名称含简体/繁体 `nameS`/`name` 与官方效果 `effects/effectsS`、装备 `tierEffects/tierEffectsS`（12 阶嵌套数组）、`wtypeName/wtypeNameS`；名称优先采用官方客户端内置的繁体中文名称表，简体由官方转换表生成；当前 861,679 字节）；
+- `local-usage.json`：由 `scripts/build_local_usage.py` 离线读取 `data/profiles.json` 27 名玩家生成的**本服快照使用聚合**，schemaVersion 1，顶层 `{schemaVersion, generatedAt, source, playerCount, categories}`；`categories` 含 `jobs/pets/equipment/items/cards/skills/talents`，每个条目为 `{players:[去重玩家名], occurrences, variants?}`；卡片按 `%10000` 基础 ID 聚合，`variants` 保留原始变体统计。该文件不是官方数据，界面必须与官方资料分区并标注快照来源；
 - `assets/`：公开图标、道具与卡面图片的静态副本。
 
 浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的条目保留官方英文原文并标注，不做机器翻译或补造。卡片/装备官方效果来自官方 `soul_linker` 内嵌定义，`qa_site.py` 校验 `cards[].effects` 3,950 条全量非空、装备静态效果 58 条、12 阶 `tierEffects` 756 条与 `wtypeName` 445 条；`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。
 
-玩家详情中的装备基础属性不是在响应中直接存在的字段，而是前端按官方客户端公式派生、并在界面标注“官方计算基础属性”的展示值：防具/饰品先取部位基础防御（铠甲 4、盾牌 3、头饰上/披风/鞋子各 2）乘阶级，武器按武器类型系数（0–1，如短剑 0、剑 0.35、弓 0.55、双手斧 1）与品质（1 / 1.05 / 1.1 / 1.15 / 1.2）计算，再乘精炼（阶 1–4 +0.04、5–7 +0.06、8–10 +0.12 的逐级累加）、星级与掉落升阶倍率；攻击取整，防御保留一位小数。词缀按官方格式模板输出（核心属性 `+10 STR`、急速 `急速 +10`、范围 `範圍 +10%（技能效果、光環）`、箭雨 `怪物互擊 傷害 +17%` 等）。卡片先按原始卡号查官方变体（如 `5004372`），未命中再按 `%10000` 基础卡号（如 `4372`）；`cardSlots` 仅保留在原始装备 JSON，不在详情主界面展示。
+图鉴顶部“数据时间”取同源 `build.json` 的 `builtAt`（构建写入的 UTC ISO 时间），不是官方数据源发布时间；官方版本取 `meta.json` 的 `source.version`。点击图鉴刷新会重新读取 `build.json`、`meta.json`、`index.json`、`local-usage.json` 与当前分类（详情再读取当前条目），不整页 reload；保留筛选、排序、条目与滚动位置。官网版本与聚合结构变更需重新构建发布后才可见。
+
+玩家详情中的装备基础属性不是在响应中直接存在的字段，而是前端按官方客户端公式派生、并在界面标注“官方计算基础属性”的展示值。当前实现口径（`src/app.js` 的 `gearOfficialBase` 与相邻辅助函数）：
+
+- **官方阶级**：优先取装备实例 `tier`（缺省 1）。若 `rg === 1` 则阶级 `+1`（上限 12）；否则基础上限为 `tier > 8 ? max(tier, 10) : (tier > 3 ? 8 : 3)`，秘密装备（`secret === true` 或 flags 含 `秘密`）再 `+1`，最后不超过上限。
+- **防具/饰品**：`基础防御 = 部位基础防御 × 官方阶级`；部位基础防御为铠甲 4、盾牌 3、头饰上 2、披风 2、鞋子 2，其余部位 0；不产出攻击/魔攻。
+- **武器**：先用武器类型系数算 `weaponBase = (25 + 20 × factor) × 1.1^(tier-1) × qualityMult`；`factor` 官方表（如短剑 0、剑 0.35、弓 0.55、双手斧 1，未知回退 0.15），`qualityMult` 取 quality 0–4 对应 `[1, 1.05, 1.1, 1.15, 1.2]`。法杖/书（`롯드`/`책`）取 `matk = weaponBase`、`atk = weaponBase × 0.4`；其他武器取 `atk = weaponBase`，仅当官方 `base.matk` 为真时 `matk = weaponBase`。
+- **实例缩放**：`scale = refineMult × 1.05^min(star,10) × dropMult`；`refineMult = 1 + 前 min(refine,10) 项之和`，前 4 级每级 +0.04、5–7 级每级 +0.06、8–10 级每级 +0.12；掉落升阶倍率仅对官方标记的 `dg6`（`dx.mult` 在 1.05–1.12 时采用）、`dg7`/`dg8`（`dx` 合法时 2.7，否则 1）生效，其余为 1。初始装备（`starter` / flags 含 `初始`）直接返回 0。
+- **取整**：攻击/魔攻四舍五入到整数，防御保留 1 位小数。
+- **词缀**：按官方格式模板输出，例如核心属性 `+10 STR`、急速 `急速 +10`、范围 `範圍 +10%（技能效果、光環）`、箭雨 `怪物互擊 傷害 +17%`。
+- **卡片与卡槽**：卡片先按原始卡号查官方变体（如 `5004372`），未命中再按 `%10000` 基础卡号（如 `4372`）；`cardSlots` 只保留在原始装备 JSON 与折叠区，不在详情主界面展示。
 
 ### 成功响应
 

@@ -1,0 +1,5 @@
+[main] reading existing branch
+[main] old tree dirs=16
+[main] parent=bce95a5f095a9a2c2796bc0ccd18a7d86c7256eb old_blobs=3575 tree=a7011fd2b6b724becbecfe65cd933fc8b2c0b5b8
+[main] desired=3585 reuse=3560 upload=25 delete=0
+[main] deleted paths: []

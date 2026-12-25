@@ -19,6 +19,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+from urllib.parse import quote
 
 from playwright.async_api import async_playwright
 
@@ -206,6 +207,9 @@ async def main() -> int:
         await page.goto(base + "/", wait_until="domcontentloaded")
         await wait_fresh(page)
         check("desktop.home.fresh", True)
+        check("desktop.header.primary_nav", await page.locator(".header-nav .header-link").count() == 2)
+        check("desktop.meta.time", bool(norm(await page.locator("#dataTime").inner_text())))
+        check("desktop.meta.refresh", await page.locator("#refreshBtn").is_visible())
         check("desktop.home.rows", await page.locator("#rankBody tr").count() >= 20)
         check("desktop.home.player", await page.locator("#rankBody button.player-open", has_text="0o弑o0").count() >= 1)
         await open_player_gear(page, "0o弑o0")
@@ -305,6 +309,31 @@ async def main() -> int:
         await page.screenshot(path=str(out_dir / "live-effects-board-hant-dark.png"))
         await ctx.close()
 
+        # ---- desktop: redesign deep link and share control --------------------------
+        dctx = await browser.new_context(
+            viewport={"width": 1440, "height": 1050}, device_scale_factor=1.25, locale="zh-CN"
+        )
+        dpage = await dctx.new_page()
+        attach(dpage)
+        await dpage.goto(
+            base + "/?player=" + quote("0o弑o0") + "&tab=gear&slot=head_top",
+            wait_until="domcontentloaded",
+        )
+        await wait_fresh(dpage)
+        await dpage.wait_for_selector("#drawerLayer:not([hidden])", timeout=30000)
+        await dpage.wait_for_selector("#drawer-tab-gear[aria-selected='true']", timeout=30000)
+        await dpage.wait_for_selector("#drawerBody .gear-slot[data-gear-slot='head_top'].is-selected", timeout=30000)
+        await wait_gear_name(dpage, "太阳神头盔")
+        check(
+            "redesign.deep_link.player_tab_slot",
+            all(x in dpage.url for x in ("player=", "tab=gear", "slot=head_top")),
+            dpage.url,
+        )
+        check("redesign.deep_link.drawer_open", await dpage.locator("#drawerLayer").is_visible())
+        check("redesign.share.button", await dpage.locator("#drawerShare").is_visible())
+        await dpage.screenshot(path=str(out_dir / "live-redesign-deeplink.png"))
+        await dctx.close()
+
         # ---- desktop: wiki ---------------------------------------------------------
         ctx2 = await browser.new_context(
             viewport={"width": 1440, "height": 1050}, device_scale_factor=1.25, locale="zh-CN"
@@ -314,6 +343,20 @@ async def main() -> int:
         await wiki.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
         await wait_wiki_title(wiki, "太阳神头盔")
         wiki_5022 = norm(await wiki.locator(".wiki-detail").inner_text())
+        wiki_meta = norm(await wiki.locator("#wikiMetaBar").inner_text())
+        check(
+            "redesign.wiki.meta_time_and_source",
+            "官方数据版本" in wiki_meta and "数据时间" in wiki_meta,
+            wiki_meta[:200],
+        )
+        check("redesign.wiki.refresh_button", await wiki.locator("#wikiRefreshBtn").is_visible())
+        wiki_usage = norm(await wiki.locator("#localUsage").inner_text())
+        check(
+            "redesign.wiki.local_usage",
+            "本服玩家正在使用" in wiki_usage and "来自本服快照（27 名玩家）" in wiki_usage,
+            wiki_usage[:240],
+        )
+        await wiki.screenshot(path=str(out_dir / "live-redesign-wiki-metabar-local-usage.png"))
         fields_5022 = norm(" ".join(await wiki.locator(".field-row").all_inner_texts()))
         tier_rows = wiki.locator(".tier-row")
         check("wiki.equipment.5022.tier_rows_12", await tier_rows.count() == 12, str(await tier_rows.count()))
@@ -396,6 +439,20 @@ async def main() -> int:
         attach(mobile)
         await mobile.goto(base + "/", wait_until="domcontentloaded")
         await wait_fresh(mobile)
+        check(
+            "mobile.header.filters_and_more",
+            await mobile.locator("#mobileFiltersBtn").is_visible()
+            and await mobile.locator("#mobileMoreBtn").is_visible(),
+        )
+        check(
+            "mobile.home.no_overflow",
+            await mobile.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"),
+        )
+        await mobile.click("#mobileMoreBtn")
+        await mobile.wait_for_selector("#mobileMorePanel:not([hidden])", timeout=10000)
+        check("mobile.more.panel", await mobile.locator("#mobileThemeSelect").is_visible())
+        await mobile.screenshot(path=str(out_dir / "live-redesign-mobile-more.png"))
+        await mobile.click("#mobileMoreBtn")
         await open_player_gear(mobile, "0o弑o0")
         mhead = mobile.locator("#drawerBody .gear-slot[data-gear-slot='head_top']")
         await mobile.wait_for_selector("#drawerBody .gear-slot[data-gear-slot='head_top']", timeout=20000)
@@ -410,6 +467,16 @@ async def main() -> int:
         await mobile.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
         await wait_wiki_title(mobile, "太阳神头盔")
         check("mobile.wiki.equipment.tier_rows_12", await mobile.locator(".tier-row").count() == 12)
+        mobile_wiki_usage = norm(await mobile.locator("#localUsage").inner_text())
+        check(
+            "mobile.wiki.local_usage",
+            "本服玩家正在使用" in mobile_wiki_usage and "来自本服快照（27 名玩家）" in mobile_wiki_usage,
+            mobile_wiki_usage[:200],
+        )
+        await mobile.click("#mobileMoreBtn")
+        await mobile.wait_for_selector("#mobileMorePanel:not([hidden])", timeout=10000)
+        check("mobile.wiki.more_panel", await mobile.locator("#mobileThemeSelect").is_visible())
+        await mobile.click("#mobileMoreBtn")
         check("mobile.wiki.equipment.no_overflow", await no_overflow(mobile, ".wiki-detail"))
         await mobile.screenshot(path=str(out_dir / "live-effects-mobile-equipment.png"), full_page=True)
 
