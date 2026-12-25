@@ -1,0 +1,6 @@
+[main] head=461e6f7af29444c209b4854eb9b5007ea6d168df tree=13d1b0630da50e750d4260490103f40b269c512b remote_blobs=3889 local_files=3890
+[main] changed=2 deleted=0
+  uploaded 2/2 blobs
+[main] tree created & verified: cced7b020c387fde44fa5ae866186b20ec726568 blobs=3890
+[main] commit=686a971d46abe370fb7a3979c716c19d63342955 parent=461e6f7af29444c209b4854eb9b5007ea6d168df
+[main] ref updated force=true

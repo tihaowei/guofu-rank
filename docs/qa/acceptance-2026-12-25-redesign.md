@@ -148,5 +148,5 @@
 ### 7.5 提交与回填记录
 
 - main 发布提交：`461e6f7af29444c209b4854eb9b5007ea6d168df`，tree `13d1b0630da50e750d4260490103f40b269c512b`（3,889 blobs，上传 65 个变更 blob，0 删除；父 `bcec71ab6d1e2e8b4cafb3d30117e282225af6ea`；完整显式树校验通过；日志 `docs/qa/deploy-main-2026-12-25-desc-zh.log`）。
-- main 回填提交：（回填后回填）
-- 回填内容：本节 7.3–7.5 最终数字与提交哈希、`README.md` 当前生产版本说明、`docs/qa/deploy-main-2026-12-25-desc-zh.log` 完整日志。
+- main 回填提交：`686a971d46abe370fb7a3979c716c19d63342955`，tree `cced7b020c387fde44fa5ae866186b20ec726568`（3,890 blobs，2 个变更：验收文档回填与 `docs/qa/deploy-main-2026-12-25-desc-zh.log`；父 `461e6f7af29444c209b4854eb9b5007ea6d168df`；日志 `docs/qa/deploy-main-backfill-2026-12-25-desc-zh.log`）。
+- 回填内容：本节 7.3–7.5 最终数字与提交哈希、`README.md` 当前生产版本说明、`docs/qa/deploy-main-2026-12-25-desc-zh.log` 完整日志；最终记录提交为本文件所在提交（父 `686a971d46abe370fb7a3979c716c19d63342955`，记录回填哈希并入库回填日志）。
