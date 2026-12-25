@@ -1,6 +1,6 @@
 {
-  "version": "c5fb720780",
-  "builtAt": "2026-12-25T05:20:34Z",
+  "version": "83f87a522e",
+  "builtAt": "2026-12-25T06:11:14Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
   "wiki": {
@@ -9,14 +9,14 @@
       "skills": 297,
       "talents": 3013,
       "equipment": 846,
-      "items": 1137,
+      "items": 1211,
       "cards": 3950,
       "monsters": 384,
       "stages": 97,
-      "maps": 45,
+      "maps": 58,
       "pets": 56
     },
-    "indexCount": 9865,
+    "indexCount": 9952,
     "gearLookup": {
       "equipment": 90,
       "cards": 258,
@@ -28,35 +28,35 @@
       "equipmentWithTierEffects": 756,
       "equipmentWithWtypeName": 445
     },
-    "files": 3421,
-    "bytes": 28442353,
-    "sha256": "37d00fdad8ce4ead1aeedf3d72e5aad16a3d5bf0f821bed992b651da6ee8cceb"
+    "files": 3656,
+    "bytes": 32946068,
+    "sha256": "e8b1404604c618bc89981780cc856fce83a18eecb00bda657bd78f264f709ec0"
   },
   "files": [
     {
       "path": "index.html",
       "bytes": 10867,
-      "sha256": "beed0e614bc91379fd64e8e3ad4ed467816bd6363cd4b142bf53dddfe1dbdc2b"
+      "sha256": "293c3c69d9c70c33ac4f49e22455d3a030ea707fed4cb2fd80f453a777d184c1"
     },
     {
       "path": "styles.css",
-      "bytes": 71746,
-      "sha256": "d8ddd92ab884032544610b8a0319a3b86c2466dfaa5d6dfd504bbe7d2dd15515"
+      "bytes": 72448,
+      "sha256": "01dffbe38afea94bc4ddf0d169f3d0141db05a8f72f7c852f18e50865afd2bf2"
     },
     {
       "path": "app.js",
-      "bytes": 116771,
-      "sha256": "620548847c77bf03d0861f9a959f724c2bb3162493c17851f1720d75d71cf264"
+      "bytes": 117190,
+      "sha256": "0784d846926aeedfc8b83584dbd0383773332ec5a6fa5348ec4dafb57e8c79eb"
     },
     {
       "path": "i18n.js",
-      "bytes": 40853,
-      "sha256": "bb14b052dbd7bd1d759d8fa5b1ed616a8bcfc71cf393cca831af459cd2e16b10"
+      "bytes": 41019,
+      "sha256": "f1562bc7df3b9b32130ff1c942b9360b6476f578266b26027a2bc84394160184"
     },
     {
       "path": "wiki.html",
       "bytes": 4540,
-      "sha256": "4fbc764dc2f9b338aeeef2c12d63e1f2c3ff6e19e870120ce0cb13cf74a58ff4"
+      "sha256": "19b31d876869782e7a23896a22c5faffc5e6af235f4ed041154a02819038e82a"
     },
     {
       "path": "wiki.css",
@@ -65,8 +65,8 @@
     },
     {
       "path": "wiki.js",
-      "bytes": 51784,
-      "sha256": "99831138879e9303b4e0e0e608fe0df71b7d5e016cadcdcf2ec61865b2078ecf"
+      "bytes": 52236,
+      "sha256": "2b57e682498c421d7b7f33ad177234366ebc3d19671b318444b62a633d550144"
     },
     {
       "path": "config.js",

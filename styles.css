@@ -3888,18 +3888,54 @@ html.drawer-open body {
   .header-inner {
     flex-wrap: nowrap;
     min-height: 58px;
-    gap: 8px;
+    gap: 6px;
   }
 
-  .header-nav,
   .header-controls {
     display: none;
+  }
+
+  .brand {
+    flex: 0 1 auto;
+    min-height: 44px;
+    gap: 6px;
+  }
+
+  .brand-mark {
+    width: 18px;
+    height: 18px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .brand-name {
+    overflow: hidden;
+    font-size: 16px;
+    text-overflow: ellipsis;
+  }
+
+  .header-nav {
+    display: flex;
+    flex: 0 0 auto;
+    order: 0;
+    gap: 2px;
+    margin-right: 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .header-link {
+    min-height: 44px;
+    padding: 0 7px;
+    font-size: 13px;
   }
 
   .mobile-head-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     flex: none;
     margin-left: auto;
   }
@@ -3907,9 +3943,9 @@ html.drawer-open body {
   .mobile-head-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 8px;
     border: 1px solid var(--line);
     border-radius: 999px;
     background: var(--surface);
@@ -3921,8 +3957,8 @@ html.drawer-open body {
   }
 
   .mobile-head-btn svg {
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
     flex: none;
   }
 
@@ -3976,12 +4012,31 @@ html.drawer-open body {
 }
 
 @media (max-width: 360px) {
-  .mobile-head-btn {
-    padding: 0 8px;
+  .header-inner {
+    gap: 4px;
+    padding-left: 10px;
+    padding-right: 10px;
   }
 
-  .brand-sub {
+  .brand-mark {
     display: none;
+  }
+
+  .brand-name {
+    font-size: 15px;
+  }
+
+  .header-link {
+    padding: 0 5px;
+  }
+
+  .mobile-head-actions {
+    gap: 3px;
+  }
+
+  .mobile-head-btn {
+    gap: 3px;
+    padding: 0 6px;
   }
 }
 

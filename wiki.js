@@ -6,7 +6,7 @@ import {
   hasKey,
   jobLabel,
   t,
-} from './i18n.js?v=c5fb720780';
+} from './i18n.js?v=83f87a522e';
 
 const CONFIG = Object.assign(
   {
@@ -211,6 +211,14 @@ function appendChildren(el, children) {
 
 function catLabel(cat) {
   return t(state.lang, `wiki.category.${cat}`);
+}
+
+function textIsEnglish(value) {
+  if (typeof value !== 'string' || value.trim() === '') return false;
+  const cjk = (value.match(/[\u3400-\u9fff]/g) || []).length;
+  if (!cjk) return true;
+  const latin = (value.match(/[A-Za-z]/g) || []).length;
+  return latin > 0 && cjk * 10 < latin;
 }
 
 function loc(rec, base) {
@@ -493,6 +501,7 @@ function detailBody(cat, rec) {
   for (const flag of rec.flags || []) chips.append(flagChip(flag));
 
   const desc = loc(rec, 'desc');
+  const descIsEnglish = textIsEnglish(desc);
   const descEl = desc
     ? h('p', { class: 'detail-desc' }, desc)
     : h('p', { class: 'detail-desc missing' }, t(state.lang, 'wiki.missingDesc'));
@@ -505,7 +514,8 @@ function detailBody(cat, rec) {
       en ? h('p', { class: 'detail-en' }, en) : null,
       h('p', { class: 'detail-id' }, `${t(state.lang, 'wiki.f.id')}: ${rec.id}`),
       chips.childNodes.length ? chips : null,
-      descEl));
+      descEl,
+      descIsEnglish ? h('p', { class: 'empty-note detail-desc-note' }, t(state.lang, 'official.englishNote')) : null));
 
   const fieldRows = [];
   for (const key of FIELD_SPECS[cat] || []) {

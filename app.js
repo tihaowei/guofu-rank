@@ -12,7 +12,7 @@ import {
   jobLabel,
   isCat,
   isJobFilter,
-} from './i18n.js?v=c5fb720780';
+} from './i18n.js?v=83f87a522e';
 
 const CONFIG = Object.assign(
   {
@@ -316,14 +316,15 @@ function buildControls() {
   }
   D.mobileJobSelect.replaceChildren(mobileJobFragment);
 
-  const themeFragment = document.createDocumentFragment();
-  for (const theme of THEMES) {
-    const option = document.createElement('option');
-    option.value = theme;
-    themeFragment.appendChild(option);
+  for (const select of [D.themeSelect, D.mobileThemeSelect]) {
+    const themeFragment = document.createDocumentFragment();
+    for (const theme of THEMES) {
+      const option = document.createElement('option');
+      option.value = theme;
+      themeFragment.appendChild(option);
+    }
+    select.replaceChildren(themeFragment);
   }
-  D.themeSelect.replaceChildren(themeFragment);
-  D.mobileThemeSelect.replaceChildren(themeFragment.cloneNode(true));
 }
 
 function isValidPlayerName(name) {
@@ -1479,6 +1480,14 @@ function gearDescription(record, lang) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function textIsEnglish(value) {
+  if (typeof value !== 'string' || value.trim() === '') return false;
+  const cjk = (value.match(/[\u3400-\u9fff]/g) || []).length;
+  if (!cjk) return true;
+  const latin = (value.match(/[A-Za-z]/g) || []).length;
+  return latin > 0 && cjk * 10 < latin;
+}
+
 function gearWtypeName(record, lang) {
   if (!isPlainObject(record)) return '';
   if (lang === 'zh-Hant') return record.wtypeName || record.wtypeNameS || record.wtype || '';
@@ -1756,6 +1765,7 @@ function renderGearDetail(host, entry, lookup, rawIdOverride) {
   descSection.appendChild(h('div', 'detail-label', t(lang, 'gear.description')));
   if (desc) {
     descSection.appendChild(h('p', 'detail-desc-text', desc));
+    if (textIsEnglish(desc)) descSection.appendChild(h('p', 'empty-note detail-desc-note', t(lang, 'official.englishNote')));
   } else {
     descSection.appendChild(h('p', 'empty-note', t(lang, 'gear.notProvided')));
   }
