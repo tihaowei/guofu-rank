@@ -1,6 +1,6 @@
 {
-  "version": "f6448a518e",
-  "builtAt": "2026-12-25T03:47:03Z",
+  "version": "00fbd8a800",
+  "builtAt": "2026-12-25T05:02:44Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
   "wiki": {
@@ -28,45 +28,45 @@
       "equipmentWithTierEffects": 756,
       "equipmentWithWtypeName": 445
     },
-    "files": 3420,
-    "bytes": 28360535,
-    "sha256": "64faeb17a6dcf18b1520415068f3041e89cc220c2d1351ec19032dc03558869f"
+    "files": 3421,
+    "bytes": 28442353,
+    "sha256": "37d00fdad8ce4ead1aeedf3d72e5aad16a3d5bf0f821bed992b651da6ee8cceb"
   },
   "files": [
     {
       "path": "index.html",
-      "bytes": 8156,
-      "sha256": "7007cf70cab1cb1364ae059c69de6267a6ad078b854726a668736e3c3e866451"
+      "bytes": 10867,
+      "sha256": "18833dbab4941fdf8e5e7bc46ab066cee3fd8e0fa07fa7d6dd576cd8f3d08415"
     },
     {
       "path": "styles.css",
-      "bytes": 67182,
-      "sha256": "d025e5c575bb1878b9a14fa6e202584db98bf47a23b71d3adbe01ad66493e8e3"
+      "bytes": 71746,
+      "sha256": "d8ddd92ab884032544610b8a0319a3b86c2466dfaa5d6dfd504bbe7d2dd15515"
     },
     {
       "path": "app.js",
-      "bytes": 107382,
-      "sha256": "1da8d4ad8602dd1356158263303d5fa59f0801c0714562d90cf290862de44c14"
+      "bytes": 116780,
+      "sha256": "99ea27ba3a5a1836734a7ded1006c71ebbd3f02dcf80405b88608e4c14b34795"
     },
     {
       "path": "i18n.js",
-      "bytes": 37613,
-      "sha256": "8869e65ea87c21fcce187b2ca956367cc5936423cafeb6b8f1fa1ccb878dc5a0"
+      "bytes": 40853,
+      "sha256": "bb14b052dbd7bd1d759d8fa5b1ed616a8bcfc71cf393cca831af459cd2e16b10"
     },
     {
       "path": "wiki.html",
-      "bytes": 3264,
-      "sha256": "7734679f28f6929393476ec8fd2a7be847c02053a6f3272c7b6c18ea05eb931c"
+      "bytes": 4540,
+      "sha256": "b52fda37570776782714ed85b6d0302b4d1ba66c7ff3595fe2b030a44265cc4b"
     },
     {
       "path": "wiki.css",
-      "bytes": 19530,
-      "sha256": "8d2408a62200b052cb4f13109534e37a7b16f6fa203cf324fed46a00c3e80a83"
+      "bytes": 21284,
+      "sha256": "da638ba935810b732cc1ca77b4d5ef226d154bad999bd438da165c705228a9a4"
     },
     {
       "path": "wiki.js",
-      "bytes": 35603,
-      "sha256": "5d0677143d15262277b97ed60fc272a98206ecf4409b335f7fa290f9a4e12453"
+      "bytes": 51784,
+      "sha256": "3d3508db77e2bf3ba0c12605357d7b36fccb3dca55962b7ba3277f7f021b5dcb"
     },
     {
       "path": "config.js",

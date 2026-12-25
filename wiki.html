@@ -6,10 +6,10 @@
   <title>RO-Guofu · 官方资料图鉴</title>
   <meta name="description" content="GUOFU 官方公开静态数据图鉴：职业、技能、天赋、装备、道具、卡片、怪物、关卡、地图与宠物。">
   <meta name="color-scheme" content="light dark">
-  <meta name="build-version" content="f6448a518e">
-  <link rel="icon" href="./favicon.svg?v=f6448a518e" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=f6448a518e">
-  <link rel="stylesheet" href="./wiki.css?v=f6448a518e">
+  <meta name="build-version" content="00fbd8a800">
+  <link rel="icon" href="./favicon.svg?v=00fbd8a800" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=00fbd8a800">
+  <link rel="stylesheet" href="./wiki.css?v=00fbd8a800">
 </head>
 <body class="wiki-page">
   <a class="skip-link" href="#wikiMain" id="skipLink"></a>
@@ -32,6 +32,13 @@
         <a class="header-link" href="index.html" id="boardLink"></a>
         <a class="header-link" href="./wiki.html" id="wikiLink" aria-current="page"></a>
       </nav>
+
+      <div class="mobile-head-actions">
+        <button type="button" class="mobile-head-btn" id="mobileMoreBtn" aria-expanded="false" aria-controls="mobileMorePanel">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="13" cy="8" r="1" fill="currentColor"/></svg>
+          <span id="mobileMoreLabel"></span>
+        </button>
+      </div>
 
       <div class="header-controls">
         <div class="lang-switch" role="group" id="langGroup">
@@ -56,9 +63,27 @@
         </label>
       </div>
     </div>
+
+    <div class="mobile-panel" id="mobileMorePanel" hidden>
+      <div class="mobile-panel-inner">
+        <p class="mobile-panel-title" id="mobileMoreTitle"></p>
+        <div class="mobile-option">
+          <span id="mobileLangLabel"></span>
+          <div class="mobile-lang" role="group" aria-labelledby="mobileLangLabel">
+            <button type="button" class="lang-btn" data-lang="zh-Hans">简体</button>
+            <button type="button" class="lang-btn" data-lang="zh-Hant">繁體</button>
+          </div>
+        </div>
+        <label class="mobile-field" for="mobileThemeSelect">
+          <span id="mobileThemeLabel"></span>
+          <span class="select-control"><select id="mobileThemeSelect"></select></span>
+        </label>
+      </div>
+    </div>
   </header>
 
   <main class="wrap wiki-main" id="wikiMain" tabindex="-1">
+    <div class="wiki-metabar" id="wikiMetaBar"></div>
     <div id="wikiView" aria-live="polite"></div>
   </main>
 
@@ -69,7 +94,7 @@
     </div>
   </footer>
 
-  <script src="./config.js?v=f6448a518e"></script>
-  <script type="module" src="./wiki.js?v=f6448a518e"></script>
+  <script src="./config.js?v=00fbd8a800"></script>
+  <script type="module" src="./wiki.js?v=00fbd8a800"></script>
 </body>
 </html>

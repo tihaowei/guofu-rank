@@ -6,7 +6,7 @@ import {
   hasKey,
   jobLabel,
   t,
-} from './i18n.js?v=f6448a518e';
+} from './i18n.js?v=00fbd8a800';
 
 const CONFIG = Object.assign(
   {
@@ -17,7 +17,7 @@ const CONFIG = Object.assign(
 );
 
 const CATS = ['jobs', 'skills', 'talents', 'equipment', 'items', 'cards', 'monsters', 'stages', 'maps', 'pets'];
-const STORAGE_KEYS = Object.freeze({ lang: 'roguofu.lang', theme: 'roguofu.theme' });
+const STORAGE_KEYS = Object.freeze({ lang: 'roguofu.lang', theme: 'roguofu.theme', lists: 'roguofu.wiki.lists' });
 const STEP = 120;
 
 const FLAG_LABELS = {
@@ -78,6 +78,8 @@ const state = {
   theme: THEMES.includes(storedTheme) ? storedTheme : normalizeTheme(CONFIG.defaultTheme),
   build: null,
   meta: null,
+  localUsage: null,
+  metaStatus: { refreshing: false, error: '' },
   index: [],
   indexMap: new Map(),
   cache: new Map(),
@@ -88,7 +90,93 @@ const state = {
   limit: STEP,
   renderSeq: 0,
   booted: false,
+  scrollTimer: 0,
+  suspendScrollSave: false,
 };
+
+function listKeyFor(route) {
+  if (!route) return '';
+  if (route.view === 'category') {
+    const q = (route.q || '').trim();
+    const sort = route.sort === 'id' ? 'id' : 'name';
+    return `category:${route.cat}:${sort}:${q}`;
+  }
+  if (route.view === 'search') return `search:${(route.query || '').trim()}`;
+  if (route.view === 'home') return 'home';
+  return '';
+}
+
+function readListStates() {
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEYS.lists);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeListStates(all) {
+  try { window.sessionStorage.setItem(STORAGE_KEYS.lists, JSON.stringify(all)); } catch (_) { /* ignore */ }
+}
+
+function readListState(route) {
+  const key = listKeyFor(route);
+  if (!key) return null;
+  const all = readListStates();
+  const saved = all[key] && typeof all[key] === 'object' ? all[key] : null;
+  const hs = window.history.state && window.history.state.roguofuWiki;
+  let scrollY = saved && Number.isFinite(saved.scrollY) ? saved.scrollY : null;
+  if (scrollY === null && hs && hs.key === key && Number.isFinite(hs.scrollY)) scrollY = hs.scrollY;
+  if (!saved && scrollY === null) return null;
+  return Object.assign({ key }, saved || {}, scrollY === null ? {} : { scrollY });
+}
+
+function saveListState(route = state.route, y = window.scrollY, updateHistory = true) {
+  const key = listKeyFor(route);
+  if (!key) return;
+  const all = readListStates();
+  const prev = all[key] && typeof all[key] === 'object' ? all[key] : {};
+  const scrollY = Math.max(0, Math.round(y));
+  all[key] = Object.assign({}, prev, {
+    scrollY,
+    limit: state.limit,
+    sort: state.listSort,
+  });
+  writeListStates(all);
+  if (!updateHistory) return;
+  try {
+    window.history.replaceState(
+      Object.assign({}, window.history.state || {}, { roguofuWiki: { key, scrollY } }),
+      '',
+      window.location.href,
+    );
+  } catch (_) { /* ignore */ }
+}
+
+function saveCurrentListState() {
+  if (!state.route) return;
+  if (state.route.view === 'home' || state.route.view === 'category' || state.route.view === 'search') {
+    saveListState(state.route, window.scrollY);
+  }
+}
+
+function usageEntry(cat, id) {
+  const bucket = state.localUsage && state.localUsage.categories
+    ? state.localUsage.categories[cat]
+    : null;
+  const usage = bucket ? bucket[String(id)] : null;
+  return usage && Array.isArray(usage.players) ? usage : null;
+}
+
+function categoryHash(cat, q, sort) {
+  const params = new URLSearchParams();
+  const query = String(q || '').trim();
+  if (query) params.set('q', query);
+  if (sort === 'id') params.set('sort', 'id');
+  const suffix = params.toString();
+  return `#wiki/${cat}${suffix ? `?${suffix}` : ''}`;
+}
 
 const els = {};
 let numberFormatter = makeNumberFormatter();
@@ -283,19 +371,35 @@ function fieldPanel(titleKey, rows) {
     h('dl', { class: 'field-list' }, rows));
 }
 
-function holdersPanel(rec) {
-  const holders = Array.isArray(rec.holders) ? rec.holders : [];
-  return h('section', { class: 'panel' },
-    h('h2', null, t(state.lang, 'wiki.usedBy')),
-    holders.length
-      ? h('div', { class: 'holder-list' },
-        holders.map((name) => h('a', {
-          class: 'holder-link',
-          href: `./index.html?player=${encodeURIComponent(name)}`,
-          target: '_blank',
-          rel: 'noopener',
-        }, name)))
-      : h('p', { class: 'empty-note' }, t(state.lang, 'wiki.notUsed')));
+function localUsagePanel(cat, rec) {
+  const usage = usageEntry(cat, rec.id);
+  const fallbackHolders = Array.isArray(rec.holders) ? rec.holders : [];
+  const players = usage ? Array.from(new Set(usage.players.map(String))) : [];
+  const sourceNames = usage ? players : fallbackHolders;
+  const playerCount = state.localUsage && Number.isFinite(Number(state.localUsage.playerCount))
+    ? Number(state.localUsage.playerCount)
+    : null;
+  const titleKey = state.localUsage ? 'section.localUsage' : 'wiki.usedBy';
+  const children = [h('h2', null, t(state.lang, titleKey))];
+  if (titleKey === 'section.localUsage' && playerCount !== null) {
+    children.push(h('p', { class: 'panel-note' }, t(state.lang, 'section.localUsageNote', { n: formatValue(playerCount) })));
+  }
+  if (usage) {
+    children.push(h('p', { class: 'local-usage-summary' }, t(state.lang, 'wiki.localUsageSummary', {
+      players: formatValue(players.length),
+      occurrences: formatValue(Number(usage.occurrences) || 0),
+    })));
+  }
+  children.push(sourceNames.length
+    ? h('div', { class: 'holder-list' },
+      sourceNames.map((name) => h('a', {
+        class: 'holder-link',
+        href: `./index.html?player=${encodeURIComponent(name)}`,
+        target: '_blank',
+        rel: 'noopener',
+      }, name)))
+    : h('p', { class: 'empty-note' }, t(state.lang, 'wiki.localUsageEmpty')));
+  return h('section', { class: 'panel', id: 'localUsage' }, children);
 }
 
 function linkChip(cat, id) {
@@ -459,7 +563,7 @@ function detailBody(cat, rec) {
 
   const relations = relationGroups(cat, rec);
   const right = h('div', { class: 'detail-side-col' },
-    holdersPanel(rec),
+    localUsagePanel(cat, rec),
     relations.length ? h('section', { class: 'panel' },
       h('h2', null, t(state.lang, 'wiki.related')),
       relations) : null);
@@ -491,6 +595,53 @@ function renderLoading() {
     Array.from({ length: 6 }, () => h('div', { class: 'sk' })));
 }
 
+function formatBuiltAt() {
+  const iso = state.build && state.build.builtAt;
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  try {
+    return new Intl.DateTimeFormat(state.lang === 'zh-Hant' ? 'zh-TW' : 'zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    }).format(date);
+  } catch (_) {
+    return String(iso);
+  }
+}
+
+function renderMetaBar() {
+  if (!els.metaBar) return;
+  const status = state.metaStatus || { refreshing: false, error: '' };
+  const items = [
+    h('span', { class: 'wiki-metabar-item' }, `${t(state.lang, 'wiki.sourceVersion')}: ${state.meta?.source?.version || '—'}`),
+    h('span', { class: 'wiki-metabar-item' }, `${t(state.lang, 'wiki.dataTime')}: ${formatBuiltAt()}`),
+  ];
+  const playerCount = state.localUsage && Number.isFinite(Number(state.localUsage.playerCount))
+    ? Number(state.localUsage.playerCount)
+    : null;
+  if (playerCount !== null) {
+    items.push(h('span', { class: 'wiki-metabar-item' },
+      t(state.lang, 'section.localUsageNote', { n: formatValue(playerCount) })));
+  }
+  const children = [h('div', { class: 'wiki-metabar-text' }, items)];
+  if (status.error) {
+    children.push(h('span', { class: 'wiki-metabar-error', role: 'status' }, t(state.lang, 'wiki.refreshFailed')));
+  }
+  children.push(h('button', {
+    type: 'button',
+    id: 'wikiRefreshBtn',
+    class: `wiki-refresh-btn${status.refreshing ? ' is-refreshing' : ''}`,
+    disabled: Boolean(status.refreshing),
+    'aria-busy': String(Boolean(status.refreshing)),
+    'aria-label': t(state.lang, 'action.refresh'),
+    onclick: () => { refreshWikiData(); },
+  },
+  h('span', { class: 'wiki-refresh-icon', 'aria-hidden': 'true' }, '↻'),
+  h('span', null, t(state.lang, status.refreshing ? 'action.refreshing' : 'action.refresh'))));
+  els.metaBar.replaceChildren(...children);
+}
+
 function categoryCard(cat) {
   const counts = state.meta?.counts || {};
   return h('a', { class: 'wiki-cat-card', href: `#wiki/${cat}` },
@@ -499,22 +650,32 @@ function categoryCard(cat) {
     h('span', { class: 'cat-arrow' }, '→'));
 }
 
-function usedCard(entry) {
-  return h('a', { class: 'used-card', href: pathFor(entry.cat, entry.id) },
+function usedCard(entry, usage = null) {
+  const players = usage ? new Set(usage.players.map(String)).size : entry.holders.length;
+  const occurrences = usage ? Number(usage.occurrences) || players : players;
+  const summary = usage
+    ? t(state.lang, 'wiki.localUsageSummary', { players: formatValue(players), occurrences: formatValue(occurrences) })
+    : '';
+  return h('a', { class: 'used-card', href: pathFor(entry.cat, entry.id), title: summary || null },
     imgBlock(entry.icon || entry.image, '', ''),
     h('span', { class: 'used-text' },
       h('span', { class: 'used-name' }, state.lang === 'zh-Hant' ? entry.name || entry.nameS : entry.nameS || entry.name),
       h('span', { class: 'used-meta' }, catLabel(entry.cat))),
-    h('span', { class: 'used-holders' }, t(state.lang, 'wiki.holderCount', { n: entry.holders.length })));
+    h('span', { class: 'used-holders' }, occurrences > players
+      ? `${t(state.lang, 'wiki.holderCount', { n: formatValue(players) })} · ${formatValue(occurrences)} 次`
+      : t(state.lang, 'wiki.holderCount', { n: formatValue(players) })));
 }
 
 function searchForm(value = '') {
   const input = h('input', {
+    id: 'wikiSearchInput',
     type: 'search',
     name: 'q',
     value,
     placeholder: t(state.lang, 'wiki.searchPlaceholder'),
     'aria-label': t(state.lang, 'wiki.searchLabel'),
+    'aria-keyshortcuts': '/ Control+K Meta+K',
+    title: t(state.lang, 'wiki.searchShortcutHint'),
     autocomplete: 'off',
   });
   return h('form', {
@@ -532,11 +693,33 @@ function searchForm(value = '') {
 }
 
 function renderHome(view) {
-  const used = state.index
-    .filter((entry) => Array.isArray(entry.holders) && entry.holders.length)
-    .slice()
-    .sort((a, b) => b.holders.length - a.holders.length || a.name.localeCompare(b.name))
-    .slice(0, 18);
+  let used;
+  if (state.localUsage) {
+    used = state.index
+      .map((entry) => ({ entry, usage: usageEntry(entry.cat, entry.id) }))
+      .filter((item) => item.usage && item.usage.players.length)
+      .sort((a, b) => {
+        const ap = new Set(a.usage.players.map(String)).size;
+        const bp = new Set(b.usage.players.map(String)).size;
+        return bp - ap || (Number(b.usage.occurrences) || 0) - (Number(a.usage.occurrences) || 0)
+          || a.entry.name.localeCompare(b.entry.name);
+      })
+      .slice(0, 18);
+  } else {
+    used = state.index
+      .filter((entry) => Array.isArray(entry.holders) && entry.holders.length)
+      .slice()
+      .sort((a, b) => b.holders.length - a.holders.length || a.name.localeCompare(b.name))
+      .slice(0, 18)
+      .map((entry) => ({ entry, usage: null }));
+  }
+  const usageCount = state.localUsage && Number.isFinite(Number(state.localUsage.playerCount))
+    ? Number(state.localUsage.playerCount)
+    : null;
+  const usedTitleKey = state.localUsage ? 'section.localUsage' : 'wiki.topEntities';
+  const usedHint = state.localUsage
+    ? t(state.lang, 'section.localUsageNote', { n: formatValue(usageCount ?? 0) })
+    : t(state.lang, 'wiki.topPlayersHint');
 
   view.append(
     h('section', { class: 'wiki-hero' },
@@ -552,9 +735,9 @@ function renderHome(view) {
       h('div', { class: 'wiki-cat-grid' }, CATS.map(categoryCard))),
     used.length ? h('section', { class: 'wiki-section' },
       h('div', { class: 'wiki-section-head' },
-        h('h2', null, t(state.lang, 'wiki.topEntities')),
-        h('span', { class: 'section-hint' }, t(state.lang, 'wiki.topPlayersHint'))),
-      h('div', { class: 'used-strip' }, used.map(usedCard))) : null,
+        h('h2', null, t(state.lang, usedTitleKey)),
+        h('span', { class: 'section-hint' }, usedHint)),
+      h('div', { class: 'used-strip' }, used.map((item) => usedCard(item.entry, item.usage)))) : null,
   );
 }
 
@@ -615,7 +798,11 @@ function renderResultList(container, allEntries, emptyText) {
     container.append(h('div', { class: 'wiki-more-wrap' },
       h('button', {
         type: 'button', class: 'wiki-more',
-        onclick: () => { state.limit += STEP; renderResultList(container, allEntries, emptyText); },
+        onclick: () => {
+          state.limit += STEP;
+          renderResultList(container, allEntries, emptyText);
+          saveCurrentListState();
+        },
       }, `${t(state.lang, 'wiki.results', { n: formatValue(sorted.length) })} · ${formatValue(Math.min(STEP, sorted.length - state.limit))}+`)));
   }
 }
@@ -626,6 +813,21 @@ function categoryTabs(current) {
       class: 'wiki-cat-tab', href: `#wiki/${cat}`,
       'aria-current': cat === current ? 'page' : null,
     }, catLabel(cat))));
+}
+
+function syncCategoryUrl(cat) {
+  const nextHash = categoryHash(cat, state.listQuery, state.listSort);
+  state.route = { view: 'category', cat, q: state.listQuery, sort: state.listSort };
+  const key = listKeyFor(state.route);
+  if (window.location.hash !== nextHash) {
+    try {
+      window.history.replaceState({ roguofuWiki: { key, scrollY: 0 } }, '', nextHash);
+    } catch (_) {
+      window.location.hash = nextHash;
+    }
+    window.scrollTo(0, 0);
+  }
+  saveCurrentListState();
 }
 
 async function renderCategory(view, cat) {
@@ -643,9 +845,12 @@ async function renderCategory(view, cat) {
 
   const resultBox = h('div', { class: 'wiki-results' }, renderLoading());
   const input = h('input', {
-    type: 'search', class: 'wiki-filter', value: state.listQuery,
+    type: 'search', class: 'wiki-filter', id: 'wikiFilterInput', value: state.listQuery,
     placeholder: t(state.lang, 'wiki.searchPlaceholder'),
-    'aria-label': t(state.lang, 'wiki.searchLabel'), autocomplete: 'off',
+    'aria-label': t(state.lang, 'wiki.searchLabel'),
+    'aria-keyshortcuts': '/ Control+K Meta+K',
+    title: t(state.lang, 'wiki.searchShortcutHint'),
+    autocomplete: 'off',
   });
   const countEl = h('span', { class: 'result-count' });
   const sortSel = h('select', { class: 'wiki-sort', 'aria-label': t(state.lang, 'wiki.sortLabel') },
@@ -672,8 +877,18 @@ async function renderCategory(view, cat) {
     countEl.textContent = t(state.lang, 'wiki.results', { n: formatValue(filtered.length) });
     renderResultList(resultBox, all, t(state.lang, 'wiki.noResults'));
   };
-  input.addEventListener('input', () => { state.listQuery = input.value; state.limit = STEP; update(); });
-  sortSel.addEventListener('change', () => { state.listSort = sortSel.value; state.limit = STEP; update(); });
+  input.addEventListener('input', () => {
+    state.listQuery = input.value;
+    state.limit = STEP;
+    syncCategoryUrl(cat);
+    update();
+  });
+  sortSel.addEventListener('change', () => {
+    state.listSort = sortSel.value === 'id' ? 'id' : 'name';
+    state.limit = STEP;
+    syncCategoryUrl(cat);
+    update();
+  });
   update();
 }
 
@@ -727,12 +942,22 @@ function parseHash() {
     const params = new URLSearchParams(raw.slice(raw.indexOf('?') + 1));
     return { view: 'search', query: params.get('q') || '' };
   }
-  const parts = raw.split('/').filter(Boolean).map((part) => {
+  const queryAt = raw.indexOf('?');
+  const pathPart = queryAt >= 0 ? raw.slice(0, queryAt) : raw;
+  const params = new URLSearchParams(queryAt >= 0 ? raw.slice(queryAt + 1) : '');
+  const parts = pathPart.split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); } catch (_) { return part; }
   });
   if (parts[0] !== 'wiki') return { view: 'home' };
   if (parts.length === 1) return { view: 'home' };
-  if (parts.length === 2) return { view: 'category', cat: parts[1] };
+  if (parts.length === 2) {
+    return {
+      view: 'category',
+      cat: parts[1],
+      q: params.get('q') || '',
+      sort: params.get('sort') === 'id' ? 'id' : 'name',
+    };
+  }
   return { view: 'detail', cat: parts[1], id: parts.slice(2).join('/') };
 }
 
@@ -745,14 +970,35 @@ function setTitle(text) {
   document.title = text ? `${text} · RO-Guofu` : 'RO-Guofu · 官方资料图鉴';
 }
 
-async function handleRoute() {
+function restoreListScroll(route, saved, seq) {
+  if (!saved || !Number.isFinite(saved.scrollY)) return;
+  if (!(route.view === 'home' || route.view === 'category' || route.view === 'search')) return;
+  const y = saved.scrollY;
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      if (state.renderSeq !== seq) return;
+      window.scrollTo(0, y);
+    });
+  });
+}
+
+async function handleRoute(options = {}) {
+  const refresh = Boolean(options.refresh);
   const route = parseHash();
+  const refreshScroll = refresh ? window.scrollY : null;
+  const refreshLimit = refresh ? state.limit : STEP;
+  if (!refresh && state.route && (state.route.view === 'home' || state.route.view === 'category' || state.route.view === 'search')) {
+    saveListState(state.route, window.scrollY, false);
+  }
+  const saved = refresh ? null : readListState(route);
   state.route = route;
-  state.listQuery = '';
-  state.listSort = 'name';
-  state.limit = STEP;
+  state.listQuery = route.view === 'category' ? route.q || '' : '';
+  state.listSort = route.view === 'category' && route.sort === 'id' ? 'id' : 'name';
+  state.limit = refresh ? refreshLimit : STEP;
+  if (saved && Number.isFinite(saved.limit) && saved.limit >= STEP) state.limit = saved.limit;
   const seq = ++state.renderSeq;
   currentSeq = seq;
+  state.suspendScrollSave = true;
   const view = els.view;
   view.replaceChildren();
   window.scrollTo(0, 0);
@@ -780,9 +1026,28 @@ async function handleRoute() {
     await renderDetail(view, route.cat, route.id);
   }
   if (state.renderSeq !== seq) return;
-  if (!firstRender) {
-    const heading = view.querySelector('h1');
-    if (heading) heading.focus({ preventScroll: true });
+  const releaseScrollSave = () => {
+    window.setTimeout(() => {
+      if (state.renderSeq === seq) state.suspendScrollSave = false;
+    }, 120);
+  };
+  if (refresh) {
+    if (refreshScroll !== null) {
+      const y = refreshScroll;
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (state.renderSeq === seq) window.scrollTo(0, y);
+        });
+      });
+    }
+    releaseScrollSave();
+  } else {
+    restoreListScroll(route, saved, seq);
+    if (!firstRender) {
+      const heading = view.querySelector('h1');
+      if (heading) heading.focus({ preventScroll: true });
+    }
+    releaseScrollSave();
   }
   firstRender = false;
 }
@@ -795,12 +1060,17 @@ async function fetchJson(url) {
   return res.json();
 }
 
+async function fetchCategoryMap(cat) {
+  const payload = await fetchJson(`./data/wiki/${cat}.json`);
+  const map = new Map();
+  for (const item of payload.items || []) map.set(String(item.id), item);
+  return map;
+}
+
 async function loadCategoryMap(cat) {
   if (state.cache.has(cat)) return state.cache.get(cat);
   if (state.pending.has(cat)) return state.pending.get(cat);
-  const p = fetchJson(`./data/wiki/${cat}.json`).then((payload) => {
-    const map = new Map();
-    for (const item of payload.items || []) map.set(String(item.id), item);
+  const p = fetchCategoryMap(cat).then((map) => {
     state.cache.set(cat, map);
     state.pending.delete(cat);
     return map;
@@ -817,12 +1087,100 @@ async function loadCategory(cat) {
   return Array.from(map.values());
 }
 
+async function refreshWikiData() {
+  if (!state.booted || state.metaStatus.refreshing) return;
+  const route = parseHash();
+  state.metaStatus = { refreshing: true, error: '' };
+  renderMetaBar();
+  try {
+    const [build, meta, index, localUsage] = await Promise.all([
+      fetchJson('./build.json').catch(() => null),
+      fetchJson('./data/wiki/meta.json'),
+      fetchJson('./data/wiki/index.json'),
+      fetchJson('./data/wiki/local-usage.json').catch(() => null),
+    ]);
+    if (!meta || !index || !Array.isArray(index.items)) throw new Error('bad wiki index');
+    let freshCat = null;
+    if ((route.view === 'category' || route.view === 'detail') && CATS.includes(route.cat)) {
+      freshCat = await fetchCategoryMap(route.cat);
+    }
+    if (build) state.build = build;
+    state.meta = meta;
+    state.index = index.items;
+    state.indexMap = new Map(state.index.map((entry) => [`${entry.cat}:${entry.id}`, entry]));
+    if (localUsage) state.localUsage = localUsage;
+    if (freshCat) {
+      state.cache.set(route.cat, freshCat);
+      state.pending.delete(route.cat);
+    }
+    state.metaStatus = { refreshing: false, error: '' };
+    renderChrome();
+    await handleRoute({ refresh: true });
+    const refreshButton = document.getElementById('wikiRefreshBtn');
+    if (refreshButton) refreshButton.focus({ preventScroll: true });
+  } catch (err) {
+    state.metaStatus = { refreshing: false, error: String(err?.message || err) };
+    renderMetaBar();
+  }
+}
+
+function wikiSearchInput() {
+  return els.view ? els.view.querySelector('input[type="search"]') : null;
+}
+
+function isTypingTarget(target) {
+  if (!target || !target.tagName) return false;
+  const tag = target.tagName.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable === true;
+}
+
+function bindShortcuts() {
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.altKey) return;
+    const input = wikiSearchInput();
+    const active = document.activeElement;
+    const typing = isTypingTarget(active);
+    if (event.key === '/' && !typing) {
+      if (!input) return;
+      event.preventDefault();
+      input.focus({ preventScroll: true });
+      input.select();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && String(event.key).toLowerCase() === 'k') {
+      if (!input) return;
+      event.preventDefault();
+      input.focus({ preventScroll: true });
+      input.select();
+      return;
+    }
+    if (event.key === 'Escape' && active === input) {
+      if (input.value) {
+        event.preventDefault();
+        input.value = '';
+        state.listQuery = '';
+        if (state.route && state.route.view === 'category') {
+          state.limit = STEP;
+          syncCategoryUrl(state.route.cat);
+        }
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus({ preventScroll: true });
+      } else {
+        event.preventDefault();
+        input.blur();
+      }
+    }
+  });
+}
+
 /* ---------- chrome ---------- */
 
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
   const select = els.themeSelect;
   if (select) select.value = state.theme;
+  const mobileSelect = els.mobileThemeSelect;
+  if (mobileSelect && mobileSelect.options.length) mobileSelect.value = state.theme;
 }
 
 function renderChrome() {
@@ -839,15 +1197,36 @@ function renderChrome() {
   els.langHantShort.textContent = t(state.lang, 'lang.hant.short');
   els.langHans.setAttribute('aria-pressed', String(state.lang === 'zh-Hans'));
   els.langHant.setAttribute('aria-pressed', String(state.lang === 'zh-Hant'));
+  for (const button of document.querySelectorAll('.site-header [data-lang]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.lang === state.lang));
+  }
+  const themeOptions = THEMES.map((theme) => h('option', { value: theme }, t(state.lang, `theme.${theme}`)));
   els.themeLabel.textContent = t(state.lang, 'label.theme');
   els.themeSelect.setAttribute('aria-label', t(state.lang, 'label.theme'));
-  els.themeSelect.replaceChildren(...THEMES.map((theme) => h('option', { value: theme }, t(state.lang, `theme.${theme}`))));
+  els.themeSelect.replaceChildren(...themeOptions);
   els.themeSelect.value = state.theme;
+  if (els.mobileMoreBtn) {
+    els.mobileMoreBtn.setAttribute('aria-label', t(state.lang, 'mobile.openMore'));
+    els.mobileMoreLabel.textContent = t(state.lang, 'mobile.more');
+    els.mobileMoreTitle.textContent = t(state.lang, 'mobile.menu');
+    els.mobileLangLabel.textContent = t(state.lang, 'mobile.language');
+    els.mobileThemeLabel.textContent = t(state.lang, 'mobile.theme');
+    els.mobileThemeSelect.setAttribute('aria-label', t(state.lang, 'mobile.theme'));
+    els.mobileThemeSelect.replaceChildren(...THEMES.map((theme) => h('option', { value: theme }, t(state.lang, `theme.${theme}`))));
+    els.mobileThemeSelect.value = state.theme;
+  }
   els.footerSource.textContent = `${t(state.lang, 'wiki.officialSource')} · GUOFU`;
   els.buildVersion.textContent = state.build?.version
     ? `${t(state.lang, 'footer.version')} ${state.build.version}`
     : '';
   els.langGroup.setAttribute('aria-label', t(state.lang, 'label.language'));
+  renderMetaBar();
+}
+
+function closeMobileMore() {
+  if (!els.mobileMorePanel || els.mobileMorePanel.hidden) return;
+  els.mobileMorePanel.hidden = true;
+  els.mobileMoreBtn.setAttribute('aria-expanded', 'false');
 }
 
 function bindChrome() {
@@ -859,13 +1238,40 @@ function bindChrome() {
       main.scrollIntoView({ block: 'start' });
     }
   });
-  els.langHans.addEventListener('click', () => setLang('zh-Hans'));
-  els.langHant.addEventListener('click', () => setLang('zh-Hant'));
+  document.querySelector('.site-header').addEventListener('click', (ev) => {
+    const button = ev.target && ev.target.closest ? ev.target.closest('[data-lang]') : null;
+    if (!button) return;
+    closeMobileMore();
+    setLang(button.dataset.lang);
+  });
   els.themeSelect.addEventListener('change', () => {
     state.theme = normalizeTheme(els.themeSelect.value);
     writeStored(STORAGE_KEYS.theme, state.theme);
     applyTheme();
   });
+  if (els.mobileMoreBtn) {
+    els.mobileMoreBtn.addEventListener('click', () => {
+      const open = els.mobileMorePanel.hidden;
+      els.mobileMorePanel.hidden = !open;
+      els.mobileMoreBtn.setAttribute('aria-expanded', String(open));
+    });
+    els.mobileThemeSelect.addEventListener('change', () => {
+      state.theme = normalizeTheme(els.mobileThemeSelect.value);
+      writeStored(STORAGE_KEYS.theme, state.theme);
+      applyTheme();
+    });
+    document.addEventListener('click', (ev) => {
+      if (els.mobileMorePanel.hidden) return;
+      if (ev.target.closest && ev.target.closest('.site-header')) return;
+      closeMobileMore();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !els.mobileMorePanel.hidden) {
+        closeMobileMore();
+        els.mobileMoreBtn.focus();
+      }
+    });
+  }
 }
 
 function setLang(lang) {
@@ -877,22 +1283,34 @@ function setLang(lang) {
 }
 
 async function boot() {
-  const ids = ['brandName', 'brandSub', 'boardLink', 'wikiLink', 'skipLink', 'langGroup', 'langHans', 'langHansFull', 'langHansShort', 'langHant', 'langHantFull', 'langHantShort', 'themeLabel', 'themeSelect', 'footerSource', 'buildVersion', 'wikiView'];
+  const ids = ['brandName', 'brandSub', 'boardLink', 'wikiLink', 'skipLink', 'langGroup', 'langHans', 'langHansFull', 'langHansShort', 'langHant', 'langHantFull', 'langHantShort', 'themeLabel', 'themeSelect', 'mobileMoreBtn', 'mobileMoreLabel', 'mobileMoreTitle', 'mobileLangLabel', 'mobileThemeLabel', 'mobileThemeSelect', 'mobileMorePanel', 'footerSource', 'buildVersion', 'wikiMetaBar', 'wikiView'];
   for (const id of ids) els[id] = document.getElementById(id);
   els.view = els.wikiView;
+  els.metaBar = els.wikiMetaBar;
   renderChrome();
   applyTheme();
   bindChrome();
+  bindShortcuts();
   window.addEventListener('hashchange', handleRoute);
+  window.addEventListener('scroll', () => {
+    if (state.suspendScrollSave) return;
+    if (!state.route) return;
+    if (!(state.route.view === 'home' || state.route.view === 'category' || state.route.view === 'search')) return;
+    window.clearTimeout(state.scrollTimer);
+    state.scrollTimer = window.setTimeout(saveCurrentListState, 150);
+  }, { passive: true });
+  window.addEventListener('pagehide', saveCurrentListState);
 
   try {
-    const [build, meta, index] = await Promise.all([
+    const [build, meta, index, localUsage] = await Promise.all([
       fetchJson('./build.json').catch(() => null),
       fetchJson('./data/wiki/meta.json'),
       fetchJson('./data/wiki/index.json'),
+      fetchJson('./data/wiki/local-usage.json').catch(() => null),
     ]);
     state.build = build;
     state.meta = meta;
+    state.localUsage = localUsage;
     state.index = Array.isArray(index.items) ? index.items : [];
     state.indexMap = new Map(state.index.map((entry) => [`${entry.cat}:${entry.id}`, entry]));
     state.booted = true;

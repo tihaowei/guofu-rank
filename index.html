@@ -6,9 +6,9 @@
   <title>RO-Guofu · 实时榜单</title>
   <meta name="description" content="RO-Guofu 实时榜单：按分类与职业查看 GUOFU 服务器前 30 名，并查看当前榜单玩家的官方详情。">
   <meta name="color-scheme" content="light dark">
-  <meta name="build-version" content="f6448a518e">
-  <link rel="icon" href="./favicon.svg?v=f6448a518e" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=f6448a518e">
+  <meta name="build-version" content="00fbd8a800">
+  <link rel="icon" href="./favicon.svg?v=00fbd8a800" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=00fbd8a800">
 </head>
 <body>
   <a class="skip-link" href="#rankPanel" id="skipLink"></a>
@@ -32,6 +32,18 @@
         <a class="header-link" href="./wiki.html" id="wikiLink"></a>
       </nav>
 
+      <div class="mobile-head-actions">
+        <button type="button" class="mobile-head-btn" id="mobileFiltersBtn" aria-expanded="false" aria-controls="mobileFiltersPanel">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span id="mobileFiltersLabel">筛选</span>
+          <span class="mobile-count" id="mobileFilterCount"></span>
+        </button>
+        <button type="button" class="mobile-head-btn" id="mobileMoreBtn" aria-expanded="false" aria-controls="mobileMorePanel">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="13" cy="8" r="1" fill="currentColor"/></svg>
+          <span id="mobileMoreLabel">更多</span>
+        </button>
+      </div>
+
       <div class="header-controls">
         <div class="lang-switch" role="group" id="langGroup">
           <button type="button" class="lang-btn" data-lang="zh-Hans" id="langHans">
@@ -52,6 +64,37 @@
               <path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
           </span>
+        </label>
+      </div>
+    </div>
+
+    <div class="mobile-panel" id="mobileFiltersPanel" hidden>
+      <div class="mobile-panel-inner">
+        <label class="mobile-field" for="mobileCatSelect">
+          <span id="mobileCatLabel">榜单分类</span>
+          <span class="select-control"><select id="mobileCatSelect"></select></span>
+        </label>
+        <label class="mobile-field" for="mobileJobSelect">
+          <span id="mobileJobLabel">职业</span>
+          <span class="select-control"><select id="mobileJobSelect"></select></span>
+        </label>
+        <button type="button" class="mobile-done" id="mobileFiltersDone">完成</button>
+      </div>
+    </div>
+
+    <div class="mobile-panel" id="mobileMorePanel" hidden>
+      <div class="mobile-panel-inner">
+        <p class="mobile-panel-title" id="mobileMoreTitle">更多设置</p>
+        <div class="mobile-option">
+          <span id="mobileLangLabel">语言</span>
+          <div class="mobile-lang" role="group" aria-labelledby="mobileLangLabel">
+            <button type="button" class="lang-btn" data-lang="zh-Hans">简体</button>
+            <button type="button" class="lang-btn" data-lang="zh-Hant">繁體</button>
+          </div>
+        </div>
+        <label class="mobile-field" for="mobileThemeSelect">
+          <span id="mobileThemeLabel">外观</span>
+          <span class="select-control"><select id="mobileThemeSelect"></select></span>
         </label>
       </div>
     </div>
@@ -161,6 +204,9 @@
         </div>
         <div class="drawer-meta">
           <span class="drawer-updated" id="drawerUpdated"></span>
+          <button type="button" class="drawer-icon-btn" id="drawerShare" aria-label="复制链接" title="复制链接">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5 9.5 6.5M5.2 11.8H4a3 3 0 0 1 0-6h2.2M10.8 4.2H12a3 3 0 0 1 0 6H9.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
           <button type="button" class="drawer-refresh" id="drawerRefresh">
             <svg class="refresh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
               <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -177,7 +223,7 @@
     </aside>
   </div>
 
-  <script src="./config.js?v=f6448a518e"></script>
-  <script type="module" src="./app.js?v=f6448a518e"></script>
+  <script src="./config.js?v=00fbd8a800"></script>
+  <script type="module" src="./app.js?v=00fbd8a800"></script>
 </body>
 </html>
