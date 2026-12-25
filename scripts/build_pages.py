@@ -172,6 +172,26 @@ def validate_optional_paired_text(
         fail(f"{label}.{base_key}S is present without {base_key}")
 
 
+def validate_optional_desc_zh(record: dict, label: str) -> None:
+    """descZh (traditional) and descZhS (simplified) are non-official translations."""
+    trad = record.get("descZh")
+    simp = record.get("descZhS")
+    if trad is None and simp is None:
+        return
+    if trad is None or simp is None:
+        fail(f"{label} descZh/descZhS must be present together")
+    if not isinstance(trad, str) or not trad.strip() or not isinstance(simp, str) or not simp.strip():
+        fail(f"{label} descZh/descZhS must be non-empty strings")
+    official = record.get("desc")
+    if not isinstance(official, str) or not official.strip():
+        fail(f"{label} descZh/descZhS present without an official desc")
+    if (
+        len(trad.split("\n")) != len(simp.split("\n"))
+        or len(official.split("\n")) != len(simp.split("\n"))
+    ):
+        fail(f"{label} descZh/descZhS line count does not match the official desc")
+
+
 def validate_optional_tier_effects(record: dict, label: str) -> None:
     primary = record.get("tierEffects")
     secondary = record.get("tierEffectsS")
@@ -269,6 +289,8 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
                 )
                 validate_optional_tier_effects(entry, f"data/wiki/equipment.json#{record_id}")
                 validate_optional_wtype_names(entry, f"data/wiki/equipment.json#{record_id}")
+            if cat in ("equipment", "items", "cards"):
+                validate_optional_desc_zh(entry, f"data/wiki/{rel}#{record_id}")
         category_items[cat] = items
         total += len(items)
 

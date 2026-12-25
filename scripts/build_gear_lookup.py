@@ -27,12 +27,12 @@ PROFILES_FILE = ROOT / "data" / "profiles.json"
 OUTPUT_FILE = WIKI_DIR / "gear-lookup.json"
 
 EQUIPMENT_KEYS = (
-    "id", "name", "nameS", "en", "desc", "descS", "icon", "slot", "cardSlots",
+    "id", "name", "nameS", "en", "desc", "descS", "descZh", "descZhS", "icon", "slot", "cardSlots",
     "wtype", "wtypeName", "wtypeNameS", "base", "bonuses", "effects", "effectsS",
     "tierEffects", "tierEffectsS", "jobs", "flags",
 )
 CARD_KEYS = (
-    "id", "name", "nameS", "en", "desc", "descS", "monsterId", "monsterName",
+    "id", "name", "nameS", "en", "desc", "descS", "descZh", "descZhS", "monsterId", "monsterName",
     "compound", "bonuses", "effects", "effectsS", "flags", "image", "thumb",
 )
 SKILL_KEYS = ("id", "name", "nameS", "en")

@@ -1657,6 +1657,8 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             and "第 10 阶" in detail and "当前阶级" in detail and "★ +10 STR" in detail
             and "急速 +10" in detail and "范围 +10%（技能效果、光环）" in detail
             and "箭雨 伤害 +17%" in detail and "+10 STR" in detail
+            and "官方未提供" in detail
+            and await page.locator("#gearDetail details.desc-original").count() == 0
             and "官方未提供繁中" not in detail
             and bool(card_thumb) and "assets/cards/4372-sm.webp" in card_thumb,
             f"inspect={mock.inspect_calls} wiki={wiki_href} card={card_href} base={base_values} thumb={card_thumb} detail={detail[:420]!r}",
@@ -1694,11 +1696,32 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             and "第 12 阶" in detail
             and "★ 中毒、燃烧与出血伤害 +36%" in detail and "★ 命中时晕眩机率 +12%" in detail
             and "第2章" in detail and "官方计算基础属性" in detail
+            and "卡卡普剑：第2章装备（尼芙菲姆郊外）。" in detail
+            and "专属属性 ★：持续伤害、眩晕" in detail
+            and "非官方中文译注 · 官方原文为英文" in detail
+            and "Ginnungagap: Chapter 2 equipment" not in detail
+            and await page.locator("#gearDetail details.desc-original").evaluate("(el) => el.open") is False
+            and await text(page, "#gearDetail details.desc-original summary") == "英文原文（官方）"
+            and await text(page, "#gearDetail details.raw-fold summary") == "原始字段（含非官方译注）"
             and weapon_base == ["237", "0", "0"]
             and weapon_card_href == "wiki.html#wiki/cards/4372"
             and "白素贞卡片" in detail and "#4372 · 头饰" in detail
             and "+50% 肉类回复量" in detail and "+175% 肉类回复量" not in detail,
             f"base={weapon_base} card={weapon_card_href} detail={detail[:420]!r}",
+        )
+        await page.locator("#gearDetail details.desc-original summary").click()
+        orig_text = await text(page, "#gearDetail details.desc-original pre")
+        await page.locator("#gearDetail details.raw-fold summary").click()
+        raw_gear = json.loads(await text(page, "#gearDetail details.raw-fold pre"))
+        check(
+            "gear.desc_translation_english_and_raw",
+            "Ginnungagap: Chapter 2 equipment (Niflheim Fields)." in orig_text
+            and "Signature ★: dot, stun" in orig_text
+            and "Type: Dagger" in orig_text
+            and raw_gear.get("descZhS", "").startswith("卡卡普剑：第2章装备")
+            and raw_gear.get("descZh", "").startswith("卡卡普劍：第2章裝備")
+            and raw_gear.get("desc", "").startswith("Ginnungagap: Chapter 2 equipment"),
+            f"orig={orig_text[:120]!r} keys={sorted(raw_gear.keys())}",
         )
         await page.click("#drawerClose")
         await page.wait_for_selector("#drawerLayer", state="hidden", timeout=5000)
@@ -1721,6 +1744,11 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             and "★ 中毒、燃燒與出血傷害 +36%" in detail_trad
             and "白色素貞卡片" not in detail_trad and "白素貞卡片" in detail_trad
             and "#4372 · 頭飾" in detail_trad and "+50% 肉類回復量" in detail_trad
+            and "卡卡普劍：第2章裝備（尼芙菲姆郊外）。" in detail_trad
+            and "專屬屬性 ★：持續傷害、眩暈" in detail_trad
+            and "非官方中文譯註 · 官方原文為英文" in detail_trad
+            and "Ginnungagap: Chapter 2 equipment" not in detail_trad
+            and await text(page, "#gearDetail details.raw-fold summary") == "原始欄位（含非官方譯註）"
             and not page_errors,
             f"detail={detail_trad[:360]!r} errors={page_errors}",
         )
@@ -1741,7 +1769,10 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             "gear.official_switch_back_hans",
             "短剑" in detail_simp and "第 12 阶" in detail_simp and "当前阶级" in detail_simp
             and "★ 中毒、燃烧与出血伤害 +36%" in detail_simp
-            and "+50% 肉类回复量" in detail_simp and "#4372 · 头饰" in detail_simp,
+            and "+50% 肉类回复量" in detail_simp and "#4372 · 头饰" in detail_simp
+            and "卡卡普剑：第2章装备（尼芙菲姆郊外）。" in detail_simp
+            and "非官方中文译注 · 官方原文为英文" in detail_simp
+            and await text(page, "#gearDetail details.raw-fold summary") == "原始字段（含非官方译注）",
             f"detail={detail_simp[:320]!r}",
         )
 

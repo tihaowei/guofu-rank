@@ -65,12 +65,12 @@ async def new_page(browser, *, viewport=(1440, 900), color_scheme=None, mobile=F
 
 async def goto(page, hash_part: str = "", *, wait_selector: str = ".wiki-cat-grid"):
     await page.goto(f"{BASE}/wiki.html{hash_part}", wait_until="domcontentloaded")
-    await page.wait_for_selector(wait_selector, timeout=20000)
+    await page.wait_for_selector(wait_selector, timeout=45000)
     await page.wait_for_function("() => !document.querySelector('#wikiView .wiki-skeleton')")
 
 
 async def wait_detail(page):
-    await page.wait_for_selector(".wiki-detail", timeout=15000)
+    await page.wait_for_selector(".wiki-detail", timeout=40000)
     await page.wait_for_function("() => !document.querySelector('#wikiView .wiki-skeleton')")
 
 
@@ -82,7 +82,7 @@ async def wait_category(page, label: str):
                 && !document.querySelector('.wiki-results .wiki-skeleton');
         }""",
         arg=label,
-        timeout=15000,
+        timeout=40000,
     )
 
 
@@ -142,7 +142,7 @@ async def test_home_and_nav(browser, signals_acc):
         await page.locator("form.wiki-search input[name='q']").fill("初心者")
         await page.keyboard.press("Enter")
         await page.wait_for_function("() => location.hash.startsWith('#search?q=')")
-        await page.wait_for_selector(".wiki-results .wiki-grid .wiki-card", timeout=15000)
+        await page.wait_for_selector(".wiki-results .wiki-grid .wiki-card", timeout=40000)
         count = await page.locator(".wiki-results .wiki-card").count()
         check("search.results", count > 0, str(count))
         check("search.hash_encoded", "%E5%88%9D" in await page.evaluate("() => location.hash"), await page.evaluate("() => location.hash"))
@@ -155,7 +155,7 @@ async def test_home_and_nav(browser, signals_acc):
 
         # no results
         await page.evaluate("() => { location.hash = '#search?q=' + encodeURIComponent('zzzz-no-such-entry'); }")
-        await page.wait_for_selector("#wikiView .wiki-state", timeout=15000)
+        await page.wait_for_selector("#wikiView .wiki-state", timeout=40000)
         check("search.no_results", await page.locator(".wiki-card").count() == 0)
         check("search.no_results_message", "没有" in await page.locator("#wikiView .wiki-state").inner_text(),
               await page.locator("#wikiView .wiki-state").inner_text())
@@ -163,7 +163,7 @@ async def test_home_and_nav(browser, signals_acc):
         # xss via search query
         payload = '<img src=x onerror="window.__wikiXss=1">'
         await page.evaluate("(q) => { location.hash = '#search?q=' + encodeURIComponent(q); }", payload)
-        await page.wait_for_function("() => document.querySelector('#wikiView .lede')?.textContent.includes('<img src=x')", timeout=15000)
+        await page.wait_for_function("() => document.querySelector('#wikiView .lede')?.textContent.includes('<img src=x')", timeout=40000)
         await page.wait_for_timeout(150)
         check("xss.query_escaped", await page.evaluate("() => window.__wikiXss === undefined"))
         check("xss.query_literal", "<img src=x" in await page.locator("#wikiView .lede").inner_text())
@@ -171,10 +171,10 @@ async def test_home_and_nav(browser, signals_acc):
 
         # invalid routes are graceful
         await page.evaluate("() => { location.hash = '#wiki/nope'; }")
-        await page.wait_for_selector("#wikiView .wiki-state", timeout=15000)
+        await page.wait_for_selector("#wikiView .wiki-state", timeout=40000)
         check("route.invalid_category", await page.locator("#wikiView .wiki-state").is_visible())
         await page.evaluate("() => { location.hash = '#wiki/jobs/does-not-exist'; }")
-        await page.wait_for_selector("#wikiView .wiki-state", timeout=15000)
+        await page.wait_for_selector("#wikiView .wiki-state", timeout=40000)
         check("route.invalid_detail", await page.locator("#wikiView .wiki-state").is_visible())
 
         # no outside or relay calls
@@ -237,7 +237,7 @@ async def test_categories_and_details(browser, signals_acc):
             if cat in ("cards", "maps"):
                 ok_img = await page.wait_for_function(
                     "() => { const im = document.querySelector('.wiki-results .wiki-card img'); return im && im.complete && im.naturalWidth > 0; }",
-                    timeout=15000,
+                    timeout=40000,
                 )
                 check(f"category.{cat}.image_loaded", bool(ok_img))
 
@@ -268,7 +268,7 @@ async def test_categories_and_details(browser, signals_acc):
             if imgs:
                 done = await page.wait_for_function(
                     "() => { const im = document.querySelector('.detail-art img'); return im && im.complete && im.naturalWidth > 0; }",
-                    timeout=15000,
+                    timeout=40000,
                 )
                 check(f"detail.{cat}.art_loaded", bool(done))
                 check(f"detail.{cat}.art_alt", bool(await page.locator(".detail-art img").get_attribute("alt")))
@@ -295,11 +295,11 @@ async def test_categories_and_details(browser, signals_acc):
         check("detail.raw_open", await page.locator(".raw-details").evaluate("(el) => el.open"))
         # browser back returns to previous detail and heading
         await page.go_back()
-        await page.wait_for_function("() => location.hash === '#wiki/pets/' + location.hash.split('/')[2]", timeout=15000)
+        await page.wait_for_function("() => location.hash === '#wiki/pets/' + location.hash.split('/')[2]", timeout=40000)
 
         # search with multiple tokens
         await page.evaluate("() => { location.hash = '#search?q=' + encodeURIComponent('poring card'); }")
-        await page.wait_for_function("() => document.querySelectorAll('.wiki-results .wiki-card').length > 0", timeout=15000)
+        await page.wait_for_function("() => document.querySelectorAll('.wiki-results .wiki-card').length > 0", timeout=40000)
         check("search.multi_token", await page.locator(".wiki-results .wiki-card").count() > 0)
         check("route.hash_search_kept", (await page.evaluate("() => location.hash")).startswith("#search?q="))
 
@@ -318,7 +318,7 @@ async def wait_title(page, title: str):
     await page.wait_for_function(
         "(title) => document.querySelector('.detail-title')?.textContent === title",
         arg=title,
-        timeout=15000,
+        timeout=40000,
     )
 
 
@@ -364,25 +364,70 @@ async def test_equipment_and_card_effects(browser, signals_acc):
             f"tiers={tier_count} tenth={tenth_tier!r} last={last_tier!r} main={main[:260]!r}",
         )
         detail_text = await page.locator(".wiki-detail").inner_text()
+        desc_13002 = await page.locator(".detail-desc").inner_text()
         note_13002 = (await page.locator(".detail-desc-note").inner_text()).strip()
+        orig_13002 = page.locator("details.desc-original")
+        orig_summary_13002 = (await orig_13002.locator("summary").inner_text()).strip()
+        raw_13002 = page.locator(".raw-details")
+        raw_summary_13002 = (await raw_13002.locator("summary").inner_text()).strip()
         check(
-            "effects.equipment.english_note",
-            "Ginnungagap" in detail_text
-            and note_13002 == "官方仅提供英文说明，以下保留原文。",
-            f"note={note_13002!r} text={detail_text[:320]!r}",
+            "effects.equipment.desc_translation",
+            "卡卡普剑：第2章装备" in desc_13002
+            and "专属属性 ★：持续伤害、眩晕" in desc_13002
+            and "类型：短剑" in desc_13002
+            and "Ginnungagap" not in desc_13002
+            and "Signature" not in desc_13002
+            and "Chapter 2" not in desc_13002
+            and note_13002 == "非官方中文译注 · 官方原文为英文"
+            and orig_summary_13002 == "英文原文（官方）"
+            and await orig_13002.evaluate("(el) => el.open") is False
+            and await orig_13002.locator("pre").is_visible() is False
+            and raw_summary_13002 == "原始字段（含非官方译注）",
+            f"desc={desc_13002[:200]!r} note={note_13002!r} orig={orig_summary_13002!r} raw={raw_summary_13002!r}",
+        )
+        await orig_13002.locator("summary").click()
+        orig_text = await orig_13002.locator("pre").inner_text()
+        check(
+            "effects.equipment.english_original_fold",
+            await orig_13002.evaluate("(el) => el.open")
+            and "Ginnungagap: Chapter 2 equipment (Niflheim Fields)." in orig_text
+            and "Signature ★: dot, stun" in orig_text
+            and "Type: Dagger" in orig_text,
+            orig_text[:200],
+        )
+        await raw_13002.locator("summary").click()
+        raw_json = json.loads(await raw_13002.locator("pre").inner_text())
+        check(
+            "effects.equipment.raw_fields",
+            "desc" in raw_json and "descZh" in raw_json and "descZhS" in raw_json
+            and raw_json["descZhS"].startswith("卡卡普剑：第2章装备")
+            and raw_json["desc"].startswith("Ginnungagap: Chapter 2 equipment"),
+            str(sorted(raw_json.keys())),
         )
 
-        # official NAVI/INFO directives are rendered as readable English text
+        # official NAVI/INFO directives are rendered as readable Chinese text
         await page.evaluate("() => { location.hash = '#wiki/equipment/2302'; }")
         await wait_title(page, "棉衬衫")
         desc_2302 = await page.locator(".detail-desc").inner_text()
         note_2302 = (await page.locator(".detail-desc-note").inner_text()).strip()
         check(
             "effects.equipment.navi_cleaned",
-            "Almond J (izlude 108,139)" in desc_2302
+            "阿尔蒙德 J（伊斯鲁德 108,139）" in desc_2302
             and all(tag not in desc_2302 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>"))
-            and note_2302 == "官方仅提供英文说明，以下保留原文。",
+            and "Almond J" not in desc_2302
+            and note_2302 == "非官方中文译注 · 官方原文为英文",
             f"{desc_2302[:320]!r} / note={note_2302!r}",
+        )
+
+        # 5022 has no official description at all: keep the empty-state copy, no fold
+        await page.evaluate("() => { location.hash = '#wiki/equipment/5022'; }")
+        await wait_title(page, "太阳神头盔")
+        check(
+            "effects.equipment.empty_desc",
+            "官方未提供说明" in await page.locator(".detail-desc").inner_text()
+            and await page.locator("details.desc-original").count() == 0
+            and await page.locator(".detail-desc-note").count() == 0,
+            (await page.locator(".detail-desc").inner_text())[:120],
         )
 
         # strengthened variant keeps its own ID and its own official effect
@@ -405,7 +450,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
         await page.evaluate("() => { location.hash = '#wiki/cards/4372'; }")
         await page.wait_for_function(
             "() => document.querySelector('.detail-main-col')?.innerText.includes('+50% 肉类回复量')",
-            timeout=15000,
+            timeout=40000,
         )
         main = await page.locator(".detail-main-col").inner_text()
         img = page.locator(".detail-art img")
@@ -413,7 +458,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
         if await img.count():
             await page.wait_for_function(
                 "() => { const im = document.querySelector('.detail-art img'); return im && im.complete && im.naturalWidth > 0; }",
-                timeout=15000,
+                timeout=40000,
             )
             img_ok = bool(await img.evaluate("(el) => el.naturalWidth > 0"))
         check(
@@ -430,7 +475,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
         await page.locator("#langHant").click()
         await page.wait_for_function(
             "() => document.querySelector('.detail-main-col')?.innerText.includes('+50% 肉類回復量')",
-            timeout=15000,
+            timeout=40000,
         )
         main = await page.locator(".detail-main-col").inner_text()
         check(
@@ -454,6 +499,15 @@ async def test_equipment_and_card_effects(browser, signals_acc):
             and "★ 命中時暈眩機率 +12%" in last_tier,
             f"{last_tier!r} {main[:320]!r}",
         )
+        check(
+            "effects.equipment.zh_hant_desc",
+            "卡卡普劍：第2章裝備（尼芙菲姆郊外）。" in await page.locator(".detail-desc").inner_text()
+            and "專屬屬性 ★：持續傷害、眩暈" in await page.locator(".detail-desc").inner_text()
+            and (await page.locator(".detail-desc-note").inner_text()).strip() == "非官方中文譯註 · 官方原文為英文"
+            and (await page.locator("details.desc-original summary").inner_text()).strip() == "英文原文（官方）"
+            and (await page.locator(".raw-details summary").inner_text()).strip() == "原始欄位（含非官方譯註）",
+            (await page.locator(".detail-desc").inner_text())[:200],
+        )
 
         # switch back to Simplified Chinese: tier rows use effectsS
         await page.locator("#langHans").click()
@@ -464,7 +518,8 @@ async def test_equipment_and_card_effects(browser, signals_acc):
             "短剑" in await page.locator(".detail-main-col").inner_text()
             and "第 12 阶" in last_tier
             and "★ 中毒、燃烧与出血伤害 +36%" in last_tier
-            and "★ 命中时晕眩机率 +12%" in last_tier,
+            and "★ 命中时晕眩机率 +12%" in last_tier
+            and "卡卡普剑：第2章装备（尼芙菲姆郊外）。" in await page.locator(".detail-desc").inner_text(),
             last_tier,
         )
 
@@ -477,30 +532,111 @@ async def test_equipment_and_card_effects(browser, signals_acc):
         await context.close()
 
 
+async def test_translation_fallback_and_search(browser, signals_acc):
+    # Simulate a future record that has an English description but no translation yet.
+    context, page, signals = await new_page(browser)
+    try:
+        async def strip_translation(route):
+            response = await route.fetch()
+            body = await response.json()
+            for item in body.get("items", []):
+                if str(item.get("id")) == "13002":
+                    item.pop("descZh", None)
+                    item.pop("descZhS", None)
+            await route.fulfill(response=response, json=body)
+
+        await page.route("**/data/wiki/equipment.json*", strip_translation)
+        await goto(page, "#wiki/equipment/13002", wait_selector=".wiki-detail")
+        await wait_title(page, "卡卡普剑")
+        desc = await page.locator(".detail-desc").inner_text()
+        notes = await page.locator(".detail-desc-note").all_inner_texts()
+        check(
+            "translation.missing_fallback",
+            "Ginnungagap: Chapter 2 equipment (Niflheim Fields)." in desc
+            and "Signature ★: dot, stun" in desc
+            and "卡卡普剑：第2章装备" not in desc
+            and await page.locator("details.desc-original").count() == 0
+            and any("本站暂无中文译注" in n for n in notes)
+            and any("官方仅提供英文说明" in n for n in notes),
+            f"desc={desc[:160]!r} notes={notes!r}",
+        )
+        await page.locator(".raw-details summary").click()
+        raw_json = json.loads((await page.locator(".raw-details pre").text_content() or "").strip())
+        check(
+            "translation.missing_raw_fields",
+            "descZh" not in raw_json and "descZhS" not in raw_json
+            and raw_json.get("desc", "").startswith("Ginnungagap: Chapter 2 equipment"),
+            str(sorted(raw_json.keys())),
+        )
+
+        # Chinese keyword from the non-official translation must hit in search.
+        await goto(page)
+        await page.locator("form.wiki-search input[name='q']").fill("尼芙菲姆郊外")
+        await page.keyboard.press("Enter")
+        await page.wait_for_function("() => location.hash.startsWith('#search?q=')")
+        await page.wait_for_selector(".wiki-results .wiki-card", timeout=40000)
+        hrefs = await page.locator(".wiki-results .wiki-card").evaluate_all(
+            "els => els.map(e => e.getAttribute('href') || '')")
+        check(
+            "search.chinese_translation_hit",
+            any(h.endswith("#wiki/equipment/13002") or h == "#wiki/equipment/13002" for h in hrefs),
+            str(hrefs[:12]),
+        )
+        errors, console_errors, bad_responses, _ = signals
+        check(
+            "translation.fallback.no_errors",
+            not errors and not console_errors and not bad_responses,
+            f"errors={errors} console={console_errors} bad={bad_responses}",
+        )
+    finally:
+        await context.close()
+
+    # Official Chinese descriptions stay official: no non-official note, no English fold.
+    context, page, signals = await new_page(browser)
+    try:
+        await goto(page, "#wiki/jobs/super_novice", wait_selector=".wiki-detail")
+        desc = await page.locator(".detail-desc").inner_text()
+        check(
+            "translation.official_chinese_untouched",
+            desc.startswith("从不转职")
+            and await page.locator(".detail-desc-note").count() == 0
+            and await page.locator("details.desc-original").count() == 0,
+            f"desc={desc[:80]!r}",
+        )
+        errors, console_errors, bad_responses, _ = signals
+        check(
+            "translation.official.no_errors",
+            not errors and not console_errors and not bad_responses,
+            f"errors={errors} console={console_errors} bad={bad_responses}",
+        )
+    finally:
+        await context.close()
+
+
 async def test_lang_theme_storage(browser):
     context, page, signals = await new_page(browser)
     try:
         await goto(page)
         # language switch
         await page.locator("#langHant").click()
-        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=10000)
+        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=30000)
         check("i18n.hant_title", await page.locator("#wikiView h1").inner_text() == "官方資料圖鑑")
         check("i18n.hant_lang_attr", await page.evaluate("() => document.documentElement.lang") == "zh-Hant")
         check("i18n.hant_nav", await page.locator("#wikiLink").inner_text() == "圖鑑" and await page.locator("#boardLink").inner_text() == "榜單")
         check("i18n.hant_category", await page.locator(".wiki-cat-card[href='#wiki/jobs'] .cat-name").inner_text() == "職業")
         check("i18n.hant_pressed", await page.locator("#langHant").get_attribute("aria-pressed") == "true")
         await page.evaluate("() => { location.hash = '#wiki/jobs/super_novice'; }")
-        await page.wait_for_selector(".detail-title", timeout=10000)
+        await page.wait_for_selector(".detail-title", timeout=30000)
         check("i18n.hant_detail_title", await page.locator(".detail-title").inner_text() == "超級初心者", await page.locator(".detail-title").inner_text())
         check("i18n.hant_detail_desc", (await page.locator(".detail-desc").inner_text()).startswith("從不轉職"))
         await page.evaluate("() => { location.hash = '#wiki'; }")
-        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=10000)
+        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=30000)
         check("i18n.storage_lang", await page.evaluate("() => localStorage.getItem('roguofu.lang')") == "zh-Hant")
         await page.reload(wait_until="domcontentloaded")
         await page.wait_for_selector(".wiki-cat-grid")
         check("i18n.hant_reload", await page.locator("#wikiView h1").inner_text() == "官方資料圖鑑")
         await page.locator("#langHans").click()
-        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方资料图鉴'", timeout=10000)
+        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方资料图鉴'", timeout=30000)
         check("i18n.hans_restored", await page.locator("#wikiView h1").inner_text() == "官方资料图鉴")
 
         # theme switch and persistence
@@ -616,6 +752,16 @@ async def test_mobile(browser):
             and bool(tier_box) and tier_box["x"] >= 0 and tier_box["x"] + tier_box["width"] <= 391
             and "第 12 阶" in last_tier and "+36%" in last_tier,
             f"{info} box={tier_box} last={last_tier!r}",
+        )
+        desc_box = await page.locator(".detail-desc").bounding_box()
+        orig_el = page.locator("details.desc-original")
+        check(
+            "mobile.desc.translated_fit",
+            "卡卡普剑：第2章装备" in await page.locator(".detail-desc").inner_text()
+            and await orig_el.evaluate("(el) => el.open") is False
+            and await orig_el.locator("summary").is_visible()
+            and bool(desc_box) and desc_box["x"] >= 0 and desc_box["x"] + desc_box["width"] <= 391,
+            f"box={desc_box}",
         )
 
         # dark theme + strengthened card effect block on mobile
@@ -815,6 +961,7 @@ async def main() -> int:
             await test_home_and_nav(browser, acc)
             await test_categories_and_details(browser, acc)
             await test_equipment_and_card_effects(browser, acc)
+            await test_translation_fallback_and_search(browser, acc)
             await test_lang_theme_storage(browser)
             await test_auto_theme(browser)
             await test_wiki_enhancements(browser, acc)

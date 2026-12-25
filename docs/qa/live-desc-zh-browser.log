@@ -1,0 +1,52 @@
+PASS build.version :: 86646b642c
+PASS lookup.equip13002.descZhS :: 卡卡普剑：第2章装备（尼芙菲姆郊外）。
+____________________
+PASS lookup.equip13002.descZh
+PASS lookup.equip5022.no_translation :: ['id', 'name', 'nameS', 'en', 'desc', 'icon', 'slot', 'cardSlots']
+PASS lookup.card4001.descZhS :: 幸运 +2
+完全闪避 +1
+_______________________
+类型
+PASS lookup.card4001.descZh :: 幸運 +2
+完全閃避 +1
+_______________________
+類型
+PASS lookup.card5004372.effects_present :: 4
+PASS lookup.card5004372.no_desc_fields
+PASS index.equip13002.zh_search
+PASS live.13002.zh_body :: 卡卡普剑：第2章装备（尼芙菲姆郊外）。
+_______________________
+第2章第1轮掉落6阶，第2轮7阶
+PASS live.13002.note :: 非官方中文译注 · 官方原文为英文
+PASS live.13002.details_closed
+PASS live.13002.details_title :: 英文原文（官方）
+PASS live.13002.official_verbatim :: ('Ginnungagap: Chapter 2 equipment (Niflheim Fields).\n________', 'Ginnungagap: Chapter 2 equipment (Niflheim Fields).\n________')
+PASS live.13002.raw_title :: 原始字段（含非官方译注）
+PASS live.5022.empty_desc :: 官方未提供说明
+PASS live.5022.no_details
+PASS live.card4001.zh_body :: 幸运 +2
+完全闪避 +1
+_______________________
+类型：卡片
+镶嵌位置：防具
+重量：1
+PASS live.card4001.note :: 非官方中文译注 · 官方原文为英文
+PASS live.card4001.details_closed
+PASS live.card5004372.no_desc :: 官方未提供说明
+PASS live.card5004372.no_details
+PASS live.card5004372.effects_visible
+PASS live.hant.13002.body :: 卡卡普劍：第2章裝備（尼芙菲姆郊外）。
+_______________________
+第2章第1輪掉落6階，第2輪7階
+PASS live.hant.13002.note :: 非官方中文譯註 · 官方原文為英文
+PASS live.hant.dark_theme
+PASS live.mobile.no_overflow :: [390, 390]
+PASS live.mobile.13002.zh
+PASS live.mobile.no_pageerror
+PASS live.board.renders_without_pageerror :: ('跳到榜单 RO-Guofu RO幸存者 · 实时榜单 榜单 图鉴 简体 繁體 主题 跟随系统 浅色 深色  RO国服 · GUOFU 服务器  实时榜单  从 ', [])
+PASS live.board.error_state_or_data :: data shown
+PASS live.page_errors
+PASS live.console_errors
+PASS live.bad_responses
+PASS live.request_hosts :: ['tihaowei.github.io']
+LIVE_DESC_ZH CHECKS=35 PASS=35 FAIL=0

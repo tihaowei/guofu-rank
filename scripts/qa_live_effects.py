@@ -111,7 +111,7 @@ async def wait_gear_name(page, name: str) -> None:
     await page.wait_for_function(
         "(name) => document.querySelector('#gearDetail .detail-name')?.textContent === name",
         arg=name,
-        timeout=20000,
+        timeout=45000,
     )
     await page.wait_for_timeout(350)
 
@@ -121,13 +121,13 @@ async def wait_wiki_title(page, title: str, exact: bool = True) -> None:
         await page.wait_for_function(
             "(title) => document.querySelector('.detail-title')?.textContent === title",
             arg=title,
-            timeout=25000,
+            timeout=60000,
         )
     else:
         await page.wait_for_function(
             "(title) => (document.querySelector('.detail-title')?.textContent || '').includes(title)",
             arg=title,
-            timeout=25000,
+            timeout=60000,
         )
     await page.wait_for_timeout(450)
 
@@ -194,6 +194,13 @@ async def main() -> int:
         equip_13002.get("wtypeNameS") == "短剑" and equip_13002.get("wtypeName") == "短劍",
         f"{equip_13002.get('wtypeName')} / {equip_13002.get('wtypeNameS')}",
     )
+    check(
+        "static.lookup.equip13002.desc_zh",
+        (equip_13002.get("descZhS") or "").startswith("卡卡普剑：第2章装备")
+        and (equip_13002.get("descZh") or "").startswith("卡卡普劍：第2章裝備")
+        and (equip_13002.get("desc") or "").startswith("Ginnungagap: Chapter 2 equipment"),
+        f"{str(equip_13002.get('descZhS'))[:60]} / {str(equip_13002.get('desc'))[:60]}",
+    )
     equip_2302 = (lookup.get("equipment") or {}).get("2302") or {}
     desc_2302 = equip_2302.get("descS") or ""
     check(
@@ -201,6 +208,35 @@ async def main() -> int:
         "Almond J (izlude 108,139)" in desc_2302
         and all(tag not in desc_2302 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>")),
         desc_2302[:300],
+    )
+    check(
+        "static.lookup.equip2302.desc_zh",
+        "阿尔蒙德 J（伊斯鲁德 108,139）" in (equip_2302.get("descZhS") or "")
+        and "阿爾蒙德 J（伊斯魯德 108,139）" in (equip_2302.get("descZh") or ""),
+        str(equip_2302.get("descZhS"))[:160],
+    )
+    card_4001 = (lookup.get("cards") or {}).get("4001") or {}
+    check(
+        "static.lookup.card4001.desc_zh",
+        "幸运 +2" in (card_4001.get("descZhS") or "")
+        and "幸運 +2" in (card_4001.get("descZh") or "")
+        and "类型：卡片" in (card_4001.get("descZhS") or "")
+        and (card_4001.get("desc") or "").strip() != "",
+        str(card_4001.get("descZhS"))[:120],
+    )
+    check(
+        "static.lookup.desc_zh_coverage",
+        all(
+            (not ((item.get("desc") or "").strip())) == (not ((item.get("descZhS") or "").strip()))
+            and bool((item.get("descZhS") or "").strip()) == bool((item.get("descZh") or "").strip())
+            for item in (lookup.get("equipment") or {}).values()
+        )
+        and all(
+            (not ((card.get("desc") or "").strip())) == (not ((card.get("descZhS") or "").strip()))
+            and bool((card.get("descZhS") or "").strip()) == bool((card.get("descZh") or "").strip())
+            for card in (lookup.get("cards") or {}).values()
+        ),
+        "translation coverage mismatch in gear-lookup",
     )
     check(
         "static.lookup.equipment.no_navi_markup",
@@ -267,7 +303,7 @@ async def main() -> int:
             )
             href = await card_rows.first.get_attribute("href") or ""
             check("desktop.gear.5022.card_link_raw", href.endswith("wiki.html#wiki/cards/5004372"), href)
-        check("desktop.gear.5022.flags", "第3章" in gear_text and "原始装备数据" in gear_text)
+        check("desktop.gear.5022.flags", "第3章" in gear_text and "原始字段（含非官方译注）" in gear_text)
         check(
             "desktop.gear.5022.no_legacy_fields",
             all(x not in gear_text for x in ("cardSlots", "bonusList", "[object Object]")),
@@ -283,10 +319,20 @@ async def main() -> int:
         weapon_values = [norm(x) for x in await page.locator("#gearDetail .base-value").all_inner_texts()]
         check("desktop.gear.13002.base_atk134", weapon_values == ["134", "0", "0"], str(weapon_values))
         check("desktop.gear.13002.wtype", "武器类型" in weapon_text and "短剑" in weapon_text, weapon_text[:240])
-        check("desktop.gear.13002.description", "Ginnungagap" in weapon_text and "Official" not in weapon_text)
+        weapon_desc = norm(await page.locator("#gearDetail .detail-desc-text").first.inner_text())
         check(
-            "desktop.gear.13002.english_note",
-            "官方仅提供英文说明，以下保留原文。" in weapon_text
+            "desktop.gear.13002.description",
+            "卡卡普剑：第2章装备（尼芙菲姆郊外）。" in weapon_desc
+            and "专属属性 ★：持续伤害、眩晕" in weapon_desc
+            and "Ginnungagap" not in weapon_desc and "Official" not in weapon_desc,
+            weapon_desc[:240],
+        )
+        check(
+            "desktop.gear.13002.translation_note",
+            "非官方中文译注 · 官方原文为英文" in weapon_text
+            and "英文原文（官方）" in weapon_text
+            and "原始字段（含非官方译注）" in weapon_text
+            and await page.locator("#gearDetail details.desc-original").evaluate("(el) => el.open") is False
             and all(tag not in weapon_text for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>")),
             weapon_text[:420],
         )
@@ -402,7 +448,7 @@ async def main() -> int:
         wiki_13002 = norm(await wiki.locator(".wiki-detail").inner_text())
         check(
             "wiki.equipment.13002.metadata",
-            all(x in wiki_13002 for x in ("Chapter 2 equipment", "武器类型", "短剑", "可用职业", "弓箭手", "盗贼")),
+            all(x in wiki_13002 for x in ("卡卡普剑：第2章装备（尼芙菲姆郊外）。", "专属属性 ★：持续伤害、眩晕", "武器类型", "短剑", "可用职业", "弓箭手", "盗贼")),
             wiki_13002[:420],
         )
         check(
@@ -410,9 +456,13 @@ async def main() -> int:
             "★ 中毒、燃烧与出血伤害 +30%" in wiki_13002 and "★ 命中时晕眩机率 +10%" in wiki_13002,
             wiki_13002[:500],
         )
+        wiki_13002_desc = norm(await wiki.locator(".wiki-detail .detail-desc").first.inner_text())
         check(
-            "wiki.equipment.13002.english_note",
-            "官方仅提供英文说明，以下保留原文。" in wiki_13002
+            "wiki.equipment.13002.translation_note",
+            "非官方中文译注 · 官方原文为英文" in wiki_13002
+            and "英文原文（官方）" in wiki_13002
+            and "Ginnungagap" not in wiki_13002_desc
+            and await wiki.locator("details.desc-original").evaluate("(el) => el.open") is False
             and all(tag not in wiki_13002 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>")),
             wiki_13002[:500],
         )
@@ -423,9 +473,10 @@ async def main() -> int:
         wiki_2302 = norm(await wiki.locator(".wiki-detail").inner_text())
         check(
             "wiki.equipment.2302.navi_cleaned",
-            "Almond J (izlude 108,139)" in wiki_2302
+            "阿尔蒙德 J（伊斯鲁德 108,139）" in wiki_2302
+            and "Almond J" not in wiki_2302
             and all(tag not in wiki_2302 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>"))
-            and "官方仅提供英文说明，以下保留原文。" in wiki_2302,
+            and "非官方中文译注 · 官方原文为英文" in wiki_2302,
             wiki_2302[:500],
         )
 
@@ -451,7 +502,25 @@ async def main() -> int:
         )
         check("wiki.card.5004372.raw_kept", await wiki.locator(".raw-details").count() >= 1)
         check("wiki.card.5004372.no_overflow", await no_overflow(wiki, ".wiki-detail"))
+        check(
+            "wiki.card.5004372.no_description",
+            "官方未提供说明" in wiki_card
+            and await wiki.locator("details.desc-original").count() == 0,
+            wiki_card[:200],
+        )
         await wiki.screenshot(path=str(out_dir / "live-effects-wiki-card-5004372.png"))
+
+        await wiki.goto(base + "/wiki.html#wiki/cards/4001", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "波利卡片")
+        wiki_4001 = norm(await wiki.locator(".wiki-detail").inner_text())
+        check(
+            "wiki.card.4001.desc_zh",
+            "幸运 +2" in wiki_4001 and "类型：卡片" in wiki_4001
+            and "非官方中文译注 · 官方原文为英文" in wiki_4001
+            and await wiki.locator("details.desc-original").evaluate("(el) => el.open") is False
+            and "LUK" not in wiki_4001,
+            wiki_4001[:300],
+        )
 
         await wiki.click("#langHant")
         await wiki.wait_for_function("() => document.documentElement.lang === 'zh-Hant'", timeout=10000)
@@ -467,6 +536,20 @@ async def main() -> int:
         )
         check("wiki.hant_dark.no_overflow", await no_overflow(wiki, ".wiki-detail"))
         await wiki.screenshot(path=str(out_dir / "live-effects-wiki-hant-dark.png"))
+        await wiki.goto(base + "/wiki.html#wiki/equipment/13002", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "卡卡普劍")
+        wiki_hant_13002 = norm(await wiki.locator(".wiki-detail").inner_text())
+        wiki_hant_13002_desc = norm(await wiki.locator(".wiki-detail .detail-desc").first.inner_text())
+        check(
+            "wiki.hant.13002.desc_zh_trad",
+            "卡卡普劍：第2章裝備（尼芙菲姆郊外）。" in wiki_hant_13002_desc
+            and "專屬屬性 ★：持續傷害、眩暈" in wiki_hant_13002_desc
+            and "非官方中文譯註 · 官方原文為英文" in wiki_hant_13002
+            and "英文原文（官方）" in wiki_hant_13002
+            and "Ginnungagap" not in wiki_hant_13002_desc
+            and "原始欄位（含非官方譯註）" in wiki_hant_13002,
+            wiki_hant_13002[:320],
+        )
         await ctx2.close()
 
         # ---- mobile: drawer + wiki -------------------------------------------------

@@ -101,3 +101,52 @@
 - main 发布提交：`667d290d7c0ecddaf4be3ff7b7c16cfb3d43783d`，tree `7220cbc8e4b434cd77cd7fc51e6d6bd967ddd4df`（3,845 blobs，上传 277 个变更 blob，0 删除；父 `beefc170db33dda6b8164c8e92746c2328528a00`；完整显式树校验通过；日志 `docs/qa/deploy-main-2026-12-25-fixes.log`）。
 - main 回填提交：`11f8ae1aff3e3f1684e16bcc261bf5d8dedf7b92`，tree `cef565bd2bbda571d1a48c3661206a8f8dbdc948`（3,845 blobs，2 个变更：验收文档回填与发布日志；父 `667d290d7c0ecddaf4be3ff7b7c16cfb3d43783d`；日志 `docs/qa/deploy-main-backfill-2026-12-25-fixes.log`）。
 - `build.json` 版本：`83f87a522e`（线上与本地 `dist/build.json` 一致）。
+
+## 7. 2026-12-25 全量中文译注（官方数据版本 `20261225H`，生产版本 `86646b642c`）
+
+### 7.1 范围与数据结构
+
+- 全部带说明记录 2,181 条（装备 836 / 道具 1,001 / 卡片 344），去重后 984 条唯一官方英文说明；`desc` 为空的 4,045 条记录不造说明。
+- 每条记录新增 `descZh`（繁体）与 `descZhS`（简体）；官方 `desc`/`descS` 原文保持不变。`gear-lookup.json` 的 equipment（90）与 cards（258）同步携带译文字段。
+- 可审查源文件 `data/wiki/desc-zh-source.json`：`schemaVersion:1`、`note`、`allowedLatin`（`MVP`/`Boundless`/`THUNDER`/`Scatleton`）、`texts`（984 条，官方英文全文 → `{zhS, zhT}`）、`overrides`（`cat:id` 覆盖，当前 0 条）。简体为人工意译（规则模板 + 逐行人工），繁体由 OpenCC `s2t` 转换后固化。
+- 合并脚本 `scripts/build_desc_zh.py` 由 `scripts/update_wiki.py` 每次抽取后自动调用，并支持 `update_wiki.py --reindex-only` 重跑合并、索引与 gear-lookup；校验缺译、英文残留、行结构与字段一致性。
+
+### 7.2 界面与搜索
+
+- 中文界面：有译注时正文显示 `descZhS`（简体）或 `descZh`（繁体），标注“非官方中文译注 · 官方原文为英文”，官方英文原文放入默认收起的 `<details>`，标题“英文原文（官方）”，逐字保留换行/下划线/`Signature ★`；缺译时显示“本站暂无中文译注”并直接展示英文；官方中文说明不挂非官方标注；空说明仍“官方未提供说明”；原始字段面板标题为“原始字段（含非官方译注）”，完整展示 `desc`/`descS`/`descZh`/`descZhS`。装备抽屉与图鉴详情共用同一套结构。
+- `index.json` 的 `search` 纳入官方 `desc` 与 `descZh`/`descZhS` 各前 240 字符（例如 13002 可被“尼芙菲姆郊外”命中）。
+
+### 7.3 本地验证
+
+| 检查 | 命令 | 结果 | 日志 |
+| --- | --- | --- | --- |
+| 语法 | `python -m py_compile scripts/*.py` + `node --check src/app.js src/i18n.js src/wiki.js` | 全部通过 | — |
+| 生产构建 | `python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev` | `version=86646b642c`，`builtAt=2026-12-25T07:46:36Z`，wikiFiles=3657，wikiBytes=36128725，indexCount=9952，dist 3,668 文件 | `docs/qa/prod-build-2026-12-25-desc-zh.log` |
+| 站点静态契约（生产 dist） | `python scripts/qa_site.py` | `QA_SITE CHECKS=68 FAILS=0` | — |
+| Worker | `node --test worker/test/worker.test.mjs` | `WORKER_TESTS PASS=24 FAIL=0` | — |
+| 图鉴浏览器（本地 dist） | `python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000` | `WIKI_BROWSER CHECKS=265 FAILS=0` | `docs/qa/local-wiki-browser-2026-12-25-desc-zh.log` |
+| 榜单/详情浏览器（本地 dist，跳过 live 与上游 429 探测） | `python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --node <node.exe> --skip-live --skip-real-429` | `BROWSER_QA CHECKS=154 FAILS=0` | `docs/qa/local-browser-2026-12-25-desc-zh.log` |
+| 上线预检脚本（本地 dist + 生产 relay） | `python scripts/qa_live_effects.py --base http://127.0.0.1:8000 --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/local-desc-zh-shots` | `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（0 console/page error、0 坏响应、0 失败请求） | `docs/qa/local-live-effects-2026-12-25-desc-zh.log`，截图 `docs/qa/local-desc-zh-shots/` |
+
+- 新增断言：`qa_wiki_browser.py` 265 项——13002 中文译注正文（“尼芙菲姆郊外”“专属属性 ★”）/非官方标注/默认收起“英文原文（官方）”/展开后官方原文逐字校验/译注正文无英文残留、“原始字段（含非官方译注）”含 `desc`/`descZh`/`descZhS`、5022 空说明无折叠区、缺译兜底（“本站暂无中文译注”+英文直显+无折叠区）、官方中文说明不挂非官方标注、中文译注关键词搜索命中、简繁译文切换、移动端译注不溢出。`qa_browser.py` 新增装备抽屉 13002 译注/折叠/标注与 5022 空说明断言（共 154 项，含既有基线）。
+- 上游故障说明：发布前后一度探测官方榜单上游 `http://45.207.215.237.sslip.io:3002/api/rank...` 持续返回 HTTP 500，生产中继随之返回 502，`wait_fresh`（等 `#statusDot.is-fresh`）因此超时；随后上游恢复（`cat=power`/`cat=level` 200，108 名玩家、57 stages），本地与线上 `qa_live_effects.py` 均以 94 项全过重跑并覆盖日志（`FAILS=0 STATUS=PASS`）。
+
+### 7.4 生产发布与线上验收
+
+- gh-pages 发布：commit `678039d6417d72d0df5b932d3f44710ae1943481`，tree `3b7eee9ddaf88c2c5dc1fd16f967f7ed6e3a377f`（3,669 blobs，含空 `.nojekyll`；完整显式树校验通过；单父 `97a6c4f5e1b1f278c14ae8e21e39f0e12710c855`，force 更新 `refs/heads/gh-pages`；上传 14 个变更 blob、0 删除：`app.js`、`build.json`、`cards.json`、`equipment.json`、`items.json`、`gear-lookup.json`、`index.json`、`desc-zh-source.json`、`i18n.js`、`index.html`、`styles.css`、`wiki.css`、`wiki.html`、`wiki.js`；日志 `docs/qa/deploy-ghpages-2026-12-25-desc-zh.log`）。
+- `https://tihaowei.github.io/guofu-rank/build.json` 第 4 次轮询匹配本轮版本 `86646b642c`；线上 `build.json`/`wiki.html`/`wiki.js`/`wiki.css`/`app.js`/`i18n.js`/`styles.css`/`index.html`/`index.json`/`gear-lookup.json`/`meta.json`/`desc-zh-source.json` 与本地 `dist` 字节（sha256）一致。
+- 线上图鉴浏览器专项：`python scripts/qa_wiki_browser.py --url https://tihaowei.github.io/guofu-rank` → `WIKI_BROWSER CHECKS=265 FAILS=0`，日志 `docs/qa/live-wiki-browser-2026-12-25-desc-zh.log`。
+- 线上效果/译注回归：`python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/live-desc-zh-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0`，请求主机仅 `guofu-rank-relay.pages.dev` 与 `tihaowei.github.io`），日志 `docs/qa/live-desc-zh.log`，截图 `docs/qa/live-desc-zh-shots/`。
+- 线上译注专项验收（35 项全过，`LIVE_DESC_ZH CHECKS=35 PASS=35 FAIL=0`，日志 `docs/qa/live-desc-zh.log`、`docs/qa/live-desc-zh-browser.log`，截图 `docs/qa/live-desc-zh-shots/`）：
+  - 装备 `13002` 图鉴：简体正文以“卡卡普剑：第2章装备（尼芙菲姆郊外）。”开头、含“专属属性 ★”，标注“非官方中文译注 · 官方原文为英文”；“英文原文（官方）”`<details>` 默认收起，展开后与官方 `desc` 逐字一致；繁体正文“卡卡普劍：第2章裝備（尼芙菲姆郊外）。”、标注“非官方中文譯註 · 官方原文為英文”；深色主题与 390 宽移动端无溢出。
+  - 装备 `5022` 图鉴：空说明显示“官方未提供说明”，无译注正文、无英文折叠区。
+  - 卡片 `4001`（波利卡片）：简体正文以“幸运 +2\n完全闪避 +1”开头、繁体以“幸運 +2”开头；卡片 `5004372` 官方无说明，按空说明口径显示。
+  - 原始字段面板标题“原始字段（含非官方译注）”，展开后完整含 `desc`/`descS`/`descZh`/`descZhS`。
+  - 深链、`/` 与 `Ctrl/Cmd+K` 搜索、中文译注关键词（如“尼芙菲姆郊外”）命中、简繁切换、深色主题、移动端无溢出；线上 0 pageerror / console error / 坏响应。
+  - 截图：`docs/qa/live-desc-zh-shots/live-wiki-equipment-13002.png`、`live-wiki-equipment-5022.png`、`live-wiki-card-4001.png`、`live-wiki-card-5004372.png`、`live-wiki-equipment-13002-hant-dark.png`、`live-wiki-equipment-13002-mobile.png`、`live-board-upstream-state.png`。
+
+### 7.5 提交与回填记录
+
+- main 发布提交：（发布后回填）
+- main 回填提交：（回填后回填）
+- 回填内容：本节 7.3–7.5 最终数字与提交哈希、`README.md` 当前生产版本说明。

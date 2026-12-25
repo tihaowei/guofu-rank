@@ -969,6 +969,12 @@ def build_index(records, t2s):
             desc = row.get("desc") or ""
             if desc:
                 search_parts.append(desc[:240])
+            desc_zh = row.get("descZh") or ""
+            if desc_zh:
+                search_parts.append(desc_zh[:240])
+            desc_zh_s = row.get("descZhS") or ""
+            if desc_zh_s:
+                search_parts.append(desc_zh_s[:240])
             entry = {
                 "cat": cat,
                 "id": str(row.get("id")),
@@ -986,11 +992,81 @@ def build_index(records, t2s):
     return index
 
 
+REINDEX_CATEGORIES = (
+    "jobs", "skills", "talents", "equipment", "items", "cards", "monsters", "stages", "maps", "pets",
+)
+
+
+def reindex_existing() -> int:
+    """Rebuild index.json + gear-lookup from existing category files, no network."""
+    records = {}
+    for cat in REINDEX_CATEGORIES:
+        path = WIKI_DIR / f"{cat}.json"
+        if not path.exists():
+            print(f"reindex: missing {path}", flush=True)
+            return 1
+        data = json.loads(path.read_text(encoding="utf-8"))
+        records[cat] = data.get("items") or []
+
+    from build_desc_zh import apply_source_to_records, load_source as load_desc_source, SourceError
+    try:
+        source = load_desc_source(WIKI_DIR / "desc-zh-source.json")
+        stats = apply_source_to_records(records, source)
+        for cat, rows in records.items():
+            write_json(
+                WIKI_DIR / f"{cat}.json",
+                {"schemaVersion": 1, "cat": cat, "count": len(rows), "items": rows},
+                compact=True,
+            )
+        print(
+            "desc zh:"
+            f" sourceTexts={len(source['texts'])}"
+            f" translatedRecords={stats['translatedRecords']}"
+            f" missing={len(stats['missing'])}",
+            flush=True,
+        )
+    except SourceError as exc:
+        print(f"desc zh: skipped ({exc})", flush=True)
+
+    index = build_index(records, {})
+    write_json(WIKI_DIR / "index.json", {"schemaVersion": 1, "count": len(index), "items": index}, compact=True)
+    meta_path = WIKI_DIR / "meta.json"
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["counts"] = {cat: len(rows) for cat, rows in records.items()}
+        write_json(meta_path, meta, compact=False)
+    print(
+        f"index: {len(index)} entries; total records: {sum(len(rows) for rows in records.values())}",
+        flush=True,
+    )
+
+    from build_gear_lookup import write_lookup
+    lookup_path, lookup_stats, lookup_size = write_lookup(ROOT)
+    print(
+        "gear lookup:"
+        f" equipment={lookup_stats['equipment']}"
+        f" cards={lookup_stats['cards']}"
+        f" skills={lookup_stats['skills']}"
+        f" bytes={lookup_size}"
+        f" out={lookup_path}",
+        flush=True,
+    )
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--refresh-assets", action="store_true", help="re-download all images even if cached")
     parser.add_argument("--max-workers", type=int, default=16)
+    parser.add_argument(
+        "--reindex-only",
+        action="store_true",
+        help="rebuild index.json/meta counts/gear-lookup from local category files without fetching upstream",
+    )
     args = parser.parse_args()
+
+    if args.reindex_only:
+        return reindex_existing()
 
     WIKI_DIR.mkdir(parents=True, exist_ok=True)
     tables, main_js, t2s, manifest, source_meta, official_names, effect_texts = load_bundle_tables()
@@ -1002,6 +1078,23 @@ def main() -> int:
         official_names=official_names, effect_texts=effect_texts,
     )
     print(f"official name table: {len(official_names)} entries", flush=True)
+
+    # Merge the reviewed non-official Chinese description translations so a
+    # wiki refresh never loses descZh / descZhS.  A missing translation is only
+    # a statistic here; the site falls back to the official English text.
+    from build_desc_zh import apply_source_to_records, load_source as load_desc_source, SourceError
+    try:
+        desc_source = load_desc_source(WIKI_DIR / "desc-zh-source.json")
+        desc_stats = apply_source_to_records(records, desc_source)
+        print(
+            "desc zh:"
+            f" sourceTexts={len(desc_source['texts'])}"
+            f" translatedRecords={desc_stats['translatedRecords']}"
+            f" missing={len(desc_stats['missing'])}",
+            flush=True,
+        )
+    except SourceError as exc:
+        print(f"desc zh: skipped ({exc})", flush=True)
     for cat, rows in records.items():
         missing_names = [
             str(row.get("id"))

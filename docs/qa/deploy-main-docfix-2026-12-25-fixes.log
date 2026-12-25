@@ -1,0 +1,7 @@
+remote_blobs=3845 local_blobs=3846 changed=2 deleted=0
+changed_sample=["docs/qa/acceptance-2026-12-25-redesign.md", "docs/qa/deploy-main-backfill-2026-12-25-fixes.log"]
+deleted=[]
+uploaded 2/2
+tree_verified path_count=3846 tree=84dfa0f297857cf0b9d24795aafd71b3b408366c
+commit=bcec71ab6d1e2e8b4cafb3d30117e282225af6ea ref=refs/heads/main
+RESULT {"branch": "main", "parent": "11f8ae1aff3e3f1684e16bcc261bf5d8dedf7b92", "commit": "bcec71ab6d1e2e8b4cafb3d30117e282225af6ea", "tree": "84dfa0f297857cf0b9d24795aafd71b3b408366c", "blobs": 3846, "changed": 2, "deleted": 0, "createdAt": "2026-12-25T06:40:36Z"}
