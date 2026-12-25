@@ -60,7 +60,7 @@
 - GitHub Pages（`gh-pages`）发布提交：`60a47ee3b4cad2947330d06257c2e8add6ae1c78`，tree `6239384472600774b8274237c608a21deb464baa`，父提交 `95864f2967f5c10118a94e94cdbbe78302abbf11`；全树 3,432 blobs，增量上传 11 个文件、删除 0 个，`build.json` version `f6448a518e`。
 - 首次发布尝试 `c4d591dd9c80d652b0d7e02ab392a3ea66cf89a0` 因 tree 不完整已立即回滚且无引用，线上未受影响；随后用完整显式树 + blob 数校验重新发布。
 - 线上地址：https://tihaowei.github.io/guofu-rank/ ，实测 `build.json` 与页面版本均为 `f6448a518e`。
-- 源码/文档 `main` 提交：`PENDING_MAIN_COMMIT`（验收哈希回填提交见 Git 历史）。
+- 源码/文档 `main` 提交：`66cfd126bfa6aa0aa99f9bfdfb8a89f7e75dc09a`（tree `01d6c03855d754d16bab8790bb297fa82c8a6697`，父提交 `4ae426c61b682f9651f23cdf5b88952ba748260c`；增量上传 39 个文件、全树 3,575 blobs；验收哈希回填提交见 Git 历史）。
 
 ## 保留与注意
 
