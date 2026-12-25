@@ -1,1 +1,19 @@
 retry 1 GET /repos/tihaowei/guofu-rank/git/trees/f9921e108296d2d65582e71da6fa46d6016a6e41?recursive=1: IncompleteRead: IncompleteRead(865902 bytes read, 34874 more expected)
+remote_blobs=3589 local_blobs=3845 changed=277 deleted=0
+changed_sample=["DESIGN.md", "PRODUCT.md", "README.md", "data/wiki/assets/cards/27025-sm.webp", "data/wiki/assets/cards/27025.webp", "data/wiki/assets/cards/27030-sm.webp", "data/wiki/assets/cards/27030.webp", "data/wiki/assets/cards/27103-sm.webp", "data/wiki/assets/cards/27103.webp", "data/wiki/assets/cards/27123-sm.webp", "data/wiki/assets/cards/27123.webp", "data/wiki/assets/cards/27125-sm.webp", "data/wiki/assets/cards/27125.webp", "data/wiki/assets/cards/27209-sm.webp", "data/wiki/assets/cards/27209.webp", "data/wiki/assets/cards/27224-sm.webp", "data/wiki/assets/cards/27224.webp", "data/wiki/assets/cards/27225-sm.webp", "data/wiki/assets/cards/27225.webp", "data/wiki/assets/cards/27298-sm.webp", "data/wiki/assets/cards/27298.webp", "data/wiki/assets/cards/27304-sm.webp", "data/wiki/assets/cards/27304.webp", "data/wiki/assets/cards/27306-sm.webp", "data/wiki/assets/cards/27306.webp", "data/wiki/assets/cards/27308-sm.webp", "data/wiki/assets/cards/27308.webp", "data/wiki/assets/cards/27310-sm.webp", "data/wiki/assets/cards/27310.webp", "data/wiki/assets/cards/27328-sm.webp", "data/wiki/assets/cards/27328.webp", "data/wiki/assets/cards/27329-sm.webp", "data/wiki/assets/cards/27329.webp", "data/wiki/assets/cards/27358-sm.webp", "data/wiki/assets/cards/27358.webp", "data/wiki/assets/cards/27360-sm.webp", "data/wiki/assets/cards/27360.webp", "data/wiki/assets/cards/300001-sm.webp", "data/wiki/assets/cards/300001.webp", "data/wiki/assets/cards/300009-sm.webp"]
+deleted=[]
+uploaded 25/277
+uploaded 50/277
+uploaded 75/277
+uploaded 100/277
+uploaded 125/277
+uploaded 150/277
+uploaded 175/277
+uploaded 200/277
+uploaded 225/277
+uploaded 250/277
+uploaded 275/277
+uploaded 277/277
+tree_verified path_count=3845 tree=7220cbc8e4b434cd77cd7fc51e6d6bd967ddd4df
+commit=667d290d7c0ecddaf4be3ff7b7c16cfb3d43783d ref=refs/heads/main
+RESULT {"branch": "main", "parent": "beefc170db33dda6b8164c8e92746c2328528a00", "commit": "667d290d7c0ecddaf4be3ff7b7c16cfb3d43783d", "tree": "7220cbc8e4b434cd77cd7fc51e6d6bd967ddd4df", "blobs": 3845, "changed": 277, "deleted": 0, "createdAt": "2026-12-25T06:37:51Z"}
