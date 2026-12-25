@@ -3,3 +3,10 @@
 [main] parent=6c21d233c72c25ae338e16664e8bc3a559baa535 old_blobs=3585 tree=4e7a313eb73c1d3cd151cf2bcc6ade744ab2c1b9
 [main] desired=3589 reuse=3567 upload=22 delete=0
 [main] deleted paths: []
+  uploaded 22/22
+[main] creating explicit tree with 3589 entries
+[main] new tree=5dc81d9cfdc7c4dfe21a10150d4462664f546112; verifying
+[main] verified tree dirs=16
+[main] tree verified blobs=3589
+[main] DONE commit=5208e632c71b0b05fc7fa7475429ec41fc66142d tree=5dc81d9cfdc7c4dfe21a10150d4462664f546112 blobs=3589
+RESULT {"branch": "main", "commit": "5208e632c71b0b05fc7fa7475429ec41fc66142d", "tree": "5dc81d9cfdc7c4dfe21a10150d4462664f546112", "blobs": 3589, "parent": "6c21d233c72c25ae338e16664e8bc3a559baa535"}

@@ -59,5 +59,5 @@
 ## 5. 提交与回填记录
 
 - gh-pages：commit `0d9e5f01b6ed95cac9b9eda50e266711e9000ae0`，tree `96ceccb1b59dd8fc7b7e0141683e3803912553be`（3433 blobs，单父提交，force 更新 `refs/heads/gh-pages`）。
-- main 发布提交：`[待回填]`（完成后回填 commit 与 tree；随后以该记录再提交 main）。
+- main 发布提交：`5208e632c71b0b05fc7fa7475429ec41fc66142d`，tree `5dc81d9cfdc7c4dfe21a10150d4462664f546112`（3589 blobs：保留既有文件，上传 22 个变更 blob，0 删除；父 `6c21d233c72c25ae338e16664e8bc3a559baa535`）。
 - `build.json` 版本：`c5fb720780`（线上与本地 `dist/build.json` 一致）。
