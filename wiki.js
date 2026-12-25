@@ -4,7 +4,7 @@ import {
   normalizeLang,
   normalizeTheme,
   t,
-} from './i18n.js?v=d9af7f0f61';
+} from './i18n.js?v=0b15ac8a54';
 
 const CONFIG = Object.assign(
   {

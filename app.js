@@ -12,7 +12,7 @@ import {
   jobLabel,
   isCat,
   isJobFilter,
-} from './i18n.js?v=d9af7f0f61';
+} from './i18n.js?v=0b15ac8a54';
 
 const CONFIG = Object.assign(
   {
@@ -89,8 +89,11 @@ const state = {
     returnFocus: null,
     renderedPlayer: null,
     gearSlot: null,
+    tab: 'overview',
+    scrollTops: {},
   },
 };
+const DRAWER_TABS = ['overview', 'gear', 'stats', 'talents', 'pet', 'appearance'];
 
 const D = Object.create(null);
 const tabButtons = new Map();
@@ -122,9 +125,9 @@ const DOM_IDS = [
   'thRank', 'thPlayer', 'thJob', 'thValue', 'thExtra',
   'rankBody', 'statePanel', 'capNote', 'shownNote', 'liveRegion',
   'footerSource', 'buildVersion', 'main',
-  'drawerLayer', 'drawerBackdrop', 'playerDrawer', 'drawerMonogram', 'drawerKicker', 'drawerTitle',
+  'drawerLayer', 'drawerBackdrop', 'playerDrawer', 'drawerMonogram', 'drawerTitle',
   'drawerSubtitle', 'drawerClose', 'drawerUpdated', 'drawerRefresh', 'drawerRefreshLabel',
-  'drawerBody', 'drawerLive',
+  'drawerTabsWrap', 'drawerTabs', 'drawerBody', 'drawerLive',
 ];
 
 function h(tag, className, text) {
@@ -879,6 +882,15 @@ const STAT_ORDER = [
   'hp', 'sp', 'atk', 'matk', 'def', 'mdef', 'hit', 'flee', 'crit', 'aspd',
 ];
 
+function extrasOf(value, known) {
+  const extras = {};
+  if (!isPlainObject(value)) return extras;
+  for (const [key, item] of Object.entries(value)) {
+    if (!known.has(key)) extras[key] = item;
+  }
+  return extras;
+}
+
 function fieldLabel(key) {
   const dictKey = `field.${key}`;
   return hasKey(state.lang, dictKey) ? t(state.lang, dictKey) : String(key);
@@ -1009,177 +1021,105 @@ function appendFieldRow(dl, label, value, {
   return dd;
 }
 
-function appendKnownOrMissing(dl, label, obj, key, options = {}) {
-  const present = fieldPresent(obj, key);
-  return appendFieldRow(dl, label, present ? obj[key] : null, Object.assign({ present }, options));
+/* Player detail drawer — v2 (six pages, progressive disclosure) */
+
+function makeDrawerPage(id) {
+  const page = h('section', 'drawer-page');
+  page.id = `drawer-page-${id}`;
+  page.dataset.page = id;
+  page.setAttribute('role', 'tabpanel');
+  page.setAttribute('aria-labelledby', `drawer-tab-${id}`);
+  return page;
 }
 
-function extrasOf(obj, knownSet) {
-  if (!isPlainObject(obj)) return {};
-  const out = {};
-  for (const key of Object.keys(obj).sort()) {
-    if (!knownSet.has(key)) out[key] = obj[key];
+function appendSectionHead(parent, text, { first = false, count = '' } = {}) {
+  const head = h('div', `section-head${first ? ' first' : ''}`);
+  head.appendChild(h('span', 'section-label', text));
+  if (count) head.appendChild(h('span', 'section-count', count));
+  parent.appendChild(head);
+  return head;
+}
+
+function appendRowsCard(parent, rows) {
+  const card = h('div', 'rows-card');
+  for (const [label, value] of rows) {
+    const item = h('div', 'rows-item');
+    item.appendChild(h('span', 'row-label', label));
+    item.appendChild(h('span', 'row-value', value));
+    card.appendChild(item);
   }
-  return out;
+  parent.appendChild(card);
+  return card;
 }
 
-function appendExtraRows(dl, obj, knownSet) {
-  const extras = extrasOf(obj, knownSet);
-  for (const [key, value] of Object.entries(extras)) {
-    appendFieldRow(dl, key, value);
+function appendFold(parent, summaryText, value, className = '') {
+  const details = h('details', `fold-card${className ? ` ${className}` : ''}`);
+  const summary = h('summary');
+  summary.appendChild(h('span', '', summaryText));
+  summary.appendChild(h('span', 'chev'));
+  details.appendChild(summary);
+  const pre = h('pre', 'raw-pre');
+  try {
+    pre.textContent = JSON.stringify(value === undefined ? null : value, null, 2);
+  } catch (_) {
+    pre.textContent = String(value);
   }
-}
-
-function appendDetails(parent, summaryText, value) {
-  const details = h('details', 'drawer-extra');
-  details.appendChild(h('summary', '', summaryText));
-  const body = h('div', 'raw-node');
-  appendRawValue(body, value, 0);
-  details.appendChild(body);
+  details.appendChild(pre);
   parent.appendChild(details);
   return details;
 }
 
-function makeDrawerSection(id) {
-  const section = h('section', 'drawer-section');
-  section.dataset.section = id;
-  const title = h('h3', 'drawer-section-title', t(state.lang, `drawer.tab.${id}`));
-  title.id = `drawer-sec-${id}`;
-  section.setAttribute('aria-labelledby', title.id);
-  const head = h('div', 'drawer-section-head');
-  head.appendChild(title);
-  section.appendChild(head);
-  return section;
+function appendMissingFold(parent, labels) {
+  if (!labels || labels.length === 0) return null;
+  const details = h('details', 'fold-card missing-fold');
+  const summary = h('summary');
+  summary.appendChild(h('span', '', t(state.lang, 'drawer.missingCount', { n: labels.length })));
+  summary.appendChild(h('span', 'chev'));
+  details.appendChild(summary);
+  const list = h('div', 'missing-list');
+  for (const label of labels) {
+    const item = h('div', 'missing-item');
+    item.appendChild(h('span', '', label));
+    item.appendChild(h('span', 'missing-tag', t(state.lang, 'field.missing')));
+    list.appendChild(item);
+  }
+  details.appendChild(list);
+  parent.appendChild(details);
+  return details;
 }
 
-function appendSectionMeta(section, text) {
-  const head = section.querySelector('.drawer-section-head');
-  if (head && text) head.appendChild(h('span', 'drawer-section-meta', text));
-}
-
-function formatJobValue(dd, value, gender) {
-  if (typeof value === 'string' || typeof value === 'number') {
-    dd.textContent = jobLabel(state.lang, String(value), gender);
-    return;
-  }
-  appendRawValue(dd, value, 0);
-}
-
-function formatGenderValue(dd, value) {
-  if (value === 'm' || value === 'M') {
-    dd.textContent = t(state.lang, 'gender.m');
-    return;
-  }
-  if (value === 'f' || value === 'F') {
-    dd.textContent = t(state.lang, 'gender.f');
-    return;
-  }
-  appendScalarValue(dd, value);
-}
-
-function formatCosValue(dd, value) {
-  if (value === 0 || value === '0') {
-    dd.textContent = t(state.lang, 'field.none');
-    return;
-  }
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    dd.classList.add('is-number');
-    dd.textContent = `#${numberFormatter.format(value)}`;
-    return;
-  }
-  appendScalarValue(dd, value);
-}
-
-function formatCardsValue(dd, value) {
+function compactValueText(value) {
   const lang = state.lang;
-  if (!Array.isArray(value)) {
-    appendScalarValue(dd, value);
-    return;
+  if (value === null || value === undefined) return t(lang, 'field.missing');
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return String(value);
+    return Number.isInteger(value) ? numberFormatter.format(value) : String(Math.round(value * 100) / 100);
   }
-  const cards = value.filter((item) => item !== null && item !== undefined && item !== '');
-  if (cards.length === 0) {
-    dd.appendChild(h('span', 'field-empty', t(lang, 'field.empty')));
-    return;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => (item === null || typeof item !== 'object' ? compactValueText(item) : JSON.stringify(item)))
+      .join('、');
   }
-  const ul = h('ul', 'pill-list');
-  for (const card of cards) {
-    const li = h('li', 'pill');
-    if (typeof card === 'number' && Number.isFinite(card)) li.textContent = `#${numberFormatter.format(card)}`;
-    else if (typeof card === 'string') li.textContent = card;
-    else appendRawValue(li, card, 0);
-    ul.appendChild(li);
+  try {
+    return JSON.stringify(value);
+  } catch (_) {
+    return String(value);
   }
-  dd.appendChild(ul);
 }
 
-function formatTalentsValue(dd, value) {
-  const lang = state.lang;
-  if (!isPlainObject(value)) {
-    appendRawValue(dd, value, 0);
-    return;
-  }
-  const entries = Object.entries(value);
-  if (entries.length === 0) {
-    dd.appendChild(h('span', 'field-empty', t(lang, 'field.empty')));
-    return;
-  }
-  const dl = h('dl', 'raw-kv');
-  for (const [id, rank] of entries) {
-    const row = h('div', 'raw-row');
-    row.appendChild(h('dt', 'raw-key', id));
-    const val = h('dd', 'raw-val');
-    if (typeof rank === 'number' || typeof rank === 'string') {
-      val.textContent = t(lang, 'talent.rank', { rank: String(rank) });
-    } else {
-      appendRawValue(val, rank, 0);
-    }
-    row.appendChild(val);
-    dl.appendChild(row);
-  }
-  dd.appendChild(dl);
+function genderText(value) {
+  if (value === 'm' || value === 'M') return t(state.lang, 'gender.m');
+  if (value === 'f' || value === 'F') return t(state.lang, 'gender.f');
+  return compactValueText(value);
 }
 
-function buildOverviewSection(raw) {
-  const p = raw.p;
-  const look = raw.look;
-  const gender = look.gender;
-  const section = makeDrawerSection('overview');
-  const dl = h('dl', 'kv-list');
-  appendKnownOrMissing(dl, fieldLabel('name'), raw, 'name');
-  appendKnownOrMissing(dl, fieldLabel('level'), p, 'level', { emphasis: true });
-  appendKnownOrMissing(dl, fieldLabel('jobLevel'), p, 'jobLevel', { emphasis: true });
-  appendKnownOrMissing(dl, fieldLabel('gs'), p, 'gs', { emphasis: true });
-  appendKnownOrMissing(dl, fieldLabel('reb'), p, 'reb', { emphasis: true });
-
-  const jobPresent = fieldPresent(p, 'job') || fieldPresent(look, 'job');
-  const jobValue = fieldPresent(p, 'job') ? p.job : (fieldPresent(look, 'job') ? look.job : null);
-  appendFieldRow(dl, fieldLabel('job'), jobValue, {
-    present: jobPresent,
-    formatter: (dd, value) => formatJobValue(dd, value, gender),
-  });
-
-  const promoPresent = fieldPresent(p, 'promotion') || fieldPresent(look, 'promotion');
-  const promoValue = fieldPresent(p, 'promotion') ? p.promotion : (fieldPresent(look, 'promotion') ? look.promotion : null);
-  appendFieldRow(dl, fieldLabel('promotion'), promoValue, {
-    present: promoPresent,
-    formatter: (dd, value) => formatJobValue(dd, value, gender),
-  });
-
-  appendKnownOrMissing(dl, fieldLabel('createdAt'), p, 'createdAt');
-  appendKnownOrMissing(dl, fieldLabel('exp'), p, 'exp');
-  appendKnownOrMissing(dl, fieldLabel('jobExp'), p, 'jobExp');
-  section.appendChild(dl);
-
-  const pExtras = extrasOf(p, KNOWN_P_KEYS);
-  if (Object.keys(pExtras).length > 0) {
-    appendDetails(section, t(state.lang, 'field.unknown'), pExtras);
-  }
-  const rootExtras = extrasOf(raw, KNOWN_ROOT_KEYS);
-  if (Object.keys(rootExtras).length > 0) {
-    appendDetails(section, t(state.lang, 'field.unknown'), rootExtras);
-  }
-  return section;
+function chevronNode() {
+  return h('span', 'chev');
 }
+
+/* ---------- Official lookup (schemaVersion 2) ---------- */
 
 const GEAR_SLOT_ORDER = [
   'head_top', 'head_mid', 'head_low', 'armor', 'garment', 'weapon', 'shield', 'shoes', 'acc1', 'acc2',
@@ -1204,6 +1144,10 @@ function gearLookupReady() {
     : null;
 }
 
+function lookupFailed() {
+  return gearLookup.version === gearBuildVersion() && gearLookup.status === 'error';
+}
+
 function ensureGearLookup() {
   const version = gearBuildVersion();
   if (gearLookup.version === version && gearLookup.status === 'ready' && gearLookup.data) {
@@ -1223,8 +1167,9 @@ function ensureGearLookup() {
       return response.json();
     })
     .then((data) => {
-      if (!isPlainObject(data) || !isPlainObject(data.equipment) || !isPlainObject(data.cards) || !isPlainObject(data.skills)) {
-        throw new Error('invalid gear lookup');
+      const sections = ['equipment', 'cards', 'skills', 'talents', 'pets', 'jobs'];
+      if (!isPlainObject(data) || data.schemaVersion !== 2 || sections.some((key) => !isPlainObject(data[key]))) {
+        throw new Error('invalid lookup');
       }
       if (gearLookup.version === version) {
         gearLookup.status = 'ready';
@@ -1262,21 +1207,8 @@ function loadGearLookupForDrawer() {
 
 function updateGearSectionInPlace() {
   const d = state.drawer;
-  if (!D.drawerBody || !d.open || d.kind !== 'full' || !isPlainObject(d.data) || !isPlainObject(d.data.p)) return;
-  const old = D.drawerBody.querySelector('[data-section="gear"]');
-  if (!old) return;
-  const active = document.activeElement;
-  const focusSlot = active && old.contains(active) && active.dataset ? active.dataset.gearSlot : null;
-  const fresh = buildGearSection(d.data.p);
-  old.replaceWith(fresh);
-  if (focusSlot) {
-    for (const button of fresh.querySelectorAll('.gear-slot-card')) {
-      if (button.dataset.gearSlot === focusSlot) {
-        button.focus({ preventScroll: true });
-        break;
-      }
-    }
-  }
+  if (!D.drawerBody || !d.open || d.kind !== 'full' || !isPlainObject(d.data)) return;
+  renderDrawer();
 }
 
 function retryGearLookup() {
@@ -1285,8 +1217,7 @@ function retryGearLookup() {
   gearLookup.error = null;
   gearLookup.data = null;
   gearLookup.promise = null;
-  updateGearSectionInPlace();
-  loadGearLookupForDrawer();
+  renderDrawer();
 }
 
 function gearHasChinese(text) {
@@ -1305,401 +1236,517 @@ function gearQualityName(value) {
   return hasKey(state.lang, key) ? t(state.lang, key) : String(value);
 }
 
-function gearPercent(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return String(value);
+function gearPercent(n) {
   return `${Math.round(n * 10000) / 100}%`;
 }
 
-function gearNumber(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return String(value);
-  return Number.isInteger(n) ? numberFormatter.format(n) : String(Math.round(n * 100) / 100);
+function gearNumber(n) {
+  if (Number.isInteger(n)) return numberFormatter.format(n);
+  return String(Math.round(n * 100) / 100);
 }
 
-function appendGearAffixes(parent, entry, lookup) {
+function gearStatLabel(key) {
   const lang = state.lang;
-  if (!fieldPresent(entry, 'affixes')) {
-    parent.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
-    return;
-  }
-  if (!Array.isArray(entry.affixes)) {
-    parent.appendChild(rawNode(entry.affixes));
-    return;
-  }
-  if (entry.affixes.length === 0) {
-    parent.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
-    return;
-  }
-  const ul = h('ul', 'gear-affix-list');
-  for (const affix of entry.affixes) {
-    const li = h('li', 'gear-affix');
-    if (!isPlainObject(affix) || !fieldPresent(affix, 'stat')) {
-      li.appendChild(rawNode(affix));
-      ul.appendChild(li);
-      continue;
-    }
-    const stat = String(affix.stat);
-    let label;
-    if (stat === 'skill' && affix.skill) {
-      const skill = lookup && lookup.skills ? lookup.skills[String(affix.skill)] : null;
-      const skillName = skill ? gearName(skill) : String(affix.skill);
-      label = t(lang, 'gear.affix.skillNamed', { skill: skillName });
-    } else if (hasKey(lang, `stat.${stat}`)) {
-      label = statLabel(stat);
-    } else if (hasKey(lang, `gear.stat.${stat}`)) {
-      label = t(lang, `gear.stat.${stat}`);
-    } else {
-      label = stat;
-    }
-    li.appendChild(h('span', 'gear-affix-label', label));
-    const value = Number(affix.value);
-    if (Number.isFinite(value)) {
-      const text = GEAR_PERCENT_STATS.has(stat) ? `+${gearPercent(value)}` : `+${gearNumber(value)}`;
-      li.appendChild(h('span', 'gear-affix-value', text));
-    } else {
-      li.appendChild(document.createTextNode(': '));
-      li.appendChild(rawNode(affix.value));
-    }
-    ul.appendChild(li);
-  }
-  parent.appendChild(ul);
+  const statKey = `stat.${key}`;
+  if (hasKey(lang, statKey)) return t(lang, statKey);
+  const gearKey = `gear.stat.${key}`;
+  if (hasKey(lang, gearKey)) return t(lang, gearKey);
+  return String(key);
 }
 
-function appendGearCards(parent, entry, lookup) {
-  const lang = state.lang;
-  if (!fieldPresent(entry, 'cards')) {
-    parent.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
-    return;
+function jobDisplayName(key, gender) {
+  if (key === null || key === undefined || key === '') return '';
+  const lookup = gearLookupReady();
+  const record = lookup && lookup.jobs ? lookup.jobs[String(key)] : null;
+  if (isPlainObject(record)) {
+    const name = gearName(record);
+    if (name) return name;
   }
-  if (!Array.isArray(entry.cards)) {
-    parent.appendChild(rawNode(entry.cards));
-    return;
-  }
-  const cards = entry.cards.filter((item) => item !== null && item !== undefined && item !== '');
-  if (cards.length === 0) {
-    parent.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
-    return;
-  }
-  const ul = h('ul', 'gear-card-list');
-  for (const card of cards) {
-    const li = h('li', 'gear-card');
-    let base = null;
-    if (typeof card === 'number' || (typeof card === 'string' && /^\d+$/.test(card))) {
-      const number = Number(card);
-      if (Number.isFinite(number) && number > 0) base = String(number % 10000);
-    }
-    const record = base && lookup && lookup.cards ? lookup.cards[base] : null;
-    if (record) {
-      const thumb = record.thumb || record.image;
-      if (thumb) {
-        const img = document.createElement('img');
-        img.className = 'gear-card-thumb';
-        img.src = `./data/wiki/${thumb}`;
-        img.alt = '';
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        li.appendChild(img);
-      }
-      const body = h('div', 'gear-card-body');
-      const link = h('a', 'gear-card-name', gearName(record));
-      link.href = `wiki.html#wiki/cards/${encodeURIComponent(base)}`;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      body.appendChild(link);
-      const meta = h('div', 'gear-card-meta');
-      meta.appendChild(h('span', 'gear-id', `#${base}`));
-      if (!gearHasChinese(record.name) && !gearHasChinese(record.nameS)) {
-        meta.appendChild(h('span', 'gear-note', t(lang, 'wiki.notPublished')));
-      }
-      body.appendChild(meta);
-      li.appendChild(body);
-    } else {
-      li.appendChild(h('span', 'gear-card-name', `#${card}`));
-      if (base) li.appendChild(h('span', 'gear-note', t(lang, 'gear.unknown')));
-    }
-    ul.appendChild(li);
-  }
-  parent.appendChild(ul);
+  return jobLabel(state.lang, String(key), gender);
 }
 
-function renderGearDetail(container, entry, lookup) {
+function appendLookupState(parent) {
   const lang = state.lang;
-  container.replaceChildren();
-  if (!entry) {
-    container.appendChild(h('p', 'gear-hint', t(lang, 'gear.selectHint')));
-    return;
+  const failed = lookupFailed();
+  const box = h('div', 'gear-state');
+  box.appendChild(h('p', 'gear-state-text', t(lang, failed ? 'drawer.lookupError' : 'drawer.lookupLoading')));
+  if (failed) {
+    const retry = h('button', 'retry-btn', t(lang, 'gear.retry'));
+    retry.type = 'button';
+    retry.addEventListener('click', () => retryGearLookup());
+    box.appendChild(retry);
   }
-  if (!isPlainObject(entry)) {
-    container.appendChild(rawNode(entry));
-    return;
+  parent.appendChild(box);
+  return box;
+}
+
+/* ---------- Overview ---------- */
+
+function buildOverviewSection(raw) {
+  const lang = state.lang;
+  const p = isPlainObject(raw.p) ? raw.p : {};
+  const look = isPlainObject(raw.look) ? raw.look : {};
+  const page = makeDrawerPage('overview');
+  const missing = [];
+  const rawObj = {};
+  if (fieldPresent(raw, 'name')) rawObj.name = raw.name;
+
+  const metricCard = h('div', 'metric-card');
+  let metricCount = 0;
+  for (const key of ['level', 'jobLevel', 'gs']) {
+    if (fieldPresent(p, key)) {
+      if (metricCount === 0) appendSectionHead(page, t(lang, 'drawer.keyData'), { first: true });
+      const cell = h('div', 'metric');
+      cell.appendChild(h('span', 'metric-label', fieldLabel(key)));
+      cell.appendChild(h('span', 'metric-value', compactValueText(p[key])));
+      metricCard.appendChild(cell);
+      rawObj[key] = p[key];
+      metricCount += 1;
+    } else {
+      missing.push(fieldLabel(key));
+    }
   }
-  const id = fieldPresent(entry, 'itemId') ? String(entry.itemId) : '';
-  const item = id && lookup && lookup.equipment ? lookup.equipment[id] || null : null;
-  const head = h('div', 'gear-detail-head');
-  const icon = h('div', 'gear-detail-icon');
-  if (item && item.icon) {
+  if (metricCount > 0) page.appendChild(metricCard);
+
+  const rows = [];
+  for (const key of ['job', 'promotion']) {
+    const present = fieldPresent(p, key) || fieldPresent(look, key);
+    const value = fieldPresent(p, key) ? p[key] : (fieldPresent(look, key) ? look[key] : null);
+    if (present) {
+      const text = typeof value === 'string' || typeof value === 'number'
+        ? jobDisplayName(value, look.gender)
+        : compactValueText(value);
+      rows.push([fieldLabel(key), text]);
+      rawObj[key] = value;
+    } else {
+      missing.push(fieldLabel(key));
+    }
+  }
+  for (const key of ['reb', 'createdAt', 'exp', 'jobExp']) {
+    if (fieldPresent(p, key)) {
+      rows.push([fieldLabel(key), compactValueText(p[key])]);
+      rawObj[key] = p[key];
+    } else {
+      missing.push(fieldLabel(key));
+    }
+  }
+  const pExtras = extrasOf(p, KNOWN_P_KEYS);
+  const rootExtras = extrasOf(raw, KNOWN_ROOT_KEYS);
+  Object.assign(rawObj, pExtras, rootExtras);
+  if (rows.length > 0) {
+    appendSectionHead(page, t(lang, 'drawer.basicInfo'), { first: metricCount === 0 });
+    appendRowsCard(page, rows);
+  }
+  appendMissingFold(page, missing);
+  appendFold(page, t(lang, 'drawer.rawData'), rawObj);
+  return page;
+}
+
+/* ---------- Gear ---------- */
+
+function cardBaseId(card) {
+  if (typeof card === 'number' && Number.isFinite(card)) return Math.abs(Math.trunc(card)) % 10000;
+  if (typeof card === 'string' && /^\d+$/.test(card.trim())) {
+    const n = Number(card.trim());
+    if (Number.isSafeInteger(n)) return n % 10000;
+  }
+  return null;
+}
+
+function appendGearIcon(container, record) {
+  if (record && record.icon) {
     const img = document.createElement('img');
-    img.src = `./data/wiki/${item.icon}`;
+    img.src = `./data/wiki/${record.icon}`;
     img.alt = '';
     img.loading = 'lazy';
     img.decoding = 'async';
-    icon.appendChild(img);
-  } else {
-    icon.classList.add('is-placeholder');
-    icon.textContent = item ? '?' : '—';
+    container.appendChild(img);
   }
-  head.appendChild(icon);
-
-  const titles = h('div', 'gear-detail-titles');
-  const displayName = item ? gearName(item) : (id ? `#${id}` : t(lang, 'field.missing'));
-  titles.appendChild(h('div', 'gear-detail-name', displayName));
-  if (item && item.en && item.en !== displayName) titles.appendChild(h('div', 'gear-detail-en', item.en));
-  const badges = h('div', 'gear-badges');
-  if (id) badges.appendChild(h('span', 'gear-id', `#${id}`));
-  if (item && !gearHasChinese(item.name) && !gearHasChinese(item.nameS)) {
-    badges.appendChild(h('span', 'gear-note', t(lang, 'wiki.notPublished')));
-  }
-  if (!item) badges.appendChild(h('span', 'gear-note', t(lang, 'gear.unknown')));
-  titles.appendChild(badges);
-  if (!item && id) titles.appendChild(h('p', 'gear-hint', t(lang, 'gear.unknownHint')));
-  head.appendChild(titles);
-  container.appendChild(head);
-
-  const dl = h('dl', 'kv-list');
-  appendFieldRow(dl, fieldLabel('slot'), entry.slot, {
-    present: fieldPresent(entry, 'slot'),
-    formatter: (dd, value) => { dd.textContent = slotLabel(String(value)); },
-  });
-  for (const key of ['refine', 'quality', 'star', 'ilvl', 'tier']) {
-    if (key === 'quality') {
-      appendFieldRow(dl, fieldLabel('quality'), entry.quality, {
-        present: fieldPresent(entry, 'quality'),
-        formatter: (dd, value) => { dd.textContent = gearQualityName(value); },
-      });
-    } else {
-      appendKnownOrMissing(dl, fieldLabel(key), entry, key, { numeric: true });
-    }
-  }
-  container.appendChild(dl);
-
-  const baseBlock = h('div', 'gear-block');
-  baseBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.baseStats')));
-  const base = item && isPlainObject(item.base) ? item.base : null;
-  if (!base || Object.keys(base).length === 0) {
-    baseBlock.appendChild(h('p', 'field-empty', t(lang, 'gear.noBaseStats')));
-  } else {
-    const baseList = h('dl', 'kv-list gear-stat-list');
-    const seen = new Set();
-    for (const key of GEAR_BASE_ORDER) {
-      if (!fieldPresent(base, key)) continue;
-      seen.add(key);
-      const label = (key === 'wlv' || key === 'elv') ? t(lang, `gear.base.${key}`) : statLabel(key);
-      appendFieldRow(baseList, label, base[key], { present: true, numeric: true });
-    }
-    for (const [key, value] of Object.entries(base)) {
-      if (!seen.has(key)) appendFieldRow(baseList, key, value, { present: true });
-    }
-    baseBlock.appendChild(baseList);
-  }
-  container.appendChild(baseBlock);
-
-  const affixBlock = h('div', 'gear-block');
-  affixBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.affixesTitle')));
-  appendGearAffixes(affixBlock, entry, lookup);
-  container.appendChild(affixBlock);
-
-  const cardBlock = h('div', 'gear-block');
-  cardBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.cardsTitle')));
-  appendGearCards(cardBlock, entry, lookup);
-  container.appendChild(cardBlock);
-
-  if (item) {
-    const desc = state.lang === 'zh-Hant'
-      ? (item.desc || item.descS || '')
-      : (item.descS || item.desc || '');
-    if (desc) {
-      const descBlock = h('div', 'gear-block');
-      descBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.description')));
-      descBlock.appendChild(h('p', 'gear-desc', desc));
-      container.appendChild(descBlock);
-    }
-    if (Array.isArray(item.jobs) && item.jobs.length > 0) {
-      const jobsBlock = h('div', 'gear-block');
-      jobsBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.jobs')));
-      const ul = h('ul', 'pill-list');
-      for (const job of item.jobs) ul.appendChild(h('li', 'pill', jobLabel(lang, String(job))));
-      jobsBlock.appendChild(ul);
-      container.appendChild(jobsBlock);
-    }
-    if (Array.isArray(item.flags) && item.flags.length > 0) {
-      const flagsBlock = h('div', 'gear-block');
-      flagsBlock.appendChild(h('h4', 'gear-subtitle', t(lang, 'gear.flags')));
-      const ul = h('ul', 'pill-list');
-      for (const flag of item.flags) ul.appendChild(h('li', 'pill', String(flag)));
-      flagsBlock.appendChild(ul);
-      container.appendChild(flagsBlock);
-    }
-    const link = h('a', 'gear-wiki-link');
-    link.appendChild(h('span', 'gear-wiki-label', `${t(lang, 'gear.viewWiki')} `));
-    const arrow = h('span', 'gear-wiki-arrow', '↗');
-    arrow.setAttribute('aria-hidden', 'true');
-    link.appendChild(arrow);
-    link.href = `wiki.html#wiki/equipment/${encodeURIComponent(id)}`;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    container.appendChild(link);
-  }
-  appendDetails(container, t(lang, 'gear.rawFallback'), entry);
 }
 
-function buildGearSection(p) {
+function renderGearDetail(host, entry, lookup, rawIdOverride) {
   const lang = state.lang;
-  const section = makeDrawerSection('gear');
+  host.replaceChildren();
+  if (!isPlainObject(entry)) {
+    host.appendChild(rawNode(entry === undefined ? null : entry));
+    return;
+  }
+  const rawId = rawIdOverride !== undefined && rawIdOverride !== null
+    ? rawIdOverride
+    : (fieldPresent(entry, 'itemId') ? entry.itemId : (fieldPresent(entry, 'id') ? entry.id : null));
+  const item = lookup && lookup.equipment && rawId !== null && rawId !== undefined
+    ? lookup.equipment[String(rawId)]
+    : null;
+  const itemRecord = isPlainObject(item) ? item : null;
+  const slot = fieldPresent(entry, 'slot') ? entry.slot : null;
+  const displayName = itemRecord
+    ? (gearName(itemRecord) || itemRecord.en || (rawId !== null ? `#${rawId}` : t(lang, 'gear.unknown')))
+    : (rawId !== null && rawId !== undefined ? `#${rawId}` : t(lang, 'gear.unknown'));
+
+  const card = h('article', 'detail-card');
+  const head = h('div', 'detail-head');
+  const icon = h('span', 'detail-icon');
+  appendGearIcon(icon, itemRecord);
+  head.appendChild(icon);
+
+  const title = h('div', 'detail-title');
+  if (slot !== null) title.appendChild(h('span', 'detail-slot', slotLabel(slot)));
+  title.appendChild(h('h3', 'detail-name', displayName));
+  if (itemRecord && itemRecord.en && itemRecord.en !== displayName) {
+    title.appendChild(h('span', 'detail-sub', itemRecord.en));
+  }
+  const badges = h('div', 'detail-badges');
+  if (rawId !== null && rawId !== undefined) badges.appendChild(h('span', 'id-badge', `#${rawId}`));
+  if (!itemRecord) badges.appendChild(h('span', 'chip', t(lang, 'gear.unknown')));
+  else if (!gearHasChinese(itemRecord.name) && !gearHasChinese(itemRecord.nameS)) {
+    badges.appendChild(h('span', 'chip', t(lang, 'wiki.notPublished')));
+  }
+  head.appendChild(title);
+  if (badges.childNodes.length > 0) head.appendChild(badges);
+  card.appendChild(head);
+
+  if (!itemRecord) {
+    card.appendChild(h('p', 'empty-note', t(lang, 'gear.unknownHint')));
+  }
+
+  const specRows = [];
+  if (fieldPresent(entry, 'refine')) specRows.push([fieldLabel('refine'), compactValueText(entry.refine)]);
+  if (fieldPresent(entry, 'quality')) specRows.push([fieldLabel('quality'), gearQualityName(entry.quality)]);
+  for (const key of ['star', 'ilvl', 'tier']) {
+    if (fieldPresent(entry, key)) specRows.push([fieldLabel(key), compactValueText(entry[key])]);
+  }
+  if (specRows.length > 0) {
+    const spec = h('div', 'detail-spec');
+    for (const [label, value] of specRows) {
+      const span = document.createElement('span');
+      span.appendChild(document.createTextNode(`${label}`));
+      span.appendChild(h('b', '', value));
+      spec.appendChild(span);
+    }
+    card.appendChild(spec);
+  }
+
+  const baseSection = h('div', 'detail-section');
+  baseSection.appendChild(h('div', 'detail-label', t(lang, 'gear.baseStats')));
+  const base = itemRecord && isPlainObject(itemRecord.base) ? itemRecord.base : null;
+  if (!base) {
+    baseSection.appendChild(h('p', 'empty-note', t(lang, 'gear.noBaseStats')));
+  } else {
+    const keys = [];
+    for (const key of GEAR_BASE_ORDER) {
+      if (fieldPresent(base, key)) keys.push(key);
+    }
+    for (const key of Object.keys(base).sort()) {
+      if (!keys.includes(key) && fieldPresent(base, key)) keys.push(key);
+    }
+    if (keys.length === 0) {
+      baseSection.appendChild(h('p', 'empty-note', t(lang, 'gear.noBaseStats')));
+    } else {
+      const grid = h('div', 'base-grid');
+      grid.style.setProperty('--cols', String(Math.min(keys.length, 3)));
+      for (const key of keys) {
+        const cell = h('div', 'base-cell');
+        const labelKey = `gear.base.${key}`;
+        const label = hasKey(lang, labelKey) ? t(lang, labelKey) : gearStatLabel(key);
+        cell.appendChild(h('span', 'base-label', label));
+        cell.appendChild(h('span', 'base-value', compactValueText(base[key])));
+        grid.appendChild(cell);
+      }
+      baseSection.appendChild(grid);
+    }
+  }
+  card.appendChild(baseSection);
+
+  const affixSection = h('div', 'detail-section');
+  affixSection.appendChild(h('div', 'detail-label', t(lang, 'gear.affixesTitle')));
+  if (!fieldPresent(entry, 'affixes')) {
+    affixSection.appendChild(h('p', 'empty-note', t(lang, 'field.missing')));
+  } else if (!Array.isArray(entry.affixes)) {
+    affixSection.appendChild(rawNode(entry.affixes));
+  } else if (entry.affixes.length === 0) {
+    affixSection.appendChild(h('p', 'empty-note', t(lang, 'field.none')));
+  } else {
+    const grid = h('div', 'affix-grid');
+    for (const affix of entry.affixes) {
+      const row = h('div', 'affix-row');
+      if (!isPlainObject(affix)) {
+        row.appendChild(h('span', 'affix-label', ''));
+        row.appendChild(h('span', 'affix-value', compactValueText(affix)));
+        grid.appendChild(row);
+        continue;
+      }
+      const stat = affix.stat;
+      const value = affix.value;
+      const numeric = typeof value === 'number' && Number.isFinite(value);
+      let label = '';
+      let valueText = '';
+      if (affix.skill) {
+        const skillRec = lookup && lookup.skills ? lookup.skills[affix.skill] : null;
+        const skillName = isPlainObject(skillRec) ? (gearName(skillRec) || skillRec.en || String(affix.skill)) : String(affix.skill);
+        label = t(lang, 'gear.affix.skillNamed', { skill: skillName });
+        if (numeric) valueText = `+${gearPercent(value)}`;
+        else valueText = value === null || value === undefined ? '' : String(value);
+      } else if (stat) {
+        label = gearStatLabel(stat);
+        if (numeric) {
+          valueText = GEAR_PERCENT_STATS.has(stat) ? `+${gearPercent(value)}` : `+${gearNumber(value)}`;
+        } else {
+          valueText = value === null || value === undefined ? '' : String(value);
+        }
+      } else {
+        label = hasKey(lang, 'gear.affix.raw') ? t(lang, 'gear.affix.raw') : 'affix';
+        if (numeric) valueText = `+${gearNumber(value)}`;
+        else valueText = value === null || value === undefined ? '' : compactValueText(value);
+      }
+      row.appendChild(h('span', 'affix-label', label));
+      row.appendChild(h('span', 'affix-value', valueText));
+      grid.appendChild(row);
+    }
+    affixSection.appendChild(grid);
+  }
+  card.appendChild(affixSection);
+
+  const cardsSection = h('div', 'detail-section');
+  cardsSection.appendChild(h('div', 'detail-label', t(lang, 'gear.cardsTitle')));
+  if (!fieldPresent(entry, 'cards')) {
+    cardsSection.appendChild(h('p', 'empty-note', t(lang, 'field.missing')));
+  } else if (!Array.isArray(entry.cards)) {
+    cardsSection.appendChild(rawNode(entry.cards));
+  } else {
+    const cards = entry.cards.filter((card) => card !== null && card !== undefined && card !== '');
+    if (cards.length === 0) {
+      cardsSection.appendChild(h('p', 'empty-note', t(lang, 'field.none')));
+    } else {
+      const list = h('div', 'card-list');
+      for (const card of cards) {
+        const baseId = cardBaseId(card);
+        const record = baseId !== null && lookup && lookup.cards ? lookup.cards[String(baseId)] : null;
+        const cardRec = isPlainObject(record) ? record : null;
+        const cardName = cardRec
+          ? (gearName(cardRec) || cardRec.en || `#${baseId}`)
+          : (baseId !== null ? `#${baseId}` : compactValueText(card));
+        const row = baseId !== null ? document.createElement('a') : h('div');
+        row.className = 'card-link';
+        if (baseId !== null) {
+          row.href = `wiki.html#wiki/cards/${encodeURIComponent(baseId)}`;
+          row.target = '_blank';
+          row.rel = 'noopener';
+        }
+        const thumb = h('span', 'card-thumb');
+        if (cardRec) {
+          const thumbPath = cardRec.thumb || cardRec.image;
+          if (thumbPath) {
+            const img = document.createElement('img');
+            img.src = `./data/wiki/${thumbPath}`;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            thumb.appendChild(img);
+          }
+        }
+        row.appendChild(thumb);
+        const text = h('span', 'card-text');
+        text.appendChild(h('span', 'card-name', cardName));
+        if (baseId !== null) {
+          const idNote = cardRec
+            ? `#${baseId}${!gearHasChinese(cardRec.name) && !gearHasChinese(cardRec.nameS) ? ` · ${t(lang, 'wiki.notPublished')}` : ''}`
+            : `#${baseId} · ${t(lang, 'gear.unknown')}`;
+          text.appendChild(h('span', 'card-id', idNote));
+        }
+        row.appendChild(text);
+        if (baseId !== null) {
+          const tail = h('span', 'link-tail');
+          tail.appendChild(document.createTextNode(t(lang, 'drawer.cardWiki')));
+          tail.appendChild(document.createTextNode(' '));
+          const arrow = document.createElement('span');
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.textContent = '↗';
+          tail.appendChild(arrow);
+          row.appendChild(tail);
+        }
+        list.appendChild(row);
+      }
+      cardsSection.appendChild(list);
+    }
+  }
+  card.appendChild(cardsSection);
+
+  const flags = itemRecord && Array.isArray(itemRecord.flags) ? itemRecord.flags : [];
+  if (flags.length > 0 || itemRecord) {
+    const footer = h('div', 'detail-footer');
+    const flagGroup = h('div', 'flag-group');
+    if (flags.length > 0) {
+      flagGroup.appendChild(h('span', 'flag-label', t(lang, 'gear.flags')));
+      for (const flag of flags) {
+        const chip = h('span', 'chip', typeof flag === 'string' || typeof flag === 'number' ? flag : compactValueText(flag));
+        flagGroup.appendChild(chip);
+      }
+    }
+    footer.appendChild(flagGroup);
+    if (itemRecord && rawId !== null && rawId !== undefined) {
+      const link = document.createElement('a');
+      link.className = 'wiki-link';
+      link.href = `wiki.html#wiki/equipment/${encodeURIComponent(rawId)}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.appendChild(document.createTextNode(`${t(lang, 'gear.viewWiki')} `));
+      const arrow = document.createElement('span');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = '↗';
+      link.appendChild(arrow);
+      footer.appendChild(link);
+    }
+    card.appendChild(footer);
+  }
+
+  appendFold(card, t(lang, 'drawer.gearRaw'), entry, 'raw-fold');
+  host.appendChild(card);
+}
+
+function buildGearSection(rawP) {
+  const p = isPlainObject(rawP) ? rawP : {};
+  const lang = state.lang;
+  const page = makeDrawerPage('gear');
   if (!fieldPresent(p, 'gear')) {
-    section.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
-    return section;
+    appendSectionHead(page, t(lang, 'drawer.gearSection'), { first: true });
+    page.appendChild(h('p', 'empty-note', t(lang, 'field.missing')));
+    appendFold(page, t(lang, 'drawer.gearRaw'), { gear: null });
+    return page;
   }
   if (!Array.isArray(p.gear)) {
-    section.appendChild(rawNode(p.gear));
-    return section;
+    appendSectionHead(page, t(lang, 'drawer.gearSection'), { first: true });
+    page.appendChild(rawNode(p.gear));
+    appendFold(page, t(lang, 'drawer.gearRaw'), { gear: p.gear });
+    return page;
   }
+  appendSectionHead(page, t(lang, 'drawer.gearSection'), {
+    first: true,
+    count: t(lang, 'gear.count', { n: p.gear.length }),
+  });
   if (p.gear.length === 0) {
-    section.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
-    return section;
+    page.appendChild(h('p', 'empty-note', t(lang, 'field.empty')));
+    appendFold(page, t(lang, 'drawer.gearRaw'), { gear: [] });
+    return page;
   }
-  appendSectionMeta(section, t(lang, 'gear.count', { n: p.gear.length }));
-
   const lookup = gearLookupReady();
-  const viewer = h('div', 'gear-viewer');
-  section.appendChild(viewer);
   if (!lookup) {
-    const box = h('div', 'gear-state');
-    if (gearLookup.version === gearBuildVersion() && gearLookup.status === 'error') {
-      box.appendChild(h('p', 'gear-state-text', t(lang, 'gear.loadError')));
-      const retry = h('button', 'retry-btn', t(lang, 'gear.retry'));
-      retry.type = 'button';
-      retry.addEventListener('click', () => retryGearLookup());
-      box.appendChild(retry);
-    } else {
-      box.appendChild(h('p', 'gear-state-text', t(lang, 'gear.loading')));
-    }
-    viewer.appendChild(box);
-    appendDetails(section, t(lang, 'gear.rawFallback'), p.gear);
-    return section;
+    appendLookupState(page);
+    appendFold(page, t(lang, 'drawer.gearRaw'), { gear: p.gear });
+    return page;
   }
 
   const bySlot = new Map();
   const extras = [];
   for (const entry of p.gear) {
-    if (!isPlainObject(entry)) {
+    if (isPlainObject(entry) && typeof entry.slot === 'string' && entry.slot !== '' && !bySlot.has(entry.slot)) {
+      bySlot.set(entry.slot, entry);
+    } else {
       extras.push(entry);
-      continue;
     }
-    const slot = fieldPresent(entry, 'slot') ? String(entry.slot) : '';
-    if (GEAR_SLOT_ORDER.includes(slot) && !bySlot.has(slot)) bySlot.set(slot, entry);
-    else extras.push(entry);
+  }
+  if (bySlot.size === 0) {
+    page.appendChild(rawNode(p.gear));
+    appendFold(page, t(lang, 'drawer.gearRaw'), { gear: p.gear });
+    return page;
   }
 
   let selected = state.drawer.gearSlot;
-  if (!selected || !bySlot.has(selected)) selected = GEAR_SLOT_ORDER.find((slot) => bySlot.has(slot)) || null;
+  if (!selected || !bySlot.has(selected)) {
+    selected = GEAR_SLOT_ORDER.find((slot) => bySlot.has(slot)) || bySlot.keys().next().value;
+  }
   state.drawer.gearSlot = selected;
 
-  const layout = h('div', 'gear-layout');
-  const grid = h('div', 'gear-grid');
+  const grid = h('div', 'drawer-gear-grid');
+  grid.id = 'gearGrid';
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', t(lang, 'gear.slots'));
-  const detail = h('div', 'gear-detail');
+  const detailHost = h('div', 'drawer-gear-detail');
+  detailHost.id = 'gearDetail';
 
   for (const slot of GEAR_SLOT_ORDER) {
-    const entry = bySlot.get(slot) || null;
-    const button = h('button', 'gear-slot-card');
-    button.type = 'button';
-    button.dataset.gearSlot = slot;
+    const entry = bySlot.get(slot);
     const isSelected = Boolean(entry) && slot === selected;
+    const button = h('button', `gear-slot${isSelected ? ' is-selected' : ''}${entry ? '' : ' is-empty'}`);
+    button.type = 'button';
+    button.dataset.slot = slot;
+    button.dataset.gearSlot = slot;
     button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-    if (isSelected) button.classList.add('is-selected');
+    const thumb = h('span', 'gear-thumb');
+    const text = h('span', 'gear-text');
     if (!entry) {
-      button.classList.add('is-empty');
       button.disabled = true;
+      button.setAttribute('aria-label', `${slotLabel(slot)} · ${t(lang, 'gear.emptySlot')}`);
+      thumb.textContent = '';
+      text.appendChild(h('span', 'slot-label', slotLabel(slot)));
+      text.appendChild(h('span', 'slot-name', t(lang, 'gear.emptySlot')));
+      button.appendChild(thumb);
+      button.appendChild(text);
+      grid.appendChild(button);
+      continue;
     }
-
-    const icon = h('span', 'gear-slot-icon');
-    let record = null;
-    let id = '';
-    if (entry) {
-      id = fieldPresent(entry, 'itemId') ? String(entry.itemId) : '';
-      record = id && lookup.equipment ? lookup.equipment[id] || null : null;
-      if (record && record.icon) {
-        const img = document.createElement('img');
-        img.src = `./data/wiki/${record.icon}`;
-        img.alt = '';
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        icon.appendChild(img);
-      } else {
-        icon.classList.add('is-placeholder');
-        icon.textContent = record ? '?' : '—';
-      }
-    } else {
-      icon.classList.add('is-placeholder');
-      icon.textContent = '—';
-    }
-    button.appendChild(icon);
-
-    const text = h('span', 'gear-slot-text');
-    text.appendChild(h('span', 'gear-slot-label', slotLabel(slot)));
-    let nameText;
-    if (!entry) nameText = t(lang, 'gear.emptySlot');
-    else if (record) nameText = gearName(record);
-    else nameText = id ? `#${id}` : t(lang, 'field.missing');
-    text.appendChild(h('span', 'gear-slot-name', nameText));
-    if (entry) {
-      const meta = [];
-      if (fieldPresent(entry, 'refine') && Number(entry.refine) > 0) meta.push(`+${entry.refine}`);
-      if (fieldPresent(entry, 'quality')) meta.push(gearQualityName(entry.quality));
-      if (meta.length > 0) text.appendChild(h('span', 'gear-slot-meta', meta.join(' · ')));
-      if (!record && id) text.appendChild(h('span', 'gear-note', t(lang, 'gear.unknown')));
-    }
+    const rawId = fieldPresent(entry, 'itemId') ? entry.itemId : (fieldPresent(entry, 'id') ? entry.id : null);
+    const lookupRec = rawId !== null && rawId !== undefined ? lookup.equipment[String(rawId)] : null;
+    const record = isPlainObject(lookupRec) ? lookupRec : null;
+    appendGearIcon(thumb, record);
+    const name = record
+      ? (gearName(record) || record.en || t(lang, 'gear.unknown'))
+      : (rawId !== null && rawId !== undefined ? `#${rawId}` : t(lang, 'gear.unknown'));
+    text.appendChild(h('span', 'slot-label', slotLabel(slot)));
+    text.appendChild(h('span', 'slot-name', name));
+    const meta = [];
+    if (fieldPresent(entry, 'refine')) meta.push(`+${compactValueText(entry.refine)}`);
+    if (fieldPresent(entry, 'quality')) meta.push(gearQualityName(entry.quality));
+    if (!record) meta.push(t(lang, 'gear.unknown'));
+    if (meta.length > 0) text.appendChild(h('span', 'slot-meta', meta.join(' · ')));
+    button.appendChild(thumb);
     button.appendChild(text);
-    if (entry) {
-      button.addEventListener('click', () => {
-        state.drawer.gearSlot = slot;
-        for (const item of grid.querySelectorAll('.gear-slot-card')) {
-          const on = item.dataset.gearSlot === slot;
-          item.classList.toggle('is-selected', on);
-          item.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-        renderGearDetail(detail, entry, lookup);
-      });
-    }
+    button.addEventListener('click', () => {
+      if (state.drawer.gearSlot === slot) return;
+      state.drawer.gearSlot = slot;
+      for (const sibling of grid.querySelectorAll('.gear-slot')) {
+        const on = sibling.dataset.slot === slot;
+        sibling.classList.toggle('is-selected', on);
+        sibling.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      renderGearDetail(detailHost, entry, lookup, rawId);
+    });
     grid.appendChild(button);
   }
-
-  renderGearDetail(detail, selected ? bySlot.get(selected) : null, lookup);
-  layout.appendChild(grid);
-  layout.appendChild(detail);
-  viewer.appendChild(layout);
-  if (extras.length > 0) appendDetails(section, t(lang, 'gear.rawFallback'), extras);
-  appendDetails(section, t(lang, 'gear.rawFallback'), p.gear);
-  return section;
+  page.appendChild(grid);
+  const selectedEntry = bySlot.get(selected) || null;
+  const selectedRawId = selectedEntry
+    ? (fieldPresent(selectedEntry, 'itemId') ? selectedEntry.itemId : (fieldPresent(selectedEntry, 'id') ? selectedEntry.id : null))
+    : null;
+  renderGearDetail(detailHost, selectedEntry, lookup, selectedRawId);
+  page.appendChild(detailHost);
+  if (extras.length > 0) appendFold(page, t(lang, 'gear.rawFallback'), extras);
+  return page;
 }
 
-function buildStatsSection(p) {
+/* ---------- Stats ---------- */
+
+function buildStatsSection(rawP) {
   const lang = state.lang;
-  const section = makeDrawerSection('stats');
+  const p = isPlainObject(rawP) ? rawP : {};
+  const page = makeDrawerPage('stats');
   if (!fieldPresent(p, 'stats')) {
-    section.appendChild(h('p', 'field-missing', t(lang, 'field.missing')));
-    return section;
+    appendSectionHead(page, t(lang, 'drawer.tab.stats'), { first: true });
+    page.appendChild(h('p', 'empty-note', t(lang, 'field.missing')));
+    appendFold(page, t(lang, 'drawer.rawData'), { stats: null });
+    return page;
   }
   if (!isPlainObject(p.stats)) {
-    section.appendChild(rawNode(p.stats));
-    return section;
+    appendSectionHead(page, t(lang, 'drawer.tab.stats'), { first: true });
+    page.appendChild(rawNode(p.stats));
+    appendFold(page, t(lang, 'drawer.rawData'), { stats: p.stats });
+    return page;
   }
   const entries = Object.entries(p.stats);
   if (entries.length === 0) {
-    section.appendChild(h('p', 'field-empty', t(lang, 'field.empty')));
-    return section;
+    appendSectionHead(page, t(lang, 'drawer.tab.stats'), { first: true });
+    page.appendChild(h('p', 'empty-note', t(lang, 'field.empty')));
+    appendFold(page, t(lang, 'drawer.rawData'), { stats: {} });
+    return page;
   }
   entries.sort((a, b) => {
     const ia = STAT_ORDER.indexOf(a[0]);
@@ -1709,96 +1756,265 @@ function buildStatsSection(p) {
     if (ib === -1) return -1;
     return ia - ib;
   });
-  const dl = h('dl', 'kv-list');
+  appendSectionHead(page, t(lang, 'drawer.tab.stats'), { first: true });
+  const grid = h('div', 'stat-grid');
   for (const [key, value] of entries) {
-    appendFieldRow(dl, statLabel(key), value);
+    const cell = h('div', 'stat-cell');
+    cell.appendChild(h('span', 'stat-label', statLabel(key)));
+    cell.appendChild(h('span', 'stat-value', compactValueText(value)));
+    grid.appendChild(cell);
   }
-  section.appendChild(dl);
-  return section;
+  page.appendChild(grid);
+  appendFold(page, t(lang, 'drawer.rawData'), p.stats);
+  return page;
 }
 
-function buildTalentsSection(p) {
-  const section = makeDrawerSection('talents');
-  const dl = h('dl', 'kv-list');
-  appendKnownOrMissing(dl, fieldLabel('spec'), p, 'spec');
-  appendKnownOrMissing(dl, fieldLabel('specs'), p, 'specs');
-  appendKnownOrMissing(dl, fieldLabel('jobLvOf'), p, 'jobLvOf');
-  appendKnownOrMissing(dl, fieldLabel('talents'), p, 'talents', { formatter: formatTalentsValue });
-  appendKnownOrMissing(dl, fieldLabel('skills'), p, 'skills');
-  section.appendChild(dl);
-  return section;
+/* ---------- Talents & skills ---------- */
+
+function buildTalentsSection(rawP) {
+  const lang = state.lang;
+  const p = isPlainObject(rawP) ? rawP : {};
+  const page = makeDrawerPage('talents');
+  const missing = [];
+  const rawObj = {};
+
+  const extras = ['spec', 'specs', 'jobLvOf', 'skills'];
+  const talentsPresent = fieldPresent(p, 'talents');
+  const talentsIsObject = talentsPresent && isPlainObject(p.talents);
+  const talentEntries = talentsIsObject ? Object.entries(p.talents) : [];
+
+  for (const key of ['spec', 'specs', 'jobLvOf']) {
+    if (!fieldPresent(p, key)) missing.push(fieldLabel(key));
+  }
+  if (!talentsPresent) missing.push(fieldLabel('talents'));
+  if (!fieldPresent(p, 'skills')) missing.push(fieldLabel('skills'));
+
+  if (talentEntries.length > 0) {
+    const lookup = gearLookupReady();
+    if (!lookup) {
+      appendLookupState(page);
+    } else {
+      const groups = [];
+      const byKey = new Map();
+      const fullGroups = [];
+      for (const [id, rank] of talentEntries) {
+        const recRaw = lookup.talents ? lookup.talents[id] : null;
+        const record = isPlainObject(recRaw) ? recRaw : null;
+        const jobId = record && record.jobId !== null && record.jobId !== undefined ? String(record.jobId) : '';
+        const branchRaw = record ? (record.branch === null || record.branch === undefined ? '' : String(record.branch)) : '';
+        let groupKey = 'unknown';
+        if (record) groupKey = `${jobId}::${branchRaw}`;
+        let group = byKey.get(groupKey);
+        if (!group) {
+          const jobName = record ? jobDisplayName(jobId) : '';
+          let branchName = '';
+          if (record) {
+            const branchRec = {
+              name: typeof record.branchName === 'string' ? record.branchName : '',
+              nameS: typeof record.branchNameS === 'string' ? record.branchNameS : '',
+              en: branchRaw,
+            };
+            branchName = gearName(branchRec) || branchRaw;
+          }
+          group = {
+            key: groupKey,
+            jobName: jobName || (record ? '' : t(lang, 'talent.unknownGroup')),
+            branchName,
+            items: [],
+          };
+          byKey.set(groupKey, group);
+          groups.push(group);
+        }
+        const name = record ? (gearName(record) || record.en || String(id)) : String(id);
+        const levelText = t(lang, 'talent.rank', { rank: compactValueText(rank) });
+        group.items.push({ name, levelText });
+      }
+
+      const summary = h('div', 'talent-summary');
+      const summaryLeft = h('span');
+      summaryLeft.appendChild(h('strong', '', String(talentEntries.length)));
+      summaryLeft.appendChild(document.createTextNode(` ${t(lang, 'talent.summaryRest', { groups: groups.length })}`));
+      summary.appendChild(summaryLeft);
+      summary.appendChild(h('span', 'section-count', t(lang, 'talent.groupedBy')));
+      page.appendChild(summary);
+
+      const groupsHost = h('div', 'talent-groups');
+      let index = 0;
+      for (const group of groups) {
+        const details = h('details', 'talent-group');
+        if (index === 0) details.open = true;
+        const sum = h('summary');
+        let titleText = group.jobName || t(lang, 'talent.unknownGroup');
+        if (group.jobName && group.branchName) {
+          const title = h('span', 'tg-title');
+          title.appendChild(document.createTextNode(group.jobName));
+          title.appendChild(h('span', 'tg-dot', '·'));
+          title.appendChild(document.createTextNode(group.branchName));
+          sum.appendChild(title);
+        } else if (group.jobName) {
+          sum.appendChild(h('span', 'tg-title', group.jobName));
+        } else {
+          sum.appendChild(h('span', 'tg-title', titleText));
+        }
+        const right = h('span', 'tg-right');
+        right.appendChild(h('span', 'tg-count', t(lang, 'talent.groupItems', { n: group.items.length })));
+        right.appendChild(chevronNode());
+        sum.appendChild(right);
+        details.appendChild(sum);
+        const grid = h('div', 'talent-grid');
+        for (const item of group.items) {
+          const row = h('div', 'talent-row');
+          row.appendChild(h('span', 'talent-name', item.name));
+          row.appendChild(h('span', 'talent-level', item.levelText));
+          grid.appendChild(row);
+        }
+        details.appendChild(grid);
+        groupsHost.appendChild(details);
+        index += 1;
+      }
+      page.appendChild(groupsHost);
+    }
+  }
+
+  const extraRows = [];
+  for (const key of extras) {
+    if (fieldPresent(p, key)) {
+      extraRows.push([fieldLabel(key), compactValueText(p[key])]);
+    }
+  }
+  if (extraRows.length > 0) {
+    appendSectionHead(page, t(lang, 'talent.extra'));
+    appendRowsCard(page, extraRows);
+  }
+  for (const key of ['spec', 'specs', 'jobLvOf', 'talents', 'skills']) {
+    if (fieldPresent(p, key)) rawObj[key] = p[key];
+  }
+  appendMissingFold(page, missing);
+  appendFold(page, t(lang, 'drawer.rawData'), rawObj);
+  return page;
 }
+
+/* ---------- Pet & record ---------- */
 
 function buildPetSection(raw) {
   const lang = state.lang;
-  const p = raw.p;
-  const look = raw.look;
-  const section = makeDrawerSection('pet');
-
-  const petValue = fieldPresent(p, 'pet') ? p.pet : (fieldPresent(look, 'pet') ? look.pet : null);
+  const p = isPlainObject(raw.p) ? raw.p : {};
+  const look = isPlainObject(raw.look) ? raw.look : {};
+  const page = makeDrawerPage('pet');
+  const lookup = gearLookupReady();
+  const missing = [];
+  const rawObj = {};
   const petPresent = fieldPresent(p, 'pet') || fieldPresent(look, 'pet');
-  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('pet')));
-  const petDl = h('dl', 'kv-list');
-  if (!petPresent) {
-    appendFieldRow(petDl, fieldLabel('pet'), null, { present: false });
-  } else if (!isPlainObject(petValue)) {
-    appendFieldRow(petDl, fieldLabel('pet'), petValue, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
-  } else {
-    appendKnownOrMissing(petDl, t(lang, 'field.petId'), petValue, 'id');
-    appendKnownOrMissing(petDl, t(lang, 'field.petAcc'), petValue, 'acc');
-    appendExtraRows(petDl, petValue, KNOWN_PET_KEYS);
-  }
-  section.appendChild(petDl);
-
-  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('record')));
-  const recordDl = h('dl', 'kv-list');
-  if (!fieldPresent(p, 'record')) {
-    appendFieldRow(recordDl, fieldLabel('record'), null, { present: false });
-  } else if (!isPlainObject(p.record)) {
-    appendFieldRow(recordDl, fieldLabel('record'), p.record, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
-  } else {
-    for (const key of ['stage', 'bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvps', 'mvpsDefeated']) {
-      appendKnownOrMissing(recordDl, fieldLabel(key), p.record, key, key === 'mvpsDefeated' ? {} : { numeric: true });
+  let petValue = fieldPresent(p, 'pet') ? p.pet : (fieldPresent(look, 'pet') ? look.pet : null);
+  if (isPlainObject(petValue) && fieldPresent(petValue, 'id')) petValue = petValue.id;
+  if (petPresent) {
+    rawObj.pet = petValue;
+    const petId = typeof petValue === 'object' || petValue === null ? '' : String(petValue);
+    const recRaw = petId !== '' && lookup && lookup.pets ? lookup.pets[petId] : null;
+    const record = isPlainObject(recRaw) ? recRaw : null;
+    const petName = record ? (gearName(record) || record.en || petId) : (petId || compactValueText(petValue));
+    const card = h('div', 'pet-card');
+    const icon = h('span', 'pet-icon');
+    if (record && record.icon) {
+      const img = document.createElement('img');
+      img.src = `./data/wiki/${record.icon}`;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      icon.appendChild(img);
     }
-    appendExtraRows(recordDl, p.record, KNOWN_RECORD_KEYS);
+    card.appendChild(icon);
+    const info = h('div', 'pet-info');
+    info.appendChild(h('h3', 'pet-name', petName));
+    if (record && record.en && record.en !== petName) info.appendChild(h('span', 'pet-en', record.en));
+    card.appendChild(info);
+    card.appendChild(h('span', 'chip', t(lang, 'pet.tag')));
+    page.appendChild(card);
+  } else {
+    missing.push(fieldLabel('pet'));
   }
-  section.appendChild(recordDl);
-  return section;
+
+  const recordPresent = fieldPresent(p, 'record');
+  const recordObject = recordPresent && isPlainObject(p.record) ? p.record : null;
+  appendSectionHead(page, t(lang, 'pet.recordsTitle'), { first: !petPresent });
+  const recordKeys = ['stage', 'bestLevel', 'bestTime', 'bestKills', 'totalKills', 'runs', 'wins', 'mvps', 'mvpsDefeated'];
+  const rows = [];
+  if (!recordPresent) {
+    missing.push(fieldLabel('record'));
+  } else if (!recordObject) {
+    page.appendChild(rawNode(p.record));
+    rawObj.record = p.record;
+  } else {
+    rawObj.record = p.record;
+    for (const key of recordKeys) {
+      if (fieldPresent(p.record, key)) rows.push([fieldLabel(key), compactValueText(p.record[key])]);
+      else missing.push(fieldLabel(key));
+    }
+    const recExtras = extrasOf(p.record, KNOWN_RECORD_KEYS);
+    for (const [key, value] of Object.entries(recExtras)) {
+      rows.push([key, compactValueText(value)]);
+    }
+  }
+  if (rows.length > 0) appendRowsCard(page, rows);
+  appendMissingFold(page, missing);
+  appendFold(page, t(lang, 'drawer.rawData'), rawObj);
+  return page;
 }
+
+/* ---------- Appearance ---------- */
 
 function buildAppearanceSection(raw) {
   const lang = state.lang;
-  const p = raw.p;
-  const look = raw.look;
-  const section = makeDrawerSection('appearance');
+  const p = isPlainObject(raw.p) ? raw.p : {};
+  const look = isPlainObject(raw.look) ? raw.look : null;
+  const page = makeDrawerPage('appearance');
+  const missing = [];
+  const rows = [];
+  const rawObj = {};
+  rawObj.look = raw.look === undefined ? null : raw.look;
 
-  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('look')));
-  const lookDl = h('dl', 'kv-list');
-  if (!isPlainObject(look)) {
-    appendFieldRow(lookDl, fieldLabel('look'), null, { present: false });
+  const lookKeys = ['gender', 'hair', 'hairColor', 'cloth'];
+  if (!look) {
+    for (const key of lookKeys) missing.push(fieldLabel(key));
   } else {
-    appendKnownOrMissing(lookDl, fieldLabel('gender'), look, 'gender', { formatter: formatGenderValue });
-    appendKnownOrMissing(lookDl, fieldLabel('hair'), look, 'hair', { numeric: true });
-    appendKnownOrMissing(lookDl, fieldLabel('hairColor'), look, 'hairColor', { numeric: true });
-    appendKnownOrMissing(lookDl, fieldLabel('cloth'), look, 'cloth', { numeric: true });
-    appendExtraRows(lookDl, look, KNOWN_LOOK_KEYS);
-  }
-  section.appendChild(lookDl);
-
-  section.appendChild(h('h4', 'drawer-subhead', fieldLabel('cos')));
-  const cosDl = h('dl', 'kv-list');
-  if (!fieldPresent(p, 'cos')) {
-    appendFieldRow(cosDl, fieldLabel('cos'), null, { present: false });
-  } else if (!isPlainObject(p.cos)) {
-    appendFieldRow(cosDl, fieldLabel('cos'), p.cos, { formatter: (dd, value) => appendRawValue(dd, value, 0) });
-  } else {
-    for (const key of ['head_top', 'head_mid', 'head_low']) {
-      appendKnownOrMissing(cosDl, slotLabel(key), p.cos, key, { formatter: formatCosValue });
+    for (const key of lookKeys) {
+      if (!fieldPresent(look, key)) {
+        missing.push(fieldLabel(key));
+      } else if (key === 'gender') {
+        rows.push([fieldLabel(key), genderText(look[key])]);
+      } else {
+        rows.push([fieldLabel(key), compactValueText(look[key])]);
+      }
     }
-    appendExtraRows(cosDl, p.cos, KNOWN_COS_KEYS);
   }
-  section.appendChild(cosDl);
-  return section;
+  if (rows.length > 0) {
+    appendSectionHead(page, t(lang, 'appearance.baseTitle'), { first: true });
+    appendRowsCard(page, rows);
+  }
+  if (fieldPresent(p, 'cos')) {
+    rawObj.cos = p.cos;
+    const cosRows = [];
+    if (!isPlainObject(p.cos)) {
+      cosRows.push([fieldLabel('cos'), compactValueText(p.cos)]);
+    } else {
+      for (const key of ['head_top', 'head_mid', 'head_low']) {
+        if (fieldPresent(p.cos, key)) cosRows.push([slotLabel(key), compactValueText(p.cos[key])]);
+        else missing.push(`${fieldLabel('cos')} · ${slotLabel(key)}`);
+      }
+      for (const [key, value] of Object.entries(extrasOf(p.cos, KNOWN_COS_KEYS))) {
+        cosRows.push([key, compactValueText(value)]);
+      }
+    }
+    if (cosRows.length > 0) {
+      appendSectionHead(page, fieldLabel('cos'), { first: !rows.length });
+      appendRowsCard(page, cosRows);
+    }
+  } else {
+    missing.push(fieldLabel('cos'));
+  }
+  appendMissingFold(page, missing);
+  appendFold(page, t(lang, 'drawer.rawData'), rawObj);
+  return page;
 }
 
 function inspectErrorCopy(err) {
@@ -1879,6 +2095,56 @@ function announceDrawer(message) {
   if (D.drawerLive) D.drawerLive.textContent = message;
 }
 
+function syncDrawerTabLabels(lang) {
+  if (!D.drawerTabs) return;
+  let buttons = D.drawerTabs.querySelectorAll('[role="tab"]');
+  if (buttons.length !== DRAWER_TABS.length) {
+    const fragment = document.createDocumentFragment();
+    for (const id of DRAWER_TABS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'drawer-tab';
+      button.id = `drawer-tab-${id}`;
+      button.dataset.tab = id;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', `drawer-page-${id}`);
+      button.textContent = t(lang, `drawer.tab.${id}`);
+      fragment.appendChild(button);
+    }
+    D.drawerTabs.replaceChildren(fragment);
+    buttons = D.drawerTabs.querySelectorAll('[role="tab"]');
+  }
+  for (const button of buttons) {
+    const label = t(lang, `drawer.tab.${button.dataset.tab}`);
+    if (button.textContent !== label) button.textContent = label;
+  }
+}
+
+function showDrawerTab(id) {
+  const d = state.drawer;
+  if (d.kind !== 'full' || !DRAWER_TABS.includes(id)) return;
+  const body = D.drawerBody;
+  const oldPage = body.querySelector('.drawer-page.is-active');
+  if (oldPage) d.scrollTops[d.tab] = body.scrollTop;
+  d.tab = id;
+  if (D.drawerTabs) {
+    for (const button of D.drawerTabs.querySelectorAll('[role="tab"]')) {
+      const on = button.dataset.tab === id;
+      button.setAttribute('aria-selected', on ? 'true' : 'false');
+      button.tabIndex = on ? 0 : -1;
+    }
+  }
+  for (const page of body.querySelectorAll('.drawer-page')) {
+    page.classList.toggle('is-active', page.dataset.page === id);
+  }
+  body.scrollTop = d.scrollTops[id] || 0;
+  const active = D.drawerTabs ? D.drawerTabs.querySelector('[aria-selected="true"]') : null;
+  if (active && D.drawerTabs.scrollWidth > D.drawerTabs.clientWidth + 1 && active.scrollIntoView) {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    active.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced ? 'auto' : 'smooth' });
+  }
+}
+
 function renderDrawer() {
   const d = state.drawer;
   if (!D.drawerLayer) return;
@@ -1888,7 +2154,6 @@ function renderDrawer() {
   }
   D.drawerLayer.hidden = false;
   const lang = state.lang;
-  D.drawerKicker.textContent = t(lang, 'drawer.kicker');
   D.drawerTitle.textContent = d.player || '—';
   if (D.drawerMonogram) {
     const initial = d.player ? Array.from(d.player.trim())[0] || '—' : '—';
@@ -1910,25 +2175,43 @@ function renderDrawer() {
     : '';
   D.drawerBody.setAttribute('aria-busy', d.loading ? 'true' : 'false');
 
+  const full = d.kind === 'full' && isPlainObject(d.data);
+  syncDrawerTabLabels(lang);
+  if (D.drawerTabsWrap) {
+    D.drawerTabsWrap.hidden = !full;
+    D.drawerTabsWrap.style.display = full ? '' : 'none';
+  }
+  if (!DRAWER_TABS.includes(d.tab) || !full) d.tab = 'overview';
+
   const activeBefore = document.activeElement;
   const focusWasInBody = Boolean(activeBefore && D.drawerBody.contains(activeBefore));
-  const previousScroll = D.drawerBody.scrollTop;
   const samePlayer = d.renderedPlayer === d.player;
+  const previousScroll = D.drawerBody.scrollTop;
+  if (full && samePlayer && D.drawerBody.querySelector('.drawer-page')) {
+    d.scrollTops[d.tab] = previousScroll;
+  }
+  if (!d.scrollTops || typeof d.scrollTops !== 'object') d.scrollTops = {};
   const fragment = document.createDocumentFragment();
 
   if (d.notice) appendDrawerNotice(fragment);
-  if (d.kind === 'full' && isPlainObject(d.data)) {
+  if (full) {
     const raw = d.data;
-    fragment.appendChild(buildOverviewSection(raw));
-    fragment.appendChild(buildGearSection(raw.p));
-    fragment.appendChild(buildStatsSection(raw.p));
-    fragment.appendChild(buildTalentsSection(raw.p));
-    fragment.appendChild(buildPetSection(raw));
-    fragment.appendChild(buildAppearanceSection(raw));
+    const pages = [
+      buildOverviewSection(raw),
+      buildGearSection(raw.p),
+      buildStatsSection(raw.p),
+      buildTalentsSection(raw.p),
+      buildPetSection(raw),
+      buildAppearanceSection(raw),
+    ];
+    for (const page of pages) {
+      if (page.dataset.page === d.tab) page.classList.add('is-active');
+      fragment.appendChild(page);
+    }
   } else if (d.kind === 'empty') {
     appendDrawerState(fragment, t(lang, 'drawer.state.okOnly.title'), t(lang, 'drawer.state.okOnly.body'));
     if (d.emptyRaw && typeof d.emptyRaw === 'object') {
-      appendDetails(fragment, t(lang, 'drawer.rawResponse'), d.emptyRaw);
+      appendFold(fragment, t(lang, 'drawer.rawResponse'), d.emptyRaw);
     }
   } else if (d.error) {
     const copy = inspectErrorCopy(d.error);
@@ -1938,11 +2221,26 @@ function renderDrawer() {
   }
 
   D.drawerBody.replaceChildren(fragment);
-  if (samePlayer) D.drawerBody.scrollTop = previousScroll;
+  if (full) D.drawerBody.scrollTop = samePlayer ? (d.scrollTops[d.tab] || 0) : 0;
   else D.drawerBody.scrollTop = 0;
+  if (D.drawerTabs) {
+    for (const button of D.drawerTabs.querySelectorAll('[role="tab"]')) {
+      const on = full && button.dataset.tab === d.tab;
+      button.setAttribute('aria-selected', on ? 'true' : 'false');
+      button.tabIndex = on ? 0 : -1;
+    }
+  }
   d.renderedPlayer = d.player;
-  if (d.kind === 'full' && isPlainObject(d.data)) loadGearLookupForDrawer();
-  if (focusWasInBody) D.drawerClose.focus({ preventScroll: true });
+  if (full) loadGearLookupForDrawer();
+  if (focusWasInBody) {
+    if (full && D.drawerTabs) {
+      const active = D.drawerTabs.querySelector('[aria-selected="true"]');
+      if (active) active.focus({ preventScroll: true });
+      else D.drawerClose.focus({ preventScroll: true });
+    } else {
+      D.drawerClose.focus({ preventScroll: true });
+    }
+  }
 }
 
 function setBackgroundInert(inert) {
@@ -2036,6 +2334,8 @@ function openDrawer(name, { updateUrl = true, trigger = null } = {}) {
   }
 
   if (updateUrl) writeUrl();
+  d.tab = 'overview';
+  d.scrollTops = {};
   renderDrawer();
   D.drawerClose.focus({ preventScroll: true });
 
@@ -2074,6 +2374,8 @@ function closeDrawer({ updateUrl = true, restoreFocus = true, silent = false } =
   d.loadedAt = null;
   d.renderedPlayer = null;
   d.gearSlot = null;
+  d.tab = 'overview';
+  d.scrollTops = {};
   d.returnFocus = null;
   if (D.drawerLayer) D.drawerLayer.hidden = true;
   if (D.drawerBody) D.drawerBody.replaceChildren();
@@ -2483,6 +2785,34 @@ function bindEvents() {
     if (!player || state.drawer.loading) return;
     loadInspect(player, { force: true, reason: 'refresh' });
   });
+  if (D.drawerTabs) {
+    D.drawerTabs.addEventListener('click', (event) => {
+      const button = event.target && event.target.closest
+        ? event.target.closest('[role="tab"]')
+        : null;
+      if (!button || !D.drawerTabs.contains(button)) return;
+      showDrawerTab(button.dataset.tab);
+    });
+    D.drawerTabs.addEventListener('keydown', (event) => {
+      const button = event.target && event.target.closest
+        ? event.target.closest('[role="tab"]')
+        : null;
+      if (!button || !D.drawerTabs.contains(button)) return;
+      if (state.drawer.kind !== 'full') return;
+      const current = DRAWER_TABS.indexOf(state.drawer.tab);
+      let next = -1;
+      if (event.key === 'ArrowRight') next = (current + 1) % DRAWER_TABS.length;
+      else if (event.key === 'ArrowLeft') next = (current - 1 + DRAWER_TABS.length) % DRAWER_TABS.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = DRAWER_TABS.length - 1;
+      else return;
+      event.preventDefault();
+      const nextId = DRAWER_TABS[next];
+      showDrawerTab(nextId);
+      const nextButton = D.drawerTabs.querySelector(`[data-tab="${nextId}"]`);
+      if (nextButton) nextButton.focus();
+    });
+  }
   document.addEventListener('keydown', onDocumentKeydown, true);
   window.addEventListener('popstate', handlePopState);
 }
