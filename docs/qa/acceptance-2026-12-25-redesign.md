@@ -150,3 +150,14 @@
 - main 发布提交：`461e6f7af29444c209b4854eb9b5007ea6d168df`，tree `13d1b0630da50e750d4260490103f40b269c512b`（3,889 blobs，上传 65 个变更 blob，0 删除；父 `bcec71ab6d1e2e8b4cafb3d30117e282225af6ea`；完整显式树校验通过；日志 `docs/qa/deploy-main-2026-12-25-desc-zh.log`）。
 - main 回填提交：`686a971d46abe370fb7a3979c716c19d63342955`，tree `cced7b020c387fde44fa5ae866186b20ec726568`（3,890 blobs，2 个变更：验收文档回填与 `docs/qa/deploy-main-2026-12-25-desc-zh.log`；父 `461e6f7af29444c209b4854eb9b5007ea6d168df`；日志 `docs/qa/deploy-main-backfill-2026-12-25-desc-zh.log`）。
 - 回填内容：本节 7.3–7.5 最终数字与提交哈希、`README.md` 当前生产版本说明、`docs/qa/deploy-main-2026-12-25-desc-zh.log` 完整日志；最终记录提交为本文件所在提交（父 `686a971d46abe370fb7a3979c716c19d63342955`，记录回填哈希并入库回填日志）。
+
+## 8. 2026-12-25 23:14 GitHub Pages 重新启用记录（上线恢复）
+
+- 现象：`https://tihaowei.github.io/guofu-rank/`、`/build.json`、`/wiki.html`、`/data/wiki/index.json` 一度全部返回 404。GitHub API `GET /repos/tihaowei/guofu-rank` 正常（`private:false`、`has_pages:false`、`default_branch:main`），`GET /repos/tihaowei/guofu-rank/pages` 返回 404，两分支 head 未变（gh-pages `678039d6417d72d0df5b932d3f44710ae1943481`、main `23036250e99183b02fa67e9940599bc3a6604eb4`）→ GitHub Pages 站点被停用，已发布内容完好。
+- 中继：`https://guofu-rank-relay.pages.dev/` 根路径 `/` 与 `/build.json` 返回 404 属设计（Cloudflare Pages 纯 Functions 项目，无静态首页）；`/api/rank?cat=level|power`、`/api/inspect?name=0o弑o0` 实测 200（带 `Origin: https://tihaowei.github.io` 正常），无需也不存在重新部署。
+- 恢复操作：`POST /repos/tihaowei/guofu-rank/pages`，请求体 `{"source":{"branch":"gh-pages","path":"/"}}` → 201（`status:"building"`、`build_type:"legacy"`、`https_enforced:true`）；轮询至 `GET /pages` `status:"built"`、`GET /pages/builds/latest` id 1503804132 `status:"built"`。
+- 恢复后实测：线上 `build.json` 200 且 `version` 为 `86646b642c`（与本地 dist 一致）；`/`、`wiki.html`、`data/wiki/index.json`、`data/wiki/meta.json`、`data/wiki/equipment.json` 以及 `app.js`/`i18n.js`/`wiki.js`/`styles.css`/`wiki.css` 均为 200；gh-pages 内容未做任何改动。
+- 线上回归：`python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/live-relaunch-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0 aborted_by_navigation=1`，请求主机仅 `guofu-rank-relay.pages.dev` 与 `tihaowei.github.io`），日志 `docs/qa/live-relaunch-2026-12-25.log`，截图 `docs/qa/live-relaunch-shots/`（12 张，覆盖装备 5022/13002、卡片 5004372、简繁/深色、深链、移动端）。
+- QA 脚本健壮性调整（`scripts/qa_live_effects.py`）：`wait_fresh` 单次等待 45s→60s 并支持 3 次经页面自身重试按钮重试；`open_player_gear` 最多 5 次等待 `#drawer-tab-gear` 可见（瞬态 inspect 失败时点击 `.drawer-retry` 重试）；`wait_wiki_title` 与 `goto` 等待放宽至 240s（本次 GitHub Pages 到本机链路偏慢，约 1.87 MB 的 `data/wiki/equipment.json` 实测耗时约 76s；站点与资源字节均正常）。
+- 说明：中继根路径如需返回状态页，需重新登录 Cloudflare 后经 wrangler 部署；现有本机 wrangler OAuth 凭据调 Cloudflare API 返回 401，无法直接补静态首页，本次未改动中继。
+- 提交与回填记录：见下方回填条目。

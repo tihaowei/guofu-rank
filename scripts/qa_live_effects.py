@@ -86,23 +86,52 @@ def attach(page):
     page.on("requestfailed", on_failed)
 
 
-async def wait_fresh(page) -> None:
-    await page.wait_for_function(
-        "() => document.querySelector('#statusDot')?.classList.contains('is-fresh')"
-        " && !document.querySelector('#refreshBtn')?.disabled",
-        timeout=45000,
-    )
+async def wait_fresh(page, attempts: int = 3) -> None:
+    # The production relay can take 10-30s per upstream refresh when the upstream is slow;
+    # allow a longer single wait and retry through the page's own retry button on failure.
+    for attempt in range(attempts):
+        try:
+            await page.wait_for_function(
+                "() => document.querySelector('#statusDot')?.classList.contains('is-fresh')"
+                " && !document.querySelector('#refreshBtn')?.disabled",
+                timeout=60000,
+            )
+            return
+        except Exception:
+            if attempt == attempts - 1:
+                raise
+            retry = page.locator("#statePanel .retry-btn, #notice .notice-btn").first
+            if await retry.count() and await retry.is_visible():
+                await retry.click()
+            else:
+                await page.wait_for_timeout(2000)
 
 
 async def open_player_gear(page, player: str) -> None:
     target = page.locator("#rankBody button.player-open", has_text=player).first
     await target.scroll_into_view_if_needed()
     await target.click()
-    await page.wait_for_function(
-        "() => { const l=document.querySelector('#drawerLayer'); const b=document.querySelector('#drawerRefresh');"
-        " return l && !l.hidden && b && !b.disabled && !document.querySelector('#drawerBody .drawer-spinner'); }",
-        timeout=30000,
-    )
+    # The live inspect call can hit a transient upstream/relay failure; the drawer then
+    # renders its own retry state with the tab strip hidden. Retry through that button.
+    for attempt in range(5):
+        try:
+            await page.wait_for_function(
+                "() => { const l=document.querySelector('#drawerLayer'); const b=document.querySelector('#drawerRefresh');"
+                " const t=document.querySelector('#drawer-tab-gear');"
+                " const r=t && t.getBoundingClientRect();"
+                " return l && !l.hidden && b && !b.disabled && !document.querySelector('#drawerBody .drawer-spinner')"
+                " && r && r.width > 0 && r.height > 0; }",
+                timeout=20000,
+            )
+            break
+        except Exception:
+            if attempt == 4:
+                raise
+            retry = page.locator("#drawerBody .drawer-retry").first
+            if await retry.count() and await retry.is_visible():
+                await retry.click()
+            else:
+                await page.wait_for_timeout(1500)
     await page.click("#drawer-tab-gear")
     await page.wait_for_selector("#drawerBody .detail-card, #drawer-page-gear .gear-state", timeout=30000)
 
@@ -117,17 +146,19 @@ async def wait_gear_name(page, name: str) -> None:
 
 
 async def wait_wiki_title(page, title: str, exact: bool = True) -> None:
+    # GitHub Pages can be very slow from this host (the ~1.9 MB data/wiki/<cat>.json
+    # bundle has been observed taking 60-80s), so live wiki waits need a wide margin.
     if exact:
         await page.wait_for_function(
             "(title) => document.querySelector('.detail-title')?.textContent === title",
             arg=title,
-            timeout=60000,
+            timeout=240000,
         )
     else:
         await page.wait_for_function(
             "(title) => (document.querySelector('.detail-title')?.textContent || '').includes(title)",
             arg=title,
-            timeout=60000,
+            timeout=240000,
         )
     await page.wait_for_timeout(450)
 
@@ -255,7 +286,7 @@ async def main() -> int:
         )
         page = await ctx.new_page()
         attach(page)
-        await page.goto(base + "/", wait_until="domcontentloaded")
+        await page.goto(base + "/", wait_until="domcontentloaded", timeout=240000)
         await wait_fresh(page)
         check("desktop.home.fresh", True)
         check("desktop.header.primary_nav", await page.locator(".header-nav .header-link").count() == 2)
@@ -408,7 +439,7 @@ async def main() -> int:
         )
         wiki = await ctx2.new_page()
         attach(wiki)
-        await wiki.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "太阳神头盔")
         wiki_5022 = norm(await wiki.locator(".wiki-detail").inner_text())
         wiki_meta = norm(await wiki.locator("#wikiMetaBar").inner_text())
@@ -443,7 +474,7 @@ async def main() -> int:
         check("wiki.equipment.5022.no_overflow", await no_overflow(wiki, ".wiki-detail"))
         await wiki.screenshot(path=str(out_dir / "live-effects-wiki-equipment-5022.png"))
 
-        await wiki.goto(base + "/wiki.html#wiki/equipment/13002", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/equipment/13002", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "卡卡普剑")
         wiki_13002 = norm(await wiki.locator(".wiki-detail").inner_text())
         check(
@@ -468,7 +499,7 @@ async def main() -> int:
         )
         await wiki.screenshot(path=str(out_dir / "live-effects-wiki-equipment-13002.png"))
 
-        await wiki.goto(base + "/wiki.html#wiki/equipment/2302", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/equipment/2302", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "棉衬衫")
         wiki_2302 = norm(await wiki.locator(".wiki-detail").inner_text())
         check(
@@ -480,12 +511,12 @@ async def main() -> int:
             wiki_2302[:500],
         )
 
-        await wiki.goto(base + "/wiki.html#wiki/equipment/1107", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/equipment/1107", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "厚刃剑")
         wiki_1107 = norm(await wiki.locator(".wiki-detail").inner_text())
         check("wiki.equipment.1107.static_effect", "官方效果" in wiki_1107 and "+8% 伤害" in wiki_1107, wiki_1107[:300])
 
-        await wiki.goto(base + "/wiki.html#wiki/cards/5004372", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/cards/5004372", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "白素贞卡片")
         card_fields = norm(" ".join(await wiki.locator(".field-row").all_inner_texts()))
         wiki_card = norm(await wiki.locator(".wiki-detail").inner_text())
@@ -510,7 +541,7 @@ async def main() -> int:
         )
         await wiki.screenshot(path=str(out_dir / "live-effects-wiki-card-5004372.png"))
 
-        await wiki.goto(base + "/wiki.html#wiki/cards/4001", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/cards/4001", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "波利卡片")
         wiki_4001 = norm(await wiki.locator(".wiki-detail").inner_text())
         check(
@@ -526,7 +557,7 @@ async def main() -> int:
         await wiki.wait_for_function("() => document.documentElement.lang === 'zh-Hant'", timeout=10000)
         await wiki.select_option("#themeSelect", "dark")
         await wiki.wait_for_function("() => document.documentElement.dataset.theme === 'dark'", timeout=10000)
-        await wiki.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "太陽神頭盔")
         wiki_hant = norm(await wiki.locator(".wiki-detail").inner_text())
         check(
@@ -536,7 +567,7 @@ async def main() -> int:
         )
         check("wiki.hant_dark.no_overflow", await no_overflow(wiki, ".wiki-detail"))
         await wiki.screenshot(path=str(out_dir / "live-effects-wiki-hant-dark.png"))
-        await wiki.goto(base + "/wiki.html#wiki/equipment/13002", wait_until="domcontentloaded")
+        await wiki.goto(base + "/wiki.html#wiki/equipment/13002", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(wiki, "卡卡普劍")
         wiki_hant_13002 = norm(await wiki.locator(".wiki-detail").inner_text())
         wiki_hant_13002_desc = norm(await wiki.locator(".wiki-detail .detail-desc").first.inner_text())
@@ -559,7 +590,7 @@ async def main() -> int:
         )
         mobile = await mctx.new_page()
         attach(mobile)
-        await mobile.goto(base + "/", wait_until="domcontentloaded")
+        await mobile.goto(base + "/", wait_until="domcontentloaded", timeout=240000)
         await wait_fresh(mobile)
         check(
             "mobile.header.filters_and_more",
@@ -618,7 +649,7 @@ async def main() -> int:
         check("mobile.gear.no_overflow", await no_overflow(mobile, "#drawerBody"))
         await mobile.screenshot(path=str(out_dir / "live-effects-mobile-board.png"))
 
-        await mobile.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
+        await mobile.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(mobile, "太阳神头盔")
         check("mobile.wiki.equipment.tier_rows_12", await mobile.locator(".tier-row").count() == 12)
         mobile_wiki_usage = norm(await mobile.locator("#localUsage").inner_text())
@@ -634,7 +665,7 @@ async def main() -> int:
         check("mobile.wiki.equipment.no_overflow", await no_overflow(mobile, ".wiki-detail"))
         await mobile.screenshot(path=str(out_dir / "live-effects-mobile-equipment.png"), full_page=True)
 
-        await mobile.goto(base + "/wiki.html#wiki/cards/5004372", wait_until="domcontentloaded")
+        await mobile.goto(base + "/wiki.html#wiki/cards/5004372", wait_until="domcontentloaded", timeout=240000)
         await wait_wiki_title(mobile, "白素贞卡片")
         mobile_card = norm(" ".join(await mobile.locator(".field-row").all_inner_texts()))
         check("mobile.wiki.card.effects", "+175% 肉类回复量" in mobile_card and "水漫金山" in mobile_card)
