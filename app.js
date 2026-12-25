@@ -12,7 +12,7 @@ import {
   jobLabel,
   isCat,
   isJobFilter,
-} from './i18n.js?v=83f87a522e';
+} from './i18n.js?v=86646b642c';
 
 const CONFIG = Object.assign(
   {
@@ -1480,6 +1480,41 @@ function gearDescription(record, lang) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function gearOfficialDesc(record) {
+  if (!isPlainObject(record)) return '';
+  const raw = typeof record.desc === 'string' ? record.desc.trim() : '';
+  if (raw) return raw;
+  return typeof record.descS === 'string' ? record.descS.trim() : '';
+}
+
+function appendGearDesc(section, record, lang) {
+  const official = gearOfficialDesc(record);
+  if (!official) {
+    section.appendChild(h('p', 'empty-note', t(lang, 'gear.notProvided')));
+    return;
+  }
+  const translatedValue = isPlainObject(record) ? (lang === 'zh-Hant' ? record.descZh : record.descZhS) : '';
+  const translated = typeof translatedValue === 'string' ? translatedValue.trim() : '';
+  if (translated) {
+    section.appendChild(h('p', 'detail-desc-text', translated));
+    section.appendChild(h('p', 'empty-note detail-desc-note', t(lang, 'official.translationNote')));
+    const details = h('details', 'desc-original');
+    details.appendChild(h('summary', '', t(lang, 'official.originalTitle')));
+    details.appendChild(h('pre', 'desc-original-text', official));
+    section.appendChild(details);
+    return;
+  }
+  if (textIsEnglish(official)) {
+    section.appendChild(h('p', 'detail-desc-text', official));
+    section.appendChild(h('p', 'empty-note detail-desc-note', t(lang, 'official.noTranslation')));
+    section.appendChild(h('p', 'empty-note detail-desc-note', t(lang, 'official.englishNote')));
+    return;
+  }
+  const officialZh = lang === 'zh-Hant' ? (record.desc || record.descS) : (record.descS || record.desc);
+  const text = typeof officialZh === 'string' && officialZh.trim() ? officialZh.trim() : official;
+  section.appendChild(h('p', 'detail-desc-text', text));
+}
+
 function textIsEnglish(value) {
   if (typeof value !== 'string' || value.trim() === '') return false;
   const cjk = (value.match(/[\u3400-\u9fff]/g) || []).length;
@@ -1760,15 +1795,9 @@ function renderGearDetail(host, entry, lookup, rawIdOverride) {
   }
   card.appendChild(spec);
 
-  const desc = gearDescription(itemRecord, lang);
   const descSection = h('div', 'detail-section');
   descSection.appendChild(h('div', 'detail-label', t(lang, 'gear.description')));
-  if (desc) {
-    descSection.appendChild(h('p', 'detail-desc-text', desc));
-    if (textIsEnglish(desc)) descSection.appendChild(h('p', 'empty-note detail-desc-note', t(lang, 'official.englishNote')));
-  } else {
-    descSection.appendChild(h('p', 'empty-note', t(lang, 'gear.notProvided')));
-  }
+  appendGearDesc(descSection, itemRecord, lang);
   card.appendChild(descSection);
 
   const baseSection = h('div', 'detail-section');
@@ -1971,7 +2000,7 @@ function renderGearDetail(host, entry, lookup, rawIdOverride) {
     card.appendChild(footer);
   }
 
-  appendFold(card, t(lang, 'drawer.gearRaw'), entry, 'raw-fold');
+  appendFold(card, t(lang, 'gear.rawFields'), itemRecord ? Object.assign({}, entry, itemRecord) : entry, 'raw-fold');
   host.appendChild(card);
 }
 

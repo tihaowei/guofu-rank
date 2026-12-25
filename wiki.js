@@ -6,7 +6,7 @@ import {
   hasKey,
   jobLabel,
   t,
-} from './i18n.js?v=83f87a522e';
+} from './i18n.js?v=86646b642c';
 
 const CONFIG = Object.assign(
   {
@@ -486,6 +486,36 @@ function extrasPanel(cat, rec) {
   return h('section', { class: 'panel' }, blocks);
 }
 
+function detailDescNodes(rec) {
+  const lang = state.lang;
+  const officialRaw = typeof rec.desc === 'string' ? rec.desc : '';
+  const officialS = typeof rec.descS === 'string' ? rec.descS : '';
+  const official = officialRaw.trim() || officialS.trim();
+  if (!official) {
+    return [h('p', { class: 'detail-desc missing' }, t(lang, 'wiki.missingDesc'))];
+  }
+  const translatedValue = lang === 'zh-Hant' ? rec.descZh : rec.descZhS;
+  const translated = typeof translatedValue === 'string' ? translatedValue.trim() : '';
+  if (translated) {
+    return [
+      h('p', { class: 'detail-desc' }, translated),
+      h('p', { class: 'empty-note detail-desc-note' }, t(lang, 'official.translationNote')),
+      h('details', { class: 'desc-original' },
+        h('summary', null, t(lang, 'official.originalTitle')),
+        h('pre', { class: 'desc-original-text' }, officialRaw || officialS)),
+    ];
+  }
+  if (textIsEnglish(official)) {
+    return [
+      h('p', { class: 'detail-desc' }, official),
+      h('p', { class: 'empty-note detail-desc-note' }, t(lang, 'official.noTranslation')),
+      h('p', { class: 'empty-note detail-desc-note' }, t(lang, 'official.englishNote')),
+    ];
+  }
+  const officialZh = loc(rec, 'desc') || official;
+  return [h('p', { class: 'detail-desc' }, officialZh)];
+}
+
 function detailBody(cat, rec) {
   const name = loc(rec, 'name') || rec.id;
   const en = rec.en && rec.en !== name ? rec.en : '';
@@ -500,11 +530,7 @@ function detailBody(cat, rec) {
   if (rec.unconfirmed) chips.append(h('span', { class: 'chip flag-secret' }, t(state.lang, 'wiki.unconfirmed')));
   for (const flag of rec.flags || []) chips.append(flagChip(flag));
 
-  const desc = loc(rec, 'desc');
-  const descIsEnglish = textIsEnglish(desc);
-  const descEl = desc
-    ? h('p', { class: 'detail-desc' }, desc)
-    : h('p', { class: 'detail-desc missing' }, t(state.lang, 'wiki.missingDesc'));
+  const descNodes = detailDescNodes(rec);
 
   const hero = h('section', { class: 'detail-hero' },
     art,
@@ -514,8 +540,7 @@ function detailBody(cat, rec) {
       en ? h('p', { class: 'detail-en' }, en) : null,
       h('p', { class: 'detail-id' }, `${t(state.lang, 'wiki.f.id')}: ${rec.id}`),
       chips.childNodes.length ? chips : null,
-      descEl,
-      descIsEnglish ? h('p', { class: 'empty-note detail-desc-note' }, t(state.lang, 'official.englishNote')) : null));
+      ...descNodes));
 
   const fieldRows = [];
   for (const key of FIELD_SPECS[cat] || []) {

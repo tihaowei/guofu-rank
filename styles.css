@@ -3203,6 +3203,39 @@ html.drawer-open body {
   overflow-wrap: anywhere;
 }
 
+.player-drawer .detail-desc-note {
+  margin-top: 4px;
+}
+
+.player-drawer .desc-original {
+  margin: 8px 0 0;
+  background: var(--paper);
+  border-radius: 10px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.player-drawer .desc-original > summary {
+  min-height: 38px;
+  padding: 9px 13px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.player-drawer .desc-original > pre {
+  margin: 0;
+  padding: 0 13px 12px;
+  overflow: auto;
+  color: var(--ink-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .player-drawer .base-hint {
   margin: 7px 0 0;
   color: var(--ink-3);
