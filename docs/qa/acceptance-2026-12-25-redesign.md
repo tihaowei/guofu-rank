@@ -197,4 +197,5 @@
 ### 9.5 提交与回填记录
 
 - main 发布提交：`457c9a12abf380ba31b5518fcc43a2011bdf9b49`，tree `d96fb7266ed7c334a22ebb52673f43c8d893b1a8`（3,940 blobs，上传 51 个变更 blob，0 删除；父 `65d00922da18afcc9116474c5b4638db4c59fd32`；完整显式树校验 `mismatched=0`；变更覆盖刷新后的数据文件 `data/profiles.json`、`data/wiki/{gear-lookup,index,items,local-usage,maps,meta}.json`，`DESIGN.md`/`PRODUCT.md`/`README.md`/`docs/API.md`/`docs/WIKI.md`/验收文档，QA 脚本与本地/线上日志及截图；发布日志 `docs/qa/deploy-main-2026-12-26-refresh.log` 随回填提交入库）。
-- main 回填提交：待回填（回填 `457c9a12abf`/`d96fb7266e` 与上述日志后由最终记录提交记录哈希）。
+- main 回填提交：`fd3eabd299f5017c6da9298965b55c92bdf8f1d8`，tree `4094403b7baff5415cf47d06ab621099005c29c7`（3,941 blobs，上传 2 个变更 blob，0 删除；父 `457c9a12abf380ba31b5518fcc43a2011bdf9b49`；完整显式树校验 `mismatched=0`；变更：`docs/qa/acceptance-2026-12-25-redesign.md` 回填本发布哈希、`docs/qa/deploy-main-2026-12-26-refresh.log` 入库；本次回填日志 `docs/qa/deploy-main-backfill-2026-12-26-refresh.log`）。
+- 最终记录提交：本文件所在提交（父 `fd3eabd299f5017c6da9298965b55c92bdf8f1d8`，tree `4094403b7baff5415cf47d06ab621099005c29c7` 之上，入库 `docs/qa/deploy-main-backfill-2026-12-26-refresh.log` 并记录上述回填提交与最终线上核对结果；其发布日志为本地 `docs/qa/deploy-main-record-2026-12-26-refresh.log`）。

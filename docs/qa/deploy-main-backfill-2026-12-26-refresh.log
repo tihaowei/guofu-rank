@@ -1,0 +1,4 @@
+[main] head=457c9a12abf380ba31b5518fcc43a2011bdf9b49 remote_blobs=3940 local_files=3941 changed=2 deleted=0
+[main] uploaded_blobs=2 new_entries=3941
+[main] tree=4094403b7baff5415cf47d06ab621099005c29c7 verified_blobs=3941 mismatched=0
+[main] commit=fd3eabd299f5017c6da9298965b55c92bdf8f1d8 tree=4094403b7baff5415cf47d06ab621099005c29c7 parent=457c9a12abf380ba31b5518fcc43a2011bdf9b49 changed_files=['docs/qa/acceptance-2026-12-25-redesign.md', 'docs/qa/deploy-main-2026-12-26-refresh.log'] deleted_files=[]
