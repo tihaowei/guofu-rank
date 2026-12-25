@@ -3,9 +3,9 @@
   "source": {
     "base": "http://45.207.215.237:3002/",
     "assetsBase": "http://45.207.215.237:3002/assets/",
-    "version": "20261225H",
-    "main": "http://45.207.215.237:3002/build/main-BNOcv2PN.hzd7813b31p31.js?v=20261225H",
-    "soul": "http://45.207.215.237:3002/build/soul_linker-DllBVIRO.hz46299086e.js?v=20261225H",
+    "version": "20261224d",
+    "main": "http://45.207.215.237:3002/build/main-BNOcv2PN.hzd7813b31p31.js?v=20261224d",
+    "soul": "http://45.207.215.237:3002/build/soul_linker-DllBVIRO.hz46299086e.js?v=20261224d",
     "officialNames": 2343,
     "public": true
   },
@@ -60,11 +60,11 @@
     "skills": 297,
     "talents": 3013,
     "equipment": 846,
-    "items": 1211,
+    "items": 1137,
     "cards": 3950,
     "monsters": 384,
     "stages": 97,
-    "maps": 58,
+    "maps": 45,
     "pets": 56
   }
 }

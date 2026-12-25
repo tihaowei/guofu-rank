@@ -161,3 +161,40 @@
 - QA 脚本健壮性调整（`scripts/qa_live_effects.py`）：`wait_fresh` 单次等待 45s→60s 并支持 3 次经页面自身重试按钮重试；`open_player_gear` 最多 5 次等待 `#drawer-tab-gear` 可见（瞬态 inspect 失败时点击 `.drawer-retry` 重试）；`wait_wiki_title` 与 `goto` 等待放宽至 240s（本次 GitHub Pages 到本机链路偏慢，约 1.87 MB 的 `data/wiki/equipment.json` 实测耗时约 76s；站点与资源字节均正常）。
 - 说明：中继根路径如需返回状态页，需重新登录 Cloudflare 后经 wrangler 部署；现有本机 wrangler OAuth 凭据调 Cloudflare API 返回 401，无法直接补静态首页，本次未改动中继。
 - 提交与回填记录：main 发布提交 `8ab55ed5c9299909d631a7b43a6fde3a85aa9d8d`，tree `fee3fa882b58440f001d1bdbf2d67ff8fa005e53`（3,904 blobs，新增 13 / 修改 3 / 删除 0，父 `23036250e99183b02fa67e9940599bc3a6604eb4`；上传 16 个变更 blob；完整显式树校验 `mismatched=0 extra=0 truncated=False`；日志 `docs/qa/deploy-main-relaunch-2026-12-25.log`）。gh-pages 未改动，仍为 `678039d6417d72d0df5b932d3f44710ae1943481`（build version `86646b642c`）。回填提交为本文件所在提交（父 `8ab55ed5c9299909d631a7b43a6fde3a85aa9d8d`，回填本节提交哈希、`docs/qa/live-relaunch-2026-12-25.log` 与 `docs/qa/live-relaunch-shots/` 12 张截图、`scripts/qa_live_effects.py` 等待策略加固及 `docs/qa/deploy-main-relaunch-2026-12-25.log`）。
+
+## 9. 2026-12-26 国服数据与玩家快照刷新、汉斯服复查
+
+### 9.1 触发与范围
+
+- 用户要求：“汉斯服的也帮我重新上线 国服的帮我抓取一遍”。
+- 汉斯服（ro-rank）：`https://tihaowei.github.io/ro-rank/` 实测 200（`index.html` 363,327 字节、`sw.js` 1,742 字节），仓库 `tihaowei/ro-rank` `has_pages=true`；`live-data` 分支 head `bc9a3011b8a15ba0502bf881e80fd199af91c149`（`live data 2026-12-26 01:07:33`），`main` 分支 head `555f8467b4d571e00e1edc42c5180707a991266f`（`publish wiki.html`）。本次未改动 ro-rank 仓库内容，仅确认线上可达。
+- 国服（guofu-rank）：重新运行 `scripts/update_wiki.py` 抓取官方公开静态包与 Top30 玩家快照，随后重建 `gear-lookup.json`、`local-usage.json` 与生产 `dist`。
+
+### 9.2 数据刷新结果
+
+- 官方数据版本 `20261224d`（上一轮 `20261225H`，官方侧回滚）：图鉴 9,865 条（职业 40 / 技能 297 / 天赋 3,013 / 装备 846 / 道具 1,137 / 卡片 3,950 / 怪物 384 / 关卡 97 / 地图 45 / 宠物 56）；较上一轮：道具 1,211→1,137（-74）、地图 58→45（-13），其余分类不变。
+- 带说明记录 2,154 条（装备 836 / 道具 974 / 卡片 344），唯一英文说明 957 条，全部命中 `desc-zh-source.json` 既有 984 条译文（缺译 0）；`desc-zh-source.json` 844,113 字节，`texts` 984 / `overrides` 0。
+- `gear-lookup.json`：schemaVersion 3，`sourceVersion=20261224d`，装备 93 / 卡牌 282 / 技能 60 / 天赋 3,013 / 宠物 56 / 职业 40，964,525 字节。
+- `data/profiles.json`：累计 28 名玩家（重新抓取 Top30 捕获 17 名在线玩家，更新 17 名 `capturedAt`、新增 1 名 `笑饮杯中酒01`，保留其余旧快照；未捕获 13 名多为当时未上线），295,297 字节；`local-usage.json` 基于 28 名快照，playerCount 28，84,573 字节。
+- `build_pages.py` 生产构建：version `b5bfe55b31`，builtAt `2026-12-25T16:35:55Z`，relayBase `https://guofu-rank-relay.pages.dev`，dev false，indexCount 9,865，wikiFiles 3,657 / wikiBytes 36,067,457（日志 `docs/qa/prod-build-2026-12-26-refresh.log`）。
+
+### 9.3 本地 QA（静态 `dist`，`http://127.0.0.1:8000`）
+
+- `python -m py_compile scripts/*.py`、`node --check src/app.js src/i18n.js src/wiki.js` 通过。
+- `scripts/qa_site.py` → `QA_SITE CHECKS=68 FAILS=0`（日志 `docs/qa/prod-site-qa-2026-12-26-refresh.log`）；`gear.lookup_official_fields` 期望更新为装备 93 / 卡牌 282 / 技能 60。
+- Worker 单测 `node --test worker/test/worker.test.mjs` → `WORKER_TESTS PASS=24 FAIL=0`（日志 `docs/qa/worker-test-2026-12-26-refresh.log`）。
+- `scripts/qa_wiki_browser.py --url http://127.0.0.1:8000` → `WIKI_BROWSER CHECKS=265 FAILS=0`（日志 `docs/qa/wiki-browser-2026-12-26-refresh.log`）。
+- `scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --skip-live --skip-real-429` → `BROWSER_QA CHECKS=154 FAILS=0`（日志 `docs/qa/browser-2026-12-26-refresh.log`）；两个跳过开关仅跳过依赖上游实时接口的用例，本地静态与浏览器断言全部执行。
+- `scripts/qa_live_effects.py --base http://127.0.0.1:8000 --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/local-refresh-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（console/page error、坏响应、失败请求均为 0；日志 `docs/qa/local-live-effects-2026-12-26-refresh.log`，截图 12 张 `docs/qa/local-refresh-shots/`）。首跑因玩家 0o弑o0 的装备 5022 当前挂载卡片变为 `兽人英雄卡片 #9004143`（`+53.55 护甲`、`+714 最大 HP`、`最大 HP +89.3%`、`英雄的意志`）失败 5 项，已把 `scripts/qa_live_effects.py` 的 5022 卡片断言更新为实时数据后全过。
+
+### 9.4 生产发布与线上验收
+
+- gh-pages 发布：commit `cecba191facd6ab267e319b1f697cdb364a95560`，tree `7eb110f12c118b7c88d16f95ee1ffdf8228099c4`（3,669 blobs，含空 `.nojekyll`；完整显式树校验通过；单父 `678039d6417d72d0df5b932d3f44710ae1943481`，force 更新 `refs/heads/gh-pages`；上传 12 个变更 blob、0 删除：`app.js`、`build.json`、`data/profiles.json`、`data/wiki/gear-lookup.json`、`index.json`、`items.json`、`local-usage.json`、`maps.json`、`meta.json`、`index.html`、`wiki.html`、`wiki.js`；日志 `docs/qa/deploy-ghpages-2026-12-26-refresh.log`）。
+- `https://tihaowei.github.io/guofu-rank/build.json` 轮询匹配本轮版本 `b5bfe55b31`；线上与本地 `dist` 的 20 个关键文件（`build.json`、`index.html`、`styles.css`、`app.js`、`i18n.js`、`wiki.html`、`wiki.css`、`wiki.js`、`config.js`、`favicon.svg`、`data/profiles.json`、`data/wiki/{index,meta,gear-lookup,items,maps,local-usage,equipment,cards,desc-zh-source}.json`）sha256 全部一致（`VERIFY_LIVE total=20 bad=0`）。
+- 线上图鉴浏览器专项：`python scripts/qa_wiki_browser.py --url https://tihaowei.github.io/guofu-rank` → `WIKI_BROWSER CHECKS=265 FAILS=0`，日志 `docs/qa/live-wiki-browser-2026-12-26-refresh.log`。首跑在 `test_lang_theme_storage` 的刷新等待处 30s 超时（本机到 GitHub Pages 链路慢），已把 `scripts/qa_wiki_browser.py` 的页面默认超时与导航超时提升到 240s 后重跑通过。
+- 线上效果/译注回归：`python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/live-refresh-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0 aborted_by_navigation=4`，请求主机仅 `guofu-rank-relay.pages.dev` 与 `tihaowei.github.io`），日志 `docs/qa/live-effects-2026-12-26-refresh.log`，截图 `docs/qa/live-refresh-shots/`（12 张，覆盖装备 5022/13002、卡片 5004372、简繁/深色、深链、移动端）。
+
+### 9.5 提交与回填记录
+
+- main 发布提交：待回填（发布后回填）。
+- main 回填提交：待回填（回填后记录）。

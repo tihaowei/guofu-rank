@@ -1,0 +1,4 @@
+[gh-pages] head=678039d6417d72d0df5b932d3f44710ae1943481 remote_blobs=3669 local_files=3669 changed=12 deleted=0
+[gh-pages] uploaded_blobs=12 new_entries=3669
+[gh-pages] tree=7eb110f12c118b7c88d16f95ee1ffdf8228099c4 verified_blobs=3669 mismatched=0
+[gh-pages] commit=cecba191facd6ab267e319b1f697cdb364a95560 tree=7eb110f12c118b7c88d16f95ee1ffdf8228099c4 parent=678039d6417d72d0df5b932d3f44710ae1943481 changed_files=['app.js', 'build.json', 'data/profiles.json', 'data/wiki/gear-lookup.json', 'data/wiki/index.json', 'data/wiki/items.json', 'data/wiki/local-usage.json', 'data/wiki/maps.json', 'data/wiki/meta.json', 'index.html', 'wiki.html', 'wiki.js'] deleted_files=[]

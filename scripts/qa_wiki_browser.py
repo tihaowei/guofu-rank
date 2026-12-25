@@ -22,11 +22,11 @@ CATEGORIES = [
     ("skills", "技能", 297),
     ("talents", "天赋", 3013),
     ("equipment", "装备", 846),
-    ("items", "道具", 1211),
+    ("items", "道具", 1137),
     ("cards", "卡片", 3950),
     ("monsters", "怪物", 384),
     ("stages", "关卡", 97),
-    ("maps", "地图", 58),
+    ("maps", "地图", 45),
     ("pets", "宠物", 56),
 ]
 
@@ -59,18 +59,20 @@ async def new_page(browser, *, viewport=(1440, 900), color_scheme=None, mobile=F
                                         color_scheme=color_scheme, has_touch=mobile,
                                         is_mobile=mobile, device_scale_factor=1)
     page = await context.new_page()
+    page.set_default_timeout(240000)
+    page.set_default_navigation_timeout(240000)
     signals = wire(context, page)
     return context, page, signals
 
 
 async def goto(page, hash_part: str = "", *, wait_selector: str = ".wiki-cat-grid"):
     await page.goto(f"{BASE}/wiki.html{hash_part}", wait_until="domcontentloaded")
-    await page.wait_for_selector(wait_selector, timeout=45000)
+    await page.wait_for_selector(wait_selector, timeout=240000)
     await page.wait_for_function("() => !document.querySelector('#wikiView .wiki-skeleton')")
 
 
 async def wait_detail(page):
-    await page.wait_for_selector(".wiki-detail", timeout=40000)
+    await page.wait_for_selector(".wiki-detail", timeout=240000)
     await page.wait_for_function("() => !document.querySelector('#wikiView .wiki-skeleton')")
 
 
@@ -82,7 +84,7 @@ async def wait_category(page, label: str):
                 && !document.querySelector('.wiki-results .wiki-skeleton');
         }""",
         arg=label,
-        timeout=40000,
+        timeout=240000,
     )
 
 
@@ -142,7 +144,7 @@ async def test_home_and_nav(browser, signals_acc):
         await page.locator("form.wiki-search input[name='q']").fill("初心者")
         await page.keyboard.press("Enter")
         await page.wait_for_function("() => location.hash.startsWith('#search?q=')")
-        await page.wait_for_selector(".wiki-results .wiki-grid .wiki-card", timeout=40000)
+        await page.wait_for_selector(".wiki-results .wiki-grid .wiki-card", timeout=240000)
         count = await page.locator(".wiki-results .wiki-card").count()
         check("search.results", count > 0, str(count))
         check("search.hash_encoded", "%E5%88%9D" in await page.evaluate("() => location.hash"), await page.evaluate("() => location.hash"))
@@ -155,7 +157,7 @@ async def test_home_and_nav(browser, signals_acc):
 
         # no results
         await page.evaluate("() => { location.hash = '#search?q=' + encodeURIComponent('zzzz-no-such-entry'); }")
-        await page.wait_for_selector("#wikiView .wiki-state", timeout=40000)
+        await page.wait_for_selector("#wikiView .wiki-state", timeout=240000)
         check("search.no_results", await page.locator(".wiki-card").count() == 0)
         check("search.no_results_message", "没有" in await page.locator("#wikiView .wiki-state").inner_text(),
               await page.locator("#wikiView .wiki-state").inner_text())
@@ -163,7 +165,7 @@ async def test_home_and_nav(browser, signals_acc):
         # xss via search query
         payload = '<img src=x onerror="window.__wikiXss=1">'
         await page.evaluate("(q) => { location.hash = '#search?q=' + encodeURIComponent(q); }", payload)
-        await page.wait_for_function("() => document.querySelector('#wikiView .lede')?.textContent.includes('<img src=x')", timeout=40000)
+        await page.wait_for_function("() => document.querySelector('#wikiView .lede')?.textContent.includes('<img src=x')", timeout=240000)
         await page.wait_for_timeout(150)
         check("xss.query_escaped", await page.evaluate("() => window.__wikiXss === undefined"))
         check("xss.query_literal", "<img src=x" in await page.locator("#wikiView .lede").inner_text())
@@ -171,10 +173,10 @@ async def test_home_and_nav(browser, signals_acc):
 
         # invalid routes are graceful
         await page.evaluate("() => { location.hash = '#wiki/nope'; }")
-        await page.wait_for_selector("#wikiView .wiki-state", timeout=40000)
+        await page.wait_for_selector("#wikiView .wiki-state", timeout=240000)
         check("route.invalid_category", await page.locator("#wikiView .wiki-state").is_visible())
         await page.evaluate("() => { location.hash = '#wiki/jobs/does-not-exist'; }")
-        await page.wait_for_selector("#wikiView .wiki-state", timeout=40000)
+        await page.wait_for_selector("#wikiView .wiki-state", timeout=240000)
         check("route.invalid_detail", await page.locator("#wikiView .wiki-state").is_visible())
 
         # no outside or relay calls
@@ -237,7 +239,7 @@ async def test_categories_and_details(browser, signals_acc):
             if cat in ("cards", "maps"):
                 ok_img = await page.wait_for_function(
                     "() => { const im = document.querySelector('.wiki-results .wiki-card img'); return im && im.complete && im.naturalWidth > 0; }",
-                    timeout=40000,
+                    timeout=240000,
                 )
                 check(f"category.{cat}.image_loaded", bool(ok_img))
 
@@ -268,7 +270,7 @@ async def test_categories_and_details(browser, signals_acc):
             if imgs:
                 done = await page.wait_for_function(
                     "() => { const im = document.querySelector('.detail-art img'); return im && im.complete && im.naturalWidth > 0; }",
-                    timeout=40000,
+                    timeout=240000,
                 )
                 check(f"detail.{cat}.art_loaded", bool(done))
                 check(f"detail.{cat}.art_alt", bool(await page.locator(".detail-art img").get_attribute("alt")))
@@ -295,11 +297,11 @@ async def test_categories_and_details(browser, signals_acc):
         check("detail.raw_open", await page.locator(".raw-details").evaluate("(el) => el.open"))
         # browser back returns to previous detail and heading
         await page.go_back()
-        await page.wait_for_function("() => location.hash === '#wiki/pets/' + location.hash.split('/')[2]", timeout=40000)
+        await page.wait_for_function("() => location.hash === '#wiki/pets/' + location.hash.split('/')[2]", timeout=240000)
 
         # search with multiple tokens
         await page.evaluate("() => { location.hash = '#search?q=' + encodeURIComponent('poring card'); }")
-        await page.wait_for_function("() => document.querySelectorAll('.wiki-results .wiki-card').length > 0", timeout=40000)
+        await page.wait_for_function("() => document.querySelectorAll('.wiki-results .wiki-card').length > 0", timeout=240000)
         check("search.multi_token", await page.locator(".wiki-results .wiki-card").count() > 0)
         check("route.hash_search_kept", (await page.evaluate("() => location.hash")).startswith("#search?q="))
 
@@ -318,7 +320,7 @@ async def wait_title(page, title: str):
     await page.wait_for_function(
         "(title) => document.querySelector('.detail-title')?.textContent === title",
         arg=title,
-        timeout=40000,
+        timeout=240000,
     )
 
 
@@ -450,7 +452,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
         await page.evaluate("() => { location.hash = '#wiki/cards/4372'; }")
         await page.wait_for_function(
             "() => document.querySelector('.detail-main-col')?.innerText.includes('+50% 肉类回复量')",
-            timeout=40000,
+            timeout=240000,
         )
         main = await page.locator(".detail-main-col").inner_text()
         img = page.locator(".detail-art img")
@@ -458,7 +460,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
         if await img.count():
             await page.wait_for_function(
                 "() => { const im = document.querySelector('.detail-art img'); return im && im.complete && im.naturalWidth > 0; }",
-                timeout=40000,
+                timeout=240000,
             )
             img_ok = bool(await img.evaluate("(el) => el.naturalWidth > 0"))
         check(
@@ -475,7 +477,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
         await page.locator("#langHant").click()
         await page.wait_for_function(
             "() => document.querySelector('.detail-main-col')?.innerText.includes('+50% 肉類回復量')",
-            timeout=40000,
+            timeout=240000,
         )
         main = await page.locator(".detail-main-col").inner_text()
         check(
@@ -574,7 +576,7 @@ async def test_translation_fallback_and_search(browser, signals_acc):
         await page.locator("form.wiki-search input[name='q']").fill("尼芙菲姆郊外")
         await page.keyboard.press("Enter")
         await page.wait_for_function("() => location.hash.startsWith('#search?q=')")
-        await page.wait_for_selector(".wiki-results .wiki-card", timeout=40000)
+        await page.wait_for_selector(".wiki-results .wiki-card", timeout=240000)
         hrefs = await page.locator(".wiki-results .wiki-card").evaluate_all(
             "els => els.map(e => e.getAttribute('href') || '')")
         check(
@@ -619,24 +621,24 @@ async def test_lang_theme_storage(browser):
         await goto(page)
         # language switch
         await page.locator("#langHant").click()
-        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=30000)
+        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=240000)
         check("i18n.hant_title", await page.locator("#wikiView h1").inner_text() == "官方資料圖鑑")
         check("i18n.hant_lang_attr", await page.evaluate("() => document.documentElement.lang") == "zh-Hant")
         check("i18n.hant_nav", await page.locator("#wikiLink").inner_text() == "圖鑑" and await page.locator("#boardLink").inner_text() == "榜單")
         check("i18n.hant_category", await page.locator(".wiki-cat-card[href='#wiki/jobs'] .cat-name").inner_text() == "職業")
         check("i18n.hant_pressed", await page.locator("#langHant").get_attribute("aria-pressed") == "true")
         await page.evaluate("() => { location.hash = '#wiki/jobs/super_novice'; }")
-        await page.wait_for_selector(".detail-title", timeout=30000)
+        await page.wait_for_selector(".detail-title", timeout=240000)
         check("i18n.hant_detail_title", await page.locator(".detail-title").inner_text() == "超級初心者", await page.locator(".detail-title").inner_text())
         check("i18n.hant_detail_desc", (await page.locator(".detail-desc").inner_text()).startswith("從不轉職"))
         await page.evaluate("() => { location.hash = '#wiki'; }")
-        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=30000)
+        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方資料圖鑑'", timeout=240000)
         check("i18n.storage_lang", await page.evaluate("() => localStorage.getItem('roguofu.lang')") == "zh-Hant")
         await page.reload(wait_until="domcontentloaded")
         await page.wait_for_selector(".wiki-cat-grid")
         check("i18n.hant_reload", await page.locator("#wikiView h1").inner_text() == "官方資料圖鑑")
         await page.locator("#langHans").click()
-        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方资料图鉴'", timeout=30000)
+        await page.wait_for_function("() => document.querySelector('#wikiView h1')?.textContent === '官方资料图鉴'", timeout=240000)
         check("i18n.hans_restored", await page.locator("#wikiView h1").inner_text() == "官方资料图鉴")
 
         # theme switch and persistence
@@ -795,7 +797,7 @@ async def test_wiki_enhancements(browser, signals_acc):
         check(
             "wiki.metabar.data",
             "官方数据版本" in meta and "数据时间" in meta and SOURCE_VERSION in meta
-            and "本服快照（27 名玩家）" in meta and "数据时间: —" not in meta,
+            and "本服快照（28 名玩家）" in meta and "数据时间: —" not in meta,
             repr(meta),
         )
         refresh_btn = page.locator("#wikiRefreshBtn")
@@ -809,7 +811,7 @@ async def test_wiki_enhancements(browser, signals_acc):
         first_used = await page.locator(".used-strip .used-card").first.inner_text() if used_cards else ""
         check(
             "wiki.home.local_usage",
-            "本服玩家正在使用" in home_text and "来自本服快照（27 名玩家）" in home_text
+            "本服玩家正在使用" in home_text and "来自本服快照（28 名玩家）" in home_text
             and 0 < used_cards <= 18 and "人" in first_used,
             f"count={used_cards} first={first_used!r}",
         )
@@ -837,7 +839,7 @@ async def test_wiki_enhancements(browser, signals_acc):
         holder_href = await page.locator("#localUsage .holder-link").first.get_attribute("href")
         check(
             "wiki.detail.local_usage",
-            "本服玩家正在使用" in panel and "来自本服快照（27 名玩家）" in panel
+            "本服玩家正在使用" in panel and "来自本服快照（28 名玩家）" in panel
             and "去重 10 人 · 共 10 次" in panel and "0o弑o0" in panel
             and holder_href is not None and "index.html?player=" in holder_href,
             f"{panel!r} href={holder_href!r}",

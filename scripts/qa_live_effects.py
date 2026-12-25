@@ -204,7 +204,7 @@ async def main() -> int:
     counts = {k: len(lookup.get(k) or {}) for k in ("equipment", "cards", "skills", "talents", "pets", "jobs")}
     check(
         "static.lookup.section_counts",
-        counts == {"equipment": 90, "cards": 258, "skills": 60, "talents": 3013, "pets": 56, "jobs": 40},
+        counts == {"equipment": 93, "cards": 282, "skills": 60, "talents": 3013, "pets": 56, "jobs": 40},
         json.dumps(counts),
     )
     card_raw = (lookup.get("cards") or {}).get("5004372") or {}
@@ -325,15 +325,15 @@ async def main() -> int:
         check("desktop.gear.5022.card_count", card_count == 2, str(card_count))
         if card_count:
             first_card = norm(await card_rows.first.inner_text())
-            check("desktop.gear.5022.card_name", "白素贞卡片" in first_card, first_card[:160])
-            check("desktop.gear.5022.card_id_compound", "#5004372 · 头饰" in first_card, first_card[:160])
+            check("desktop.gear.5022.card_name", "兽人英雄卡片" in first_card, first_card[:160])
+            check("desktop.gear.5022.card_id_compound", "#9004143 · 头饰" in first_card, first_card[:160])
             check(
                 "desktop.gear.5022.card_effects",
-                all(x in first_card for x in ("+175% 肉类回复量", "+7 HP/秒", "最大 HP +21%", "水漫金山")),
+                all(x in first_card for x in ("+53.55 护甲", "+714 最大 HP", "最大 HP +89.3%", "英雄的意志")),
                 first_card[:260],
             )
             href = await card_rows.first.get_attribute("href") or ""
-            check("desktop.gear.5022.card_link_raw", href.endswith("wiki.html#wiki/cards/5004372"), href)
+            check("desktop.gear.5022.card_link_raw", href.endswith("wiki.html#wiki/cards/9004143"), href)
         check("desktop.gear.5022.flags", "第3章" in gear_text and "原始字段（含非官方译注）" in gear_text)
         check(
             "desktop.gear.5022.no_legacy_fields",
@@ -452,7 +452,7 @@ async def main() -> int:
         wiki_usage = norm(await wiki.locator("#localUsage").inner_text())
         check(
             "redesign.wiki.local_usage",
-            "本服玩家正在使用" in wiki_usage and "来自本服快照（27 名玩家）" in wiki_usage,
+            "本服玩家正在使用" in wiki_usage and "来自本服快照（28 名玩家）" in wiki_usage,
             wiki_usage[:240],
         )
         await wiki.screenshot(path=str(out_dir / "live-redesign-wiki-metabar-local-usage.png"))
@@ -645,7 +645,7 @@ async def main() -> int:
         await mhead.first.click()
         await wait_gear_name(mobile, "太阳神头盔")
         mobile_gear = norm(await mobile.locator("#gearDetail").inner_text())
-        check("mobile.gear.5022.effects", "37.8" in mobile_gear and "★ +10 STR" in mobile_gear and "水漫金山" in mobile_gear)
+        check("mobile.gear.5022.effects", "37.8" in mobile_gear and "★ +10 STR" in mobile_gear and "英雄的意志" in mobile_gear)
         check("mobile.gear.no_overflow", await no_overflow(mobile, "#drawerBody"))
         await mobile.screenshot(path=str(out_dir / "live-effects-mobile-board.png"))
 
@@ -655,7 +655,7 @@ async def main() -> int:
         mobile_wiki_usage = norm(await mobile.locator("#localUsage").inner_text())
         check(
             "mobile.wiki.local_usage",
-            "本服玩家正在使用" in mobile_wiki_usage and "来自本服快照（27 名玩家）" in mobile_wiki_usage,
+            "本服玩家正在使用" in mobile_wiki_usage and "来自本服快照（28 名玩家）" in mobile_wiki_usage,
             mobile_wiki_usage[:200],
         )
         await mobile.click("#mobileMoreBtn")
