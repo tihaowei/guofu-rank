@@ -99,5 +99,5 @@
 
 - gh-pages：commit `97a6c4f5e1b1f278c14ae8e21e39f0e12710c855`，tree `4573978e3383f2b591265f3d29796d6ef510797b`（3,668 blobs，单父 `0d9e5f01b6ed95cac9b9eda50e266711e9000ae0`，force 更新 `refs/heads/gh-pages`）。
 - main 发布提交：`667d290d7c0ecddaf4be3ff7b7c16cfb3d43783d`，tree `7220cbc8e4b434cd77cd7fc51e6d6bd967ddd4df`（3,845 blobs，上传 277 个变更 blob，0 删除；父 `beefc170db33dda6b8164c8e92746c2328528a00`；完整显式树校验通过；日志 `docs/qa/deploy-main-2026-12-25-fixes.log`）。
-- main 回填提交：`（回填）`。
+- main 回填提交：`11f8ae1aff3e3f1684e16bcc261bf5d8dedf7b92`，tree `cef565bd2bbda571d1a48c3661206a8f8dbdc948`（3,845 blobs，2 个变更：验收文档回填与发布日志；父 `667d290d7c0ecddaf4be3ff7b7c16cfb3d43783d`；日志 `docs/qa/deploy-main-backfill-2026-12-25-fixes.log`）。
 - `build.json` 版本：`83f87a522e`（线上与本地 `dist/build.json` 一致）。
