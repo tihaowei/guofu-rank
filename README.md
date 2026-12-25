@@ -9,7 +9,7 @@
 - 站点：https://tihaowei.github.io/guofu-rank/
 - 只读中转：https://guofu-rank-relay.pages.dev
 - 仓库：https://github.com/tihaowei/guofu-rank （`main` 源码与文档，`gh-pages` 发布产物）
-- 当前生产版本：`0b15ac8a54`（2026-12-25 玩家详情抽屉信息层级重做：吸顶分段导航、三格关键数据摘要、未返回字段折叠、装备页与天赋分组展示；图鉴与查表名称按官方中文名称表补全；快照优先与官方资料图鉴沿用；本地与线上验收详见 `docs/qa/acceptance-2026-12-25-player-drawer.md`）
+- 当前生产版本：`f6448a518e`（2026-12-25 玩家详情与图鉴“官方效果 + 装备资料”完善：玩家装备详情展示官方计算基础属性、武器类型/职业限制、静态效果、当前阶级 ★ 效果、官方格式词缀与卡片官方效果；图鉴装备展示命名基础属性、官方说明、静态效果与 12 阶阶级效果，卡片展示官方效果与合成部位中文；本地与线上验收详见 `docs/qa/acceptance-2026-12-25-effects.md`）
 - 已发布快照：`data/profiles.json` 累计 27 名玩家（2026-12-24 本轮抓取 17/30；未取得 `#21 来打来打`、`asd`（旧榜 `#25` / 本轮 `#26`）、`#30 ETJUN`，仅有被动监听期间进入大厅广播资料的 Top30 玩家可被捕获）
 
 ## 范围
@@ -18,7 +18,7 @@
 - 上游只返回前 30 名：保留榜单分页不做的限制，在页面上明确标注 `前 30 名 / 共 {total} 人`。
 - 首次打开、切换分类/职业、手动刷新时请求榜单；不做定时轮询，不做玩家历史库、任意名字搜索或计算器。官方资料图鉴是独立的静态数据入口（见下文「官方资料图鉴」）。
 - 玩家详情抽屉：仅当前榜单（Top 30）的玩家名可点（原生按钮，键盘可达）；桌面右侧抽屉，≤720px 全屏；`?player=名字` 保留 `cat`/`job` 深链；Esc 关闭、焦点循环并恢复到触发行、背景 `inert`。
-- 详情优先读取随站点发布的公开累积快照 `data/profiles.json`（包含 `name` / `look` / `p` / `capturedAt`）；快照未命中时再经只读中继 `GET /api/inspect?name=...` 获取，沿用官方 `/api/inspect` 的字段含义，在抽屉顶部以吸顶分段导航展示「总览 / 装备 / 素质 / 天赋与技能 / 宠物与战绩 / 外观」六页，一次只显示一页并保留各页滚动位置，移动端标签横向排列且全部可见；抽屉顶部合并为玩家名首字 monogram、玩家名与“只读 · 来自 GUOFU 官方详情接口”，更新时间与刷新按钮降为一行 12px meta。总览只列有值字段：等级/职业等级/Gearscore 三格关键数据、职业与进阶职业；未返回字段折叠为“官方未返回 N 项”，展开后逐项显示，原始官方数据始终可展开，不推测或补造数值，`{ok:true}` 显示空态。装备页为 10 槽两列紧凑网格 + 选中装备详情卡（官方图标、中文名、英文名、精炼/品质/星级/物品等级/阶级、三列基础属性、两列表格化词缀、带缩略图的卡片行、状态与图鉴链接，原始装备数据折叠）；`data/wiki/gear-lookup.json`（schemaVersion 2）把 itemId、卡片实例（`%10000`）和技能词缀映射到图鉴条目，并附天赋/宠物/职业名称表。名称优先取官方客户端内置的繁体中文名称表（简体由官方 `zhcn.js` 转换表生成），官方未收录的 ID 回退为原始记录并标注“官方未收录”。天赋页按官方天赋图鉴的职业/分支动态分组折叠，默认只展开第一组，每条显示官方中文名称与当前等级，原始 ID 收入原始数据；宠物页显示官方宠物名、英文名与图标，战绩有值字段直接展示，未返回字段折叠。命中快照时，抽屉的“更新于 …”显示该玩家资料快照的抓取时间，副标题保持“只读 · 来自 GUOFU 官方详情接口”。
+- 详情优先读取随站点发布的公开累积快照 `data/profiles.json`（包含 `name` / `look` / `p` / `capturedAt`）；快照未命中时再经只读中继 `GET /api/inspect?name=...` 获取，沿用官方 `/api/inspect` 的字段含义，在抽屉顶部以吸顶分段导航展示「总览 / 装备 / 素质 / 天赋与技能 / 宠物与战绩 / 外观」六页，一次只显示一页并保留各页滚动位置，移动端标签横向排列且全部可见；抽屉顶部合并为玩家名首字 monogram、玩家名与“只读 · 来自 GUOFU 官方详情接口”，更新时间与刷新按钮降为一行 12px meta。总览只列有值字段：等级/职业等级/Gearscore 三格关键数据、职业与进阶职业；未返回字段折叠为“官方未返回 N 项”，展开后逐项显示，原始官方数据始终可展开，不推测或补造数值，`{ok:true}` 显示空态。装备页为 10 槽两列紧凑网格 + 选中装备详情卡（官方图标、中文名、英文名、精炼/品质/星级/物品等级/阶级、按官方实例公式实时计算的物理攻击/魔法攻击/物理防御三列基础属性、官方说明与静态效果、按当前阶级显示的 ★ 效果、武器类型/职业限制、按官方格式输出的词缀、带缩略图的卡片行、状态与图鉴链接，原始装备数据折叠；卡槽 `cardSlots` 保留在原始数据中，不在主界面展示）。`data/wiki/gear-lookup.json`（schemaVersion 3）把 itemId、卡片实例（`%10000` 优先，原始变体卡号可回落）和技能词缀映射到图鉴条目，并附天赋/宠物/职业名称表；卡片与装备的官方效果按 `effectsS/effects`、`tierEffectsS/tierEffects` 逐条文本渲染，缺简体时回落繁体。名称优先取官方客户端内置的繁体中文名称表（简体由官方 `zhcn.js` 转换表生成），官方未收录的 ID 回退为原始记录并标注“官方未收录”。天赋页按官方天赋图鉴的职业/分支动态分组折叠，默认只展开第一组，每条显示官方中文名称与当前等级，原始 ID 收入原始数据；宠物页显示官方宠物名、英文名与图标，战绩有值字段直接展示，未返回字段折叠。命中快照时，抽屉的“更新于 …”显示该玩家资料快照的抓取时间，副标题保持“只读 · 来自 GUOFU 官方详情接口”。
 - 详情支持手动刷新/重试与约 15 秒客户端缓存，不自动轮询、不批量预取。刷新会重新读取线上最新快照（带缓存破坏参数）并查询只读中继，不触发服务器抓取；若当前展示的是快照资料而刷新失败，保留已有资料并显示“刷新失败，仍显示已缓存/已发布的资料”，不替换成整块错误态。
 - 默认简体，支持繁简切换；默认跟随系统深浅色，可手动切换并记住选择。
 - 公开只读中继（生产用 Cloudflare Pages Functions；本地开发用 `scripts/dev_relay.mjs`，另保留 `worker/` 的 Worker 版本），浏览器不直接访问上游，不转发或保存任何 GUOFU 登录 session/Cookie。
@@ -104,7 +104,7 @@ Cloudflare 无法 fetch 纯 IP 字面量（返回 403 `error code: 1003`），�
 ## QA 命令
 
 ```powershell
-python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.py scripts/qa_browser.py scripts/qa_wiki_browser.py scripts/update_profile_snapshot.py scripts/update_wiki.py
+python -m py_compile scripts/build_pages.py scripts/qa_site.py scripts/qa_relay.py scripts/qa_browser.py scripts/qa_wiki_browser.py scripts/qa_live_effects.py scripts/update_profile_snapshot.py scripts/update_wiki.py scripts/build_gear_lookup.py
 node --check worker/src/index.js
 node --check scripts/dev_relay.mjs
 node --check scripts/capture_ws_profiles.mjs
@@ -137,13 +137,13 @@ python scripts/qa_browser.py --node <node.exe 路径>
 python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000
 ```
 
-当前本地验收：榜单/详情浏览器 175 项（真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、30 秒无自动轮询、XSS 文本渲染、带职业筛选的空态、加载骨架、首次/刷新失败恢复、429/超时、非法 URL 回退、触控尺寸、减少动态效果偏好、玩家详情抽屉分段导航/三格关键数据/缺失折叠/原始数据/键盘切换、装备页与天赋分组/名称映射/未知回退/图鉴链接/重试、mock 完整字段与 `{ok:true}`/404/429/502/超时/非法响应、刷新失败、15 秒缓存与手动刷新、快照优先与未命中回退、快照并行刷新与失败保留、快照时间行）；图鉴浏览器专项 222 项（10 类列表与详情、跨类关联、搜索/深链/原始字段、键盘与焦点、简繁与深浅色、390×844 无溢出、无 404/error/外部请求，并校验简繁条目标题与描述按 `name/nameS`、`desc/descS` 正确切换）；另有静态站点检查 64 项（本地开发与生产各一次）、24 项 Worker 单测、21 项本地中继契约检查（低限流 429 场景 22 项）。线上验收：116 项通过（`docs/qa/live-browser-visual.log`：线上版本与 `gh-pages` tree blob SHA 全量对照、榜单首页、`0o弑o0` 抽屉六页分段导航、三格关键数据、装备 10 槽与 #5022/#4372 中文名映射、天赋四组、素质、宠物与外观、缺失折叠、原始数据、键盘切换、简繁/深浅色及刷新持久化、390×844 无溢出、图鉴回归）；线上截图见 `docs/qa/live-gear-desktop.png`、`live-gear-desktop-detail.png`、`live-gear-desktop-talents.png`、`live-gear-desktop-hant-dark.png`、`live-gear-desktop-hant-dark-detail.png`、`live-gear-mobile.png`、`live-gear-mobile-detail.png`、`live-gear-mobile-talents.png`、`live-gear-mobile-hant-dark.png`、`live-gear-mobile-hant-dark-detail.png`、`live-gear-wiki-card.png`、`live-gear-wiki-equipment.png`；历史版本日志与截图保留为 `docs/qa/live-browser-snapshot.log`、`docs/qa/live-browser-wiki.log`、`docs/qa/live-browser-gear.log` 及对应历史截图。本地日志见 `docs/qa/browser-qa-v2.log`、`docs/qa/wiki-browser-qa-v2.log`、`docs/qa/site-qa-dev-v2.log`、`docs/qa/site-qa-prod-v2.log`、`docs/qa/worker-tests-v2.log`、`docs/qa/relay-qa-v2.log`、`docs/qa/prod-build-v2.log`、`docs/qa/live-browser-visual.log`；验收记录见 `docs/qa/acceptance-2026-12-25-player-drawer.md`（上一轮见 `docs/qa/acceptance-2026-12-25-gear-viewer.md`，图鉴验收见 `docs/qa/acceptance-2026-12-24-wiki.md`，快照验收见 `docs/qa/acceptance-2026-12-24-snapshot.md`）。
+当前本地验收：榜单/详情浏览器 151 项（真实上游 happy path、键盘与 skip link、简繁/主题持久化、浅深对比度、响应式无溢出、10 分类格式化、11 职业筛选、竞态取消、无自动轮询、XSS 文本渲染、加载/刷新失败恢复、429/超时、玩家详情抽屉分段导航、装备官方计算基础属性/词缀/阶级 ★ 效果/卡片官方效果/图鉴链接、天赋分组与未知回退、mock 完整字段与 `{ok:true}`/404/429/502/超时/非法响应、快照优先与回退）；图鉴浏览器专项 234 项（10 类列表与详情、跨类关联、搜索/深链/原始字段、键盘与焦点、简繁与深浅色、390×844 无溢出、无 404/error/外部请求，并校验装备命名基础属性/官方说明/静态效果/12 阶阶级效果、卡片官方效果与合成部位中文）；另有静态站点检查 68 项（本地开发与生产各一次）、24 项 Worker 单测、21 项本地中继契约检查（低限流 429 场景 22 项）。线上效果专项验收 66 项通过（`docs/qa/live-browser-effects.log`：线上版本 `f6448a518e`、schema 3 查表、`0o弑o0` 的 #5022 基础防御 37.8 与 #13002 基础攻击 134、官方说明/武器类型/职业限制、12 阶阶级效果、卡片 #5004372 强化效果、简繁/深浅色、390×844 移动端、无 pageerror/失败请求）；线上截图见 `docs/qa/live-effects-*.png`，本地日志见 `docs/qa/browser.log`、`docs/qa/wiki-browser.log`、`docs/qa/site-qa-effects-dev.log`、`docs/qa/site-qa-effects-prod.log`、`docs/qa/worker-tests-effects.log`、`docs/qa/relay-qa-effects.log`、`docs/qa/prod-build-effects.log`；验收记录见 `docs/qa/acceptance-2026-12-25-effects.md`（上一轮见 `docs/qa/acceptance-2026-12-25-player-drawer.md`、`docs/qa/acceptance-2026-12-25-gear-viewer.md`、`docs/qa/acceptance-2026-12-24-wiki.md`、`docs/qa/acceptance-2026-12-24-snapshot.md`）。
 
 中继使用 `caches.default` 做按玩家约 15 秒的短缓存，缓存是 Cloudflare 边缘节点本地的；连续请求偶尔落到不同 colo（`CF-Ray` 不同）时首次可能为 `MISS`，`scripts/qa_relay.py` 因此最多做 6 次探测，命中 `HIT` 且响应内容一致即通过。
 
 ## 官方资料图鉴
 
-`wiki.html` 是同站只读的官方资料图鉴，覆盖职业、技能、天赋、装备、道具、卡片、怪物、关卡、地图、宠物 10 类，当前数据版本 `20261224d`、共 9,865 条。数据从 GUOFU 官方公开静态包与资源清单抽取为 `data/wiki/meta.json`、`data/wiki/index.json`、10 个分类 JSON、`data/wiki/gear-lookup.json`（详情抽屉用的精简查表，schemaVersion 2：装备/卡片/技能/天赋/宠物/职业名称，643,208 字节）与 `data/wiki/assets/` 图片，由 `scripts/update_wiki.py` 与 `scripts/build_gear_lookup.py` 手工更新；构建产物 `data/wiki/` 当前为 3,420 个文件、26,624,056 字节。图鉴与查表的名称优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的名称保留官方英文原文并标注，不做机器翻译或补造；NPC/任务/剧情正文没有官方结构化数据，不收录。字段、路由与限制详见 [docs/WIKI.md](docs/WIKI.md)。
+`wiki.html` 是同站只读的官方资料图鉴，覆盖职业、技能、天赋、装备、道具、卡片、怪物、关卡、地图、宠物 10 类，当前数据版本 `20261224d`、共 9,865 条。数据从 GUOFU 官方公开静态包与资源清单抽取为 `data/wiki/meta.json`、`data/wiki/index.json`、10 个分类 JSON、`data/wiki/gear-lookup.json`（详情抽屉用的精简查表，schemaVersion 3：装备/卡片/技能/天赋/宠物/职业名称与官方效果，861,679 字节）与 `data/wiki/assets/` 图片，由 `scripts/update_wiki.py` 与 `scripts/build_gear_lookup.py` 手工更新；构建产物 `data/wiki/` 当前为 3,420 个文件、28,360,535 字节。卡片 3,950 条全部带官方效果（简体效果 3,345 条，其余回退繁体），装备 846 条中 58 条带静态效果、756 条带 12 阶效果、445 条带武器类型；图鉴与查表名称优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的名称保留官方英文原文并标注，不做机器翻译或补造；NPC/任务/剧情正文没有官方结构化数据，不收录。字段、路由与限制详见 [docs/WIKI.md](docs/WIKI.md)。
 
 ```powershell
 python scripts/update_wiki.py                 # 重新抽取官方公开静态包，默认复用已下载图片

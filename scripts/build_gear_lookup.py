@@ -28,11 +28,12 @@ OUTPUT_FILE = WIKI_DIR / "gear-lookup.json"
 
 EQUIPMENT_KEYS = (
     "id", "name", "nameS", "en", "desc", "descS", "icon", "slot", "cardSlots",
-    "wtype", "base", "bonuses", "jobs", "flags",
+    "wtype", "wtypeName", "wtypeNameS", "base", "bonuses", "effects", "effectsS",
+    "tierEffects", "tierEffectsS", "jobs", "flags",
 )
 CARD_KEYS = (
     "id", "name", "nameS", "en", "desc", "descS", "monsterId", "monsterName",
-    "compound", "bonuses", "flags", "image", "thumb",
+    "compound", "bonuses", "effects", "effectsS", "flags", "image", "thumb",
 )
 SKILL_KEYS = ("id", "name", "nameS", "en")
 TALENT_KEYS = (
@@ -101,6 +102,17 @@ def collect_references(profiles: dict) -> tuple[set[str], set[str], set[str]]:
             cards = entry.get("cards")
             if isinstance(cards, list):
                 for card in cards:
+                    if card is None or str(card).strip() == "" or isinstance(card, bool):
+                        continue
+                    raw = str(card).strip()
+                    # Keep the exact variant id (e.g. 5004372 has enhanced official
+                    # effects) and also the legacy 4-digit fallback.
+                    if raw not in card_ids:
+                        try:
+                            if int(raw) > 0:
+                                card_ids.add(raw)
+                        except (TypeError, ValueError):
+                            pass
                     base = _card_base(card)
                     if base is not None:
                         card_ids.add(str(base))
@@ -211,7 +223,7 @@ def build_lookup(root: Path = ROOT) -> tuple[dict, dict]:
     jobs = {job_id: _pick(jobs_by_id[job_id], JOB_KEYS) for job_id in sorted(jobs_by_id)}
     source = meta.get("source") if isinstance(meta.get("source"), dict) else {}
     payload = {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "sourceVersion": source.get("version"),
         "equipment": equipment,
         "cards": cards,

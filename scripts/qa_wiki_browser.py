@@ -46,6 +46,7 @@ def wire(context, page):
     requests = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+    page.on("requestfailed", lambda req: console_errors.append(f"requestfailed {req.url} {req.failure}"))
     page.on("request", lambda req: requests.append(req.url))
     page.on("response", lambda res: bad_responses.append(f"{res.status} {res.url}") if res.status >= 400 else None)
     return errors, console_errors, bad_responses, requests
@@ -311,6 +312,148 @@ async def test_categories_and_details(browser, signals_acc):
         await context.close()
 
 
+async def wait_title(page, title: str):
+    await page.wait_for_function(
+        "(title) => document.querySelector('.detail-title')?.textContent === title",
+        arg=title,
+        timeout=15000,
+    )
+
+
+async def test_equipment_and_card_effects(browser, signals_acc):
+    context, page, signals = await new_page(browser)
+    try:
+        await goto(page)
+        # equipment with official static effect, weapon type and job restriction
+        await page.evaluate("() => { location.hash = '#wiki/equipment/1107'; }")
+        await wait_title(page, "厚刃剑")
+        main = await page.locator(".detail-main-col").inner_text()
+        check(
+            "effects.equipment.static",
+            "武器类型" in main and "单手剑" in main
+            and "可用职业" in main and "剑士" in main
+            and "官方效果" in main and "+8% 伤害" in main
+            and "实例基础属性按官方公式实时计算" in main
+            and await page.locator(".raw-details").count() == 1
+            and await page.locator(".detail-main-col .effect-list").count() == 1,
+            main[:420],
+        )
+
+        # 12 tier effects, official weapon type and six jobs
+        await page.evaluate("() => { location.hash = '#wiki/equipment/13002'; }")
+        await wait_title(page, "卡卡普剑")
+        main = await page.locator(".detail-main-col").inner_text()
+        rows = page.locator(".tier-row")
+        tier_count = await rows.count()
+        last_tier = await rows.last.inner_text()
+        tenth_tier = await rows.nth(9).inner_text()
+        check(
+            "effects.equipment.tiers_jobs",
+            "武器类型" in main and "短剑" in main
+            and all(name in main for name in ("弓箭手", "剑士", "魔法师", "商人", "盗贼", "忍者"))
+            and tier_count == 12
+            and "第 1 阶" in await rows.first.inner_text()
+            and "★ 中毒、燃烧与出血伤害 +3%" in await rows.first.inner_text()
+            and "第 10 阶" in tenth_tier and "★ 中毒、燃烧与出血伤害 +30%" in tenth_tier
+            and "★ 命中时晕眩机率 +10%" in tenth_tier
+            and "第 12 阶" in last_tier
+            and "★ 中毒、燃烧与出血伤害 +36%" in last_tier and "★ 命中时晕眩机率 +12%" in last_tier
+            and await page.locator(".raw-details").count() == 1,
+            f"tiers={tier_count} tenth={tenth_tier!r} last={last_tier!r} main={main[:260]!r}",
+        )
+
+        # strengthened variant keeps its own ID and its own official effect
+        await page.evaluate("() => { location.hash = '#wiki/cards/5004372'; }")
+        await wait_title(page, "白素贞卡片")
+        main = await page.locator(".detail-main-col").inner_text()
+        check(
+            "effects.card.strengthened_variant",
+            await page.locator(".detail-id").inner_text() == "ID: 5004372"
+            and "镶嵌部位" in main and "头饰" in main
+            and "官方效果" in main and "+175% 肉类回复量" in main and "+7 HP/秒" in main
+            and "最大 HP +21%" in main and "37.5% 最大 HP 的护盾" in main and "【水漫金山】" in main
+            and "+50% 肉类回复量" not in main
+            and await page.locator(".detail-main-col .effect-list li").count() == 4
+            and await page.locator(".raw-details").count() == 1,
+            main[:460],
+        )
+
+        # base variant of the same card shows the base effect and artwork
+        await page.evaluate("() => { location.hash = '#wiki/cards/4372'; }")
+        await page.wait_for_function(
+            "() => document.querySelector('.detail-main-col')?.innerText.includes('+50% 肉类回复量')",
+            timeout=15000,
+        )
+        main = await page.locator(".detail-main-col").inner_text()
+        img = page.locator(".detail-art img")
+        img_ok = False
+        if await img.count():
+            await page.wait_for_function(
+                "() => { const im = document.querySelector('.detail-art img'); return im && im.complete && im.naturalWidth > 0; }",
+                timeout=15000,
+            )
+            img_ok = bool(await img.evaluate("(el) => el.naturalWidth > 0"))
+        check(
+            "effects.card.base_variant",
+            await page.locator(".detail-id").inner_text() == "ID: 4372"
+            and "+50% 肉类回复量" in main and "+2 HP/秒" in main and "最大 HP +6%" in main
+            and "25% 最大 HP 的护盾" in main
+            and "+175% 肉类回复量" not in main
+            and "头饰" in main and img_ok,
+            f"image={img_ok} main={main[:420]!r}",
+        )
+
+        # Traditional Chinese uses official zh-Hant effect and tier text
+        await page.locator("#langHant").click()
+        await page.wait_for_function(
+            "() => document.querySelector('.detail-main-col')?.innerText.includes('+50% 肉類回復量')",
+            timeout=15000,
+        )
+        main = await page.locator(".detail-main-col").inner_text()
+        check(
+            "effects.card.zh_hant",
+            "白素貞卡片" in await page.locator(".detail-title").inner_text()
+            and "鑲嵌部位" in main and "頭飾" in main and "官方效果" in main
+            and "+50% 肉類回復量" in main and "最大 HP +6%" in main
+            and "【水漫金山】HP 低於 50% 時掀起大水" in main,
+            main[:380],
+        )
+        await page.evaluate("() => { location.hash = '#wiki/equipment/13002'; }")
+        await wait_title(page, "卡卡普劍")
+        main = await page.locator(".detail-main-col").inner_text()
+        last_tier = await page.locator(".tier-row").last.inner_text()
+        check(
+            "effects.equipment.zh_hant",
+            "短劍" in main and "職業限制" not in main and "可用職業" in main
+            and "官方效果" not in main and "階級效果" in main
+            and "第 12 階" in last_tier
+            and "★ 中毒、燃燒與出血傷害 +36%" in last_tier
+            and "★ 命中時暈眩機率 +12%" in last_tier,
+            f"{last_tier!r} {main[:320]!r}",
+        )
+
+        # switch back to Simplified Chinese: tier rows use effectsS
+        await page.locator("#langHans").click()
+        await wait_title(page, "卡卡普剑")
+        last_tier = await page.locator(".tier-row").last.inner_text()
+        check(
+            "effects.equipment.zh_hans_restored",
+            "短剑" in await page.locator(".detail-main-col").inner_text()
+            and "第 12 阶" in last_tier
+            and "★ 中毒、燃烧与出血伤害 +36%" in last_tier
+            and "★ 命中时晕眩机率 +12%" in last_tier,
+            last_tier,
+        )
+
+        outside = [u for u in signals[3] if not (u.startswith(BASE + "/") or u.startswith("data:") or u.startswith("blob:"))]
+        check("effects.network.local_only", not outside, str(outside[:5]))
+        check("effects.page.no_errors", not signals[0], str(signals[0][:5]))
+        check("effects.console.no_errors", not signals[1], str(signals[1][:5]))
+        signals_acc.update(errors=signals[0], console=signals[1], bad=signals[2])
+    finally:
+        await context.close()
+
+
 async def test_lang_theme_storage(browser):
     context, page, signals = await new_page(browser)
     try:
@@ -408,6 +551,37 @@ async def test_mobile(browser):
         art_w = await page.locator(".detail-art").evaluate("(el) => el.getBoundingClientRect().width")
         check("mobile.detail.art_fits", art_w <= 390, str(art_w))
         check("mobile.detail.title", bool(await page.locator(".detail-title").inner_text()))
+
+        # official tier effects must fit and remain readable on a narrow screen
+        await page.evaluate("() => { location.hash = '#wiki/equipment/13002'; }")
+        await wait_title(page, "卡卡普剑")
+        info = await overflow_info(page)
+        tier_box = await page.locator(".tier-table").bounding_box()
+        last_tier = await page.locator(".tier-row").last.inner_text()
+        check(
+            "mobile.effects.equipment",
+            info["doc"] <= info["win"] + 1 and not info["bad"]
+            and await page.locator(".tier-row").count() == 12
+            and bool(tier_box) and tier_box["x"] >= 0 and tier_box["x"] + tier_box["width"] <= 391
+            and "第 12 阶" in last_tier and "+36%" in last_tier,
+            f"{info} box={tier_box} last={last_tier!r}",
+        )
+
+        # dark theme + strengthened card effect block on mobile
+        await page.locator("#themeSelect").select_option("dark")
+        await page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'")
+        await page.evaluate("() => { location.hash = '#wiki/cards/5004372'; }")
+        await wait_title(page, "白素贞卡片")
+        info = await overflow_info(page)
+        main = await page.locator(".detail-main-col").inner_text()
+        check(
+            "mobile.effects.card_dark",
+            info["doc"] <= info["win"] + 1 and not info["bad"]
+            and await page.evaluate("() => document.documentElement.dataset.theme") == "dark"
+            and await page.locator(".detail-main-col .effect-list li").count() == 4
+            and "+175% 肉类回复量" in main and "【水漫金山】" in main and "头饰" in main,
+            f"{info} main={main[:300]!r}",
+        )
     finally:
         await context.close()
 
@@ -427,6 +601,7 @@ async def main() -> int:
             acc = {}
             await test_home_and_nav(browser, acc)
             await test_categories_and_details(browser, acc)
+            await test_equipment_and_card_effects(browser, acc)
             await test_lang_theme_storage(browser)
             await test_auto_theme(browser)
             await test_mobile(browser)

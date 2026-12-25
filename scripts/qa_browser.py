@@ -1555,10 +1555,19 @@ async def test_gear_viewer(browser, page_url: str) -> None:
         {
             "slot": "head_top", "itemId": 5022, "cards": [5004372], "refine": 4,
             "quality": 4, "star": 10, "ilvl": 99, "tier": 10,
-            "affixes": [{"stat": "str", "value": 10}, {"stat": "skill", "skill": "arrow_shower", "value": 0.17}],
+            "affixes": [
+                {"stat": "cd", "value": 0.10},
+                {"stat": "area", "value": 0.10},
+                {"stat": "skill", "skill": "arrow_shower", "value": 0.17},
+                {"stat": "str", "value": 10},
+            ],
         },
         {
-            "slot": "weapon", "itemId": 999999, "cards": [4001], "refine": 0,
+            "slot": "weapon", "itemId": 13002, "cards": [4372], "refine": 10,
+            "quality": 4, "star": 10, "ilvl": 99, "tier": 12, "affixes": [],
+        },
+        {
+            "slot": "armor", "itemId": 999999, "cards": [4001], "refine": 0,
             "quality": 0, "star": 0, "ilvl": 1, "tier": 1, "affixes": [],
         },
     ]
@@ -1575,19 +1584,29 @@ async def test_gear_viewer(browser, page_url: str) -> None:
         detail = await text(page, "#gearDetail")
         wiki_href = await page.locator("#gearDetail .wiki-link").get_attribute("href")
         card_href = await page.locator("#gearDetail .card-link").first.get_attribute("href")
+        base_values = await page.locator("#gearDetail .base-grid .base-value").all_inner_texts()
+        card_thumb = await page.locator("#gearDetail .card-thumb img").first.get_attribute("src")
         check(
             "gear.viewer_snapshot_and_wiki_mapping",
             mock.inspect_calls == []
             and await page.locator("#drawerBody .gear-slot").count() == 10
-            and await page.locator("#drawerBody .gear-slot:not(.is-empty)").count() == 2
+            and await page.locator("#drawerBody .gear-slot:not(.is-empty)").count() == 3
             and await page.locator("#drawerBody .gear-slot.is-selected").count() == 1
             and await text(page, "#gearDetail .detail-name") == "太阳神头盔"
             and "Hat of the Sun God" in detail
             and wiki_href == "wiki.html#wiki/equipment/5022"
-            and card_href == "wiki.html#wiki/cards/4372"
-            and "白素贞卡片" in detail and "力量" in detail and "+10" in detail and "箭雨" in detail and "+17%" in detail
-            and "官方未提供繁中" not in detail,
-            f"inspect={mock.inspect_calls} wiki={wiki_href} card={card_href} detail={detail[:260]!r}",
+            and card_href == "wiki.html#wiki/cards/5004372"
+            and "白素贞卡片" in detail and "#5004372 · 头饰" in detail
+            and "+175% 肉类回复量" in detail and "水漫金山" in detail and "最大 HP +21%" in detail
+            and "+50% 肉类回复量" not in detail
+            and base_values == ["0", "0", "37.8"]
+            and "官方计算基础属性" in detail and "按实例的精炼、品质、星级、阶级换算" in detail
+            and "第 10 阶 ★ 效果" in detail and "★ +10 STR" in detail
+            and "急速 +10" in detail and "范围 +10%（技能效果、光环）" in detail
+            and "箭雨 伤害 +17%" in detail and "+10 STR" in detail
+            and "官方未提供繁中" not in detail
+            and bool(card_thumb) and "assets/cards/4372-sm.webp" in card_thumb,
+            f"inspect={mock.inspect_calls} wiki={wiki_href} card={card_href} base={base_values} thumb={card_thumb} detail={detail[:420]!r}",
         )
         monogram = await text(page, "#drawerMonogram")
         section_meta = await text(page, "#drawer-page-gear .section-head .section-count")
@@ -1603,14 +1622,77 @@ async def test_gear_viewer(browser, page_url: str) -> None:
         affix_rows = await page.locator("#drawerBody .affix-row").count()
         check(
             "gear.viewer_visual_hierarchy",
-            monogram == "测" and section_meta == "2 件"
+            monogram == "测" and section_meta == "3 件"
             and stat_count == 3 and stat_display == "grid"
             and min(slot_heights) >= 48 and drawer_overflow
-            and "在图鉴查看" in wiki_text and wiki_arrow == 1 and affix_rows == 2,
+            and "在图鉴查看" in wiki_text and wiki_arrow == 1 and affix_rows == 4,
             f"monogram={monogram!r} meta={section_meta!r} stats={stat_count}/{stat_display} "
             f"heights={slot_heights} overflow={drawer_overflow} link={wiki_text!r}/{wiki_arrow} affixes={affix_rows}",
         )
         await page.locator("#drawerBody .gear-slot[data-gear-slot='weapon']").click()
+        detail = await text(page, "#gearDetail")
+        weapon_base = await page.locator("#gearDetail .base-grid .base-value").all_inner_texts()
+        weapon_card_href = await page.locator("#gearDetail .card-link").first.get_attribute("href")
+        check(
+            "gear.official_wtype_jobs_tiers",
+            await text(page, "#gearDetail .detail-name") == "卡卡普剑"
+            and "短剑" in detail and "职业限制" in detail
+            and "弓箭手" in detail and "剑士" in detail and "魔法师" in detail
+            and "第 12 阶 ★ 效果" in detail
+            and "★ 中毒、燃烧与出血伤害 +36%" in detail and "★ 命中时晕眩机率 +12%" in detail
+            and "第2章" in detail and "官方计算基础属性" in detail
+            and weapon_base == ["237", "0", "0"]
+            and weapon_card_href == "wiki.html#wiki/cards/4372"
+            and "白素贞卡片" in detail and "#4372 · 头饰" in detail
+            and "+50% 肉类回复量" in detail and "+175% 肉类回复量" not in detail,
+            f"base={weapon_base} card={weapon_card_href} detail={detail[:420]!r}",
+        )
+        await page.click("#drawerClose")
+        await page.wait_for_selector("#drawerLayer", state="hidden", timeout=5000)
+        await page.click("#langHant")
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        await page.click("#drawer-tab-gear")
+        await page.wait_for_selector("#drawerBody .detail-card", timeout=15000)
+        await page.locator("#drawerBody .gear-slot[data-gear-slot='weapon']").click()
+        await page.wait_for_function(
+            "() => document.querySelector('#gearDetail .detail-name')?.textContent === '卡卡普劍'",
+            timeout=6000,
+        )
+        detail_trad = await text(page, "#gearDetail")
+        check(
+            "gear.official_zh_hant",
+            "卡卡普劍" in detail_trad and "短劍" in detail_trad and "職業限制" in detail_trad
+            and "官方計算基礎屬性" in detail_trad and "官方效果" in detail_trad
+            and "第 12 階 ★ 效果" in detail_trad
+            and "★ 中毒、燃燒與出血傷害 +36%" in detail_trad
+            and "白色素貞卡片" not in detail_trad and "白素貞卡片" in detail_trad
+            and "#4372 · 頭飾" in detail_trad and "+50% 肉類回復量" in detail_trad
+            and not page_errors,
+            f"detail={detail_trad[:360]!r} errors={page_errors}",
+        )
+        await page.click("#drawerClose")
+        await page.wait_for_selector("#drawerLayer", state="hidden", timeout=5000)
+        await page.click("#langHans")
+        await page.locator("#rankBody button.player-open").first.click()
+        await wait_drawer_ready(page)
+        await page.click("#drawer-tab-gear")
+        await page.wait_for_selector("#drawerBody .detail-card", timeout=15000)
+        await page.locator("#drawerBody .gear-slot[data-gear-slot='weapon']").click()
+        await page.wait_for_function(
+            "() => document.querySelector('#gearDetail .detail-name')?.textContent === '卡卡普剑'",
+            timeout=6000,
+        )
+        detail_simp = await text(page, "#gearDetail")
+        check(
+            "gear.official_switch_back_hans",
+            "短剑" in detail_simp and "第 12 阶 ★ 效果" in detail_simp
+            and "★ 中毒、燃烧与出血伤害 +36%" in detail_simp
+            and "+50% 肉类回复量" in detail_simp and "#4372 · 头饰" in detail_simp,
+            f"detail={detail_simp[:320]!r}",
+        )
+
+        await page.locator("#drawerBody .gear-slot[data-gear-slot='armor']").click()
         detail = await text(page, "#gearDetail")
         check(
             "gear.unknown_item_fallback",

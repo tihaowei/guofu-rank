@@ -1,0 +1,24 @@
+assets: 3063 index entries, 0 to download
+assets done: 0/0 in 0.5s, failures=0
+official name table: 2343 entries
+untranslated names: skills=1/297 sample=['homunculus']
+untranslated names: talents=1/3013 sample=['monk.0.p2']
+untranslated names: equipment=4/846 sample=['1252', '1253', '13011', '13169']
+untranslated names: items=53/1137 sample=['1252', '1253', '2239', '5018', '5044']
+untranslated names: cards=714/3950 sample=['1004145', '1004456', '1004533', '1004534', '1004601']
+untranslated names: monsters=1/384 sample=['rsx_0806']
+untranslated names: stages=94/97 sample=['sewer', 'sunken', 'sunken_story', 'byalan', 'payon_cave']
+untranslated names: maps=39/45 sample=['prt_fild08', 'pay_fild08', 'sunken_deck', 'payon_cave', 'sunken']
+jobs: 40
+skills: 297
+talents: 3013
+equipment: 846
+items: 1137
+cards: 3950
+monsters: 384
+stages: 97
+maps: 45
+pets: 56
+index: 9865 entries; total records: 9865
+gear lookup: equipment=90 cards=258 skills=60 bytes=861678 out=C:\Users\T\Documents\deepseek-harness\guofu-rank\data\wiki\gear-lookup.json
+asset download failures: 0

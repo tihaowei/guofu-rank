@@ -6,7 +6,7 @@
 
 - 来源：GUOFU 官方前端公开静态文件（`build/main-*.js`、`build/soul_linker-*.js`、官方资源清单 `assets/index.json`）与公开图片资源。
 - 不来源：登录接口、账号角色、排行榜玩家资料、私聊/组队等任何私有数据；抽取脚本不使用测试凭据，也不调用写接口。
-- 中文内容：只采用官方静态数据中已经有中文的字段（`name` / `nameS`、`desc` / `descS`）。缺失官方中文时，简体界面保留英文并标注来源语言，**不做机器翻译**。因此部分道具、卡片、装备在当前数据版本仍显示英文名与英文描述。
+- 中文内容：只采用官方静态数据中已经有中文的字段（`name` / `nameS`、`desc` / `descS`、`effects` / `effectsS`、装备 `wtypeName` / `wtypeNameS`），装备武器类型由官方 `main.js` 的 `AH_WT` 表解析繁体并生成简体。缺失官方中文时，简体界面保留英文并标注来源语言，**不做机器翻译**；缺少 `effectsS` 的卡片/装备回退到官方繁体 `effects`。因此部分道具、卡片、装备在当前数据版本仍显示英文名与英文描述。
 - 官方未提供的结构化字段（例如 NPC 对话、任务文本、剧情正文）不收录，也不推测补写。
 - 资源全部为官方公开图标/卡面/道具图的静态副本，运行时只从本站 `data/wiki/assets/` 读取。
 
@@ -26,13 +26,19 @@ data/wiki/
   stages.json          关卡
   maps.json            地图
   pets.json            宠物
-  gear-lookup.json     详情抽屉精简查表 schemaVersion 2（equipment/cards/skills 与 talents/pets/jobs 名称）
+  gear-lookup.json     详情抽屉精简查表 schemaVersion 3（equipment/cards/skills 与 talents/pets/jobs 名称及官方效果）
   assets/              目录内图片（icons / items / cards 等）
 ```
 
-`data/wiki/index.json` 是搜索用的轻量索引，每项至少含 `cat`、`id`、`name`、`nameS`、`en`、`icon`、`image`、`sub`、`search`。分类文件统一为 `{schemaVersion, cat, count, items}`；每条记录保留 `id`、名称、英文名、描述、图标/图片路径与分类专属字段（例如职业 `branches` / `tier` / `hp`，装备 `slot` / `cards` / `holders`，卡片 `compound` / `bonuses` / `holders`）。完整字段以 `data/wiki/meta.json` 的 `source` 与各分类 JSON 为准。
+`data/wiki/index.json` 是搜索用的轻量索引，每项至少含 `cat`、`id`、`name`、`nameS`、`en`、`icon`、`image`、`sub`、`search`。分类文件统一为 `{schemaVersion, cat, count, items}`；每条记录保留 `id`、名称、英文名、描述、图标/图片路径与分类专属字段（例如职业 `branches` / `tier` / `hp`，装备 `slot` / `wtypeName` / `effects` / `tierEffects` / `cards` / `holders`，卡片 `compound` / `effects` / `bonuses` / `cardSlots` / `holders`）。`cards[].effects` 与 `cards[].effectsS` 为 3,950 张卡片全量非空的官方效果行；装备 `effects`/`effectsS` 覆盖 58 条带静态效果的装备，`tierEffects`/`tierEffectsS` 为 756 条装备的 12 阶嵌套数组（`tierEffects[0]` 为第 1 阶），`wtypeName`/`wtypeNameS` 覆盖 445 条。`cardSlots` 属于历史字段，只在原始 JSON 中保留，图鉴与详情抽屉主界面不展示。完整字段以 `data/wiki/meta.json` 的 `source` 与各分类 JSON 为准。
 
-`data/wiki/gear-lookup.json` 供玩家详情抽屉使用，schemaVersion 2，顶层为 `{schemaVersion:2, sourceVersion, equipment, cards, skills, talents, pets, jobs}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/官方加成/职业限制/状态；`cards` 以基础卡 ID（玩家卡片实例 `%10000`）为键，含名称/描述/卡图与缩略图/怪物/合成部位/加成/状态；`skills` 以技能 key 为键，含名称/英文名；`talents` 为全部 3,013 条天赋的名称与职业/分支信息，`pets` 为 56 条宠物名称/图标，`jobs` 为 40 条职业名称。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。该文件由 `scripts/build_gear_lookup.py` 在 `update_wiki.py` 之后生成，当前为 643,208 字节；当前构建 `data/wiki/` 共 3,420 个文件（含 gear-lookup.json 与 assets）、26,624,056 字节，图鉴本体仍为 10 类、9,865 条。
+`data/wiki/gear-lookup.json` 供玩家详情抽屉使用，schemaVersion 3，顶层为 `{schemaVersion:3, sourceVersion, equipment, cards, skills, talents, pets, jobs}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/武器类型（`wtypeName`/`wtypeNameS`）/官方说明/静态官方效果（`effects`/`effectsS`）/12 阶阶级效果（`tierEffects`/`tierEffectsS`）/职业限制/状态；`cards` 同时保留原始变体卡号（如 `5004372`）与基础卡 ID（如 `4372`，玩家卡片实例 `%10000` 的回落键），含名称/描述/卡图与缩略图/怪物/合成部位/官方效果（`effects`/`effectsS`）/加成/状态；`skills` 以技能 key 为键，含名称/英文名；`talents` 为全部 3,013 条天赋的名称与职业/分支信息，`pets` 为 56 条宠物名称/图标，`jobs` 为 40 条职业名称。当前 `equipment` 90 / `cards` 258 / `skills` 60。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。该文件由 `scripts/build_gear_lookup.py` 在 `update_wiki.py` 之后生成（`update_wiki.py` 同步调用生成逻辑），当前为 861,679 字节；当前构建 `data/wiki/` 共 3,420 个文件（含 gear-lookup.json 与 assets）、28,360,535 字节，图鉴本体仍为 10 类、9,865 条。
+
+### 官方效果与装备资料抽取
+
+- `scripts/update_wiki.py` 在浏览器中用官方 `soul_linker` 模块读取卡片与装备定义：遍历全部 `m.bT` 卡片，对每个 bonus 调用 `.text(1)` 取官方效果；装备遍历 `m.br` 的静态 bonus `.text(1)`，并遍历 `m.bs(id, 1..12)` 取 12 阶效果；任何空值或异常立即失败，不写入半成品。
+- 武器类型用官方 `main.js` 的 `AH_WT` 表把韩文 wtype 解析为繁体中文名，再由官方 T2S 表生成简体。
+- 简化版写入 `effectsS`/`tierEffectsS`/`wtypeNameS`；官方没有简体文本时保留繁体回退。强化版卡号（如 `5004372`）与基础版（如 `4372`）分别保留各自官方效果；查询时原始卡号优先、基础 ID 兜底。
 
 当前数据版本：`source.version = 20261224d`（以 `meta.json` 实际值为准）。
 
@@ -52,7 +58,7 @@ python scripts/update_wiki.py --max-workers 8
 ## 页面与交互
 
 - 入口：顶栏「图鉴」→ `wiki.html`；首页展示 10 个分类卡片与「榜单在用」，搜索框对 `index.json` 建立内存索引，支持中文名、英文名、ID 与关键词，全部用文本节点渲染。
-- 路由：`#wiki/<cat>` 分类列表、`#wiki/<cat>/<id>` 详情、`#wiki/search/<query>` 搜索；无 hash 为图鉴首页，非法分类/不存在的条目显示明确空态。详情页含官方字段、关联条目、本榜持有玩家（若有）、原始官方数据折叠块。
+- 路由：`#wiki/<cat>` 分类列表、`#wiki/<cat>/<id>` 详情、`#wiki/search/<query>` 搜索；无 hash 为图鉴首页，非法分类/不存在的条目显示明确空态。详情页含官方字段、装备命名后的基础属性 chips 与 12 阶效果表、卡片官方效果、关联条目、本榜持有玩家（若有）、原始官方数据折叠块；所有官方文本通过 `textContent` 写入。
 - 主题与语言：沿用站点的简体/繁体与浅色/深色设置，改动不触发重新请求。
 - 移动端：≤720px 单列布局，无页面级横向溢出；跳转链接、键盘焦点与 `aria-live` 状态与榜单页一致。
 - 不提供任意玩家资料查询、不写站点数据、不需要登录；本页不调用中继 `/api/inspect`。
@@ -66,7 +72,7 @@ python scripts/qa_wiki_browser.py --node <node.exe 路径>
 python scripts/qa_browser.py --node <node.exe 路径>
 ```
 
-- `scripts/qa_site.py` 校验 10 类必需文件、分类计数、索引数量、资源路径与引用、i18n、文档契约与敏感串。
+- `scripts/qa_site.py` 校验 10 类必需文件、分类计数、索引数量、资源路径与引用、`effects`/`tierEffects`/`wtypeName` 数据完整性与查表 schema 3 字段契约、i18n、文档契约与敏感串。
 - `scripts/qa_wiki_browser.py` 是专用浏览器验收，覆盖首页、全部 10 类列表与详情、深链、搜索、键盘 skip link、简繁、深浅色、390×844 移动端、无 404、无 console/page error、无外部请求或无中继请求。
 - 具体数字与日志见 [README.md](../README.md) 的 QA 小节及 `docs/qa/` 下的验收记录。
 

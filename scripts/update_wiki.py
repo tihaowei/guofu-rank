@@ -114,6 +114,24 @@ def extract_official_names(soul_js: str) -> dict[str, str]:
     return cleaned
 
 
+def extract_wtype_names(main_js: str, t2s: dict[str, str]) -> dict[str, tuple[str, str | None]]:
+    """Read the client's weapon-type display names (Korean key -> zh-Hant)."""
+    match = re.search(r"const\s+AH_WT=(\[\[.*?\]\])(?:,|;)", main_js)
+    if not match:
+        return {}
+    try:
+        rows = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return {}
+    names: dict[str, tuple[str, str | None]] = {}
+    for row in rows:
+        if isinstance(row, list) and len(row) >= 2 and isinstance(row[0], str) and isinstance(row[1], str):
+            zh = row[1]
+            zh_s = convert_s(zh, t2s)
+            names[row[0]] = (zh, zh_s if zh_s != zh else None)
+    return names
+
+
 def load_bundle_tables():
     html = fetch(OFFICIAL).decode("utf-8", "replace")
     main_rel = re.search(r'<script type="module"[^>]+src="\./(build/main-[^"]+)"', html).group(1)
@@ -126,10 +144,15 @@ def load_bundle_tables():
     official_names = extract_official_names(soul_js)
 
     cache = os.environ.get("GUOFU_WIKI_RAW_CACHE", "")
+    tables = None
+    effect_texts = None
     if cache and Path(cache).is_file():
-        tables = json.loads(Path(cache).read_text(encoding="utf-8"))
-        main_js = fetch(main_url).decode("utf-8", "replace")
-    else:
+        cached = json.loads(Path(cache).read_text(encoding="utf-8"))
+        if isinstance(cached, dict) and isinstance(cached.get("__effect_texts"), dict):
+            tables = cached.get("tables")
+            effect_texts = cached["__effect_texts"]
+            main_js = fetch(main_url).decode("utf-8", "replace")
+    if tables is None or effect_texts is None:
         from playwright.sync_api import sync_playwright
 
         keys = ["c", "J", "i", "cU", "g", "L", "d", "br", "bT", "bj", "ca", "cb", "eW", "cd"]
@@ -144,12 +167,49 @@ def load_bundle_tables():
                     const m = await import(url);
                     const out = {};
                     for (const k of keys) out[k] = m[k];
-                    return JSON.stringify(out);
+                    const texts = { cards: {}, equipment: {}, equipmentTiers: {} };
+                    const textOf = (bonus) => {
+                        if (!bonus || typeof bonus.text !== 'function') return null;
+                        const value = bonus.text(1);
+                        return typeof value === 'string' ? value : null;
+                    };
+                    const errors = [];
+                    for (const [id, card] of Object.entries(m.bT || {})) {
+                        const rows = (card && Array.isArray(card.bonuses)) ? card.bonuses.map(textOf) : [];
+                        if (!Array.isArray(card && card.bonuses) || !card.bonuses.length) {
+                            errors.push('card ' + id + ': no bonuses');
+                        }
+                        rows.forEach((row, index) => { if (!row) errors.push('card ' + id + ' #' + index); });
+                        texts.cards[id] = rows;
+                    }
+                    for (const [id, eq] of Object.entries(m.br || {})) {
+                        const bonuses = (eq && Array.isArray(eq.bonuses)) ? eq.bonuses : [];
+                        const rows = bonuses.map(textOf);
+                        rows.forEach((row, index) => { if (!row) errors.push('equipment ' + id + ' bonus #' + index); });
+                        if (rows.length) texts.equipment[id] = rows;
+                        const tiers = [];
+                        let anyTier = false;
+                        for (let tier = 1; tier <= 12; tier++) {
+                            let tierRows = [];
+                            if (typeof m.bs === 'function') {
+                                const value = m.bs(id, tier);
+                                if (Array.isArray(value)) tierRows = value.map(textOf);
+                            }
+                            tierRows.forEach((row, index) => { if (!row) errors.push('equipment ' + id + ' tier ' + tier + ' #' + index); });
+                            if (tierRows.length) anyTier = true;
+                            tiers.push(tierRows);
+                        }
+                        if (anyTier) texts.equipmentTiers[id] = tiers;
+                    }
+                    if (errors.length) throw new Error('official effect text extraction failed: ' + errors.length + ' empty/invalid entries, samples: ' + errors.slice(0, 8).join('; '));
+                    return JSON.stringify({ tables: out, texts });
                 }""",
                 {"url": soul_url, "keys": keys},
             )
+            payload = json.loads(raw)
+            tables = payload["tables"]
+            effect_texts = payload["texts"]
             browser.close()
-        tables = json.loads(raw)
         main_js = fetch(main_url).decode("utf-8", "replace")
 
     t2s: dict[str, str] = {}
@@ -170,7 +230,7 @@ def load_bundle_tables():
         "soulUrl": soul_url,
         "officialNames": len(official_names),
     }
-    return tables, main_js, t2s, manifest, source, official_names
+    return tables, main_js, t2s, manifest, source, official_names, effect_texts
 
 
 def convert_s(text, t2s):
@@ -185,6 +245,15 @@ def text_pair(text, t2s):
         return None, None
     s = convert_s(text, t2s)
     return text, (s if s != text else None)
+
+
+def text_list_pair(lines, t2s):
+    """Return (official zh-Hant lines, official-mapped zh-Hans lines or None)."""
+    if not lines:
+        return [], None
+    src = list(lines)
+    converted = [convert_s(line, t2s) for line in src]
+    return src, (converted if converted != src else None)
 
 
 def flags_for(rec, flag_labels):
@@ -399,8 +468,12 @@ def download_assets(manifest, wiki_dir: Path, refresh: bool, max_workers: int = 
     return icon_map, item_map, card_map, map_map, failures
 
 
-def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map, official_names=None):
+def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map, official_names=None, effect_texts=None):
     official_names = official_names or {}
+    effect_texts = effect_texts or {"cards": {}, "equipment": {}, "equipmentTiers": {}}
+    if not t2s:
+        raise RuntimeError("official zhcn.js t2s map is empty; effect text sync stopped")
+    wtype_names = extract_wtype_names(main_js, t2s)
 
     def normalize_name_key(text):
         return re.sub(r"[\s\-_'’]+", "", str(text)).lower()
@@ -605,31 +678,54 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
 
     equipment = []
     for eid, eq in BR.items():
-        item = item_entries.get(str(eid), {})
+        eid_s = str(eid)
+        item = item_entries.get(eid_s, {})
         desc = join_desc(item.get("description"))
         desc_s = convert_s(desc, t2s) if desc else None
         raw_name = item.get("name") or f"Equipment #{eid}"
         name, name_s = localized_pair(raw_name)
-        equipment.append(
-            {
-                "id": str(eid),
-                "name": name,
-                "nameS": name_s,
-                "en": raw_name,
-                "desc": desc,
-                "descS": desc_s,
-                "icon": item_map.get(str(eid)),
-                "image": item_map.get(str(eid)),
-                "slot": eq.get("slot"),
-                "cardSlots": eq.get("cardSlots"),
-                "wtype": eq.get("wtype"),
-                "base": eq.get("base"),
-                "bonuses": eq.get("bonuses", []),
-                "jobs": eq.get("jobs", []),
-                "flags": flags_for(eq, flags_def),
-                "holders": holders.get("equipment", {}).get(str(eid), []),
-            }
+        effects, effects_s = text_list_pair(effect_texts.get("equipment", {}).get(eid_s, []), t2s)
+        tier_effects_raw = effect_texts.get("equipmentTiers", {}).get(eid_s) or []
+        tier_effects, tier_effects_s = text_list_pair(
+            [line for tier in tier_effects_raw for line in (tier or [])], t2s
         )
+        tier_count = len(tier_effects)
+        tier_effects_nested = []
+        tier_effects_s_nested: list[list[str]] = []
+        cursor = 0
+        for tier in tier_effects_raw:
+            count = len(tier or [])
+            tier_effects_nested.append(tier_effects[cursor:cursor + count])
+            tier_effects_s_nested.append((tier_effects_s or [""] * tier_count)[cursor:cursor + count] if tier_effects_s else [])
+            cursor += count
+        wt = eq.get("wtype")
+        wt_name, wt_name_s = wtype_names.get(wt, (None, None)) if wt else (None, None)
+        record = {
+            "id": eid_s,
+            "name": name,
+            "nameS": name_s,
+            "en": raw_name,
+            "desc": desc,
+            "descS": desc_s,
+            "icon": item_map.get(eid_s),
+            "image": item_map.get(eid_s),
+            "slot": eq.get("slot"),
+            "cardSlots": eq.get("cardSlots"),
+            "wtype": wt,
+            "wtypeName": wt_name,
+            "wtypeNameS": wt_name_s,
+            "base": eq.get("base"),
+            "bonuses": eq.get("bonuses", []),
+            "effects": effects,
+            "effectsS": effects_s,
+            "jobs": eq.get("jobs", []),
+            "flags": flags_for(eq, flags_def),
+            "holders": holders.get("equipment", {}).get(eid_s, []),
+        }
+        if tier_effects_nested:
+            record["tierEffects"] = tier_effects_nested
+            record["tierEffectsS"] = tier_effects_s_nested if tier_effects_s is not None else None
+        equipment.append(record)
 
     items = []
     for iid, item in item_entries.items():
@@ -673,6 +769,9 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
             derived = monster_name + "卡片"
             simplified = convert_s(derived, t2s)
             name, name_s = derived, (simplified if simplified != derived else None)
+        card_effects, card_effects_s = text_list_pair(effect_texts.get("cards", {}).get(str(cid), []), t2s)
+        if not card_effects:
+            raise RuntimeError(f"official effect text missing for card {cid}")
         cards.append(
             {
                 "id": str(cid),
@@ -685,6 +784,8 @@ def build_wiki(tables, main_js, t2s, manifest, source_meta, icon_map, item_map, 
                 "monsterName": monster_name,
                 "compound": card.get("compound"),
                 "bonuses": card.get("bonuses", []),
+                "effects": card_effects,
+                "effectsS": card_effects_s,
                 "flags": flags_for(card, flags_def),
                 "image": (card_map.get(str(cid)) or {}).get("image"),
                 "thumb": (card_map.get(str(cid)) or {}).get("thumb"),
@@ -867,13 +968,13 @@ def main() -> int:
     args = parser.parse_args()
 
     WIKI_DIR.mkdir(parents=True, exist_ok=True)
-    tables, main_js, t2s, manifest, source_meta, official_names = load_bundle_tables()
+    tables, main_js, t2s, manifest, source_meta, official_names, effect_texts = load_bundle_tables()
     icon_map, item_map, card_map, map_map, failures = download_assets(
         manifest, WIKI_DIR, args.refresh_assets, args.max_workers
     )
     records = build_wiki(
         tables, main_js, t2s, manifest, source_meta, icon_map, item_map, card_map, map_map,
-        official_names=official_names,
+        official_names=official_names, effect_texts=effect_texts,
     )
     print(f"official name table: {len(official_names)} entries", flush=True)
     for cat, rows in records.items():

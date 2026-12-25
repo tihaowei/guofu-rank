@@ -3,6 +3,8 @@ import {
   THEMES,
   normalizeLang,
   normalizeTheme,
+  hasKey,
+  jobLabel,
   t,
 } from './i18n.js';
 
@@ -33,7 +35,7 @@ const FIELD_SPECS = {
   jobs: ['base', 'tier', 'rank', 'hp', 'speed', 'armor', 'scaling'],
   skills: ['kind', 'maxLevel', 'type', 'tags', 'weapons', 'needsShield'],
   talents: ['jobId', 'branchName', 'row', 'col', 'maxRank', 'req', 'req2', 'mod', 'gearStat', 'weapons', 'needsShield'],
-  equipment: ['slot', 'cardSlots', 'wtype', 'base', 'jobs'],
+  equipment: ['slot', 'wtypeName', 'base', 'jobs'],
   items: ['slots'],
   cards: ['monsterName', 'compound'],
   monsters: ['level', 'hp', 'speed', 'damage', 'exp', 'radius'],
@@ -195,13 +197,76 @@ function bonusList(items) {
   return h('ul', { class: 'bonus-list' }, rows);
 }
 
+function cleanLines(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((line) => line !== null && line !== undefined && line !== '')
+    .map((line) => (typeof line === 'string' ? line : formatValue(line)))
+    .filter((line) => String(line).trim() !== '');
+}
+
+function localizedLines(rec, base) {
+  if (!rec) return [];
+  const trad = cleanLines(rec[base]);
+  const simp = cleanLines(rec[base + 'S']);
+  return state.lang === 'zh-Hant' ? (trad.length ? trad : simp) : (simp.length ? simp : trad);
+}
+
+function tierEffectLines(rec, index) {
+  const trad = Array.isArray(rec.tierEffects) ? cleanLines(rec.tierEffects[index]) : [];
+  const simp = Array.isArray(rec.tierEffectsS) ? cleanLines(rec.tierEffectsS[index]) : [];
+  return state.lang === 'zh-Hant' ? (trad.length ? trad : simp) : (simp.length ? simp : trad);
+}
+
+function effectList(lines) {
+  if (!Array.isArray(lines) || !lines.length) {
+    return h('span', { class: 'empty-note' }, t(state.lang, 'field.none'));
+  }
+  return h('ul', { class: 'effect-list' }, lines.map((line) => h('li', null, line)));
+}
+
+function tierEffectsList(rec) {
+  const trad = Array.isArray(rec.tierEffects) ? rec.tierEffects : [];
+  const simp = Array.isArray(rec.tierEffectsS) ? rec.tierEffectsS : [];
+  const count = Math.max(trad.length, simp.length);
+  if (!count) return null;
+  const rows = [];
+  for (let index = 0; index < count; index += 1) {
+    rows.push(h('div', { class: 'tier-row' },
+      h('span', { class: 'tier-label' }, t(state.lang, 'wiki.tierN', { tier: index + 1 })),
+      effectList(tierEffectLines(rec, index))));
+  }
+  return h('div', { class: 'tier-table' }, rows);
+}
+
+function compoundLabel(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  const key = `compound.${String(value)}`;
+  return hasKey(state.lang, key) ? t(state.lang, key) : String(value);
+}
+
 function fieldRow(rec, key, labelKey = null) {
+  if (key === 'jobs' && (!Array.isArray(rec.jobs) || rec.jobs.length === 0)) return null;
   const raw = rec[key];
   if (raw === null || raw === undefined || raw === '') return null;
   const label = t(state.lang, labelKey || FIELD_LABEL_KEYS[key] || `wiki.f.${key}`);
   let valueEl;
-  if (key === 'bonuses') {
+  if (key === 'base' && raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const stats = ['atk', 'matk', 'def']
+      .filter((stat) => raw[stat] !== null && raw[stat] !== undefined)
+      .map((stat) => {
+        const labelKey = `stat.${stat}`;
+        const label = hasKey(state.lang, labelKey) ? t(state.lang, labelKey) : stat.toUpperCase();
+        return h('span', { class: 'chip' }, `${label} ${formatValue(raw[stat])}`);
+      });
+    valueEl = stats.length ? h('div', { class: 'value-list' }, stats) : null;
+  } else if (key === 'bonuses') {
     valueEl = bonusList(raw);
+  } else if (key === 'jobs' && Array.isArray(raw)) {
+    valueEl = h('div', { class: 'value-list' },
+      raw.map((job) => h('span', { class: 'chip' }, jobLabel(state.lang, job))));
+  } else if (key === 'compound') {
+    valueEl = document.createTextNode(compoundLabel(raw));
   } else {
     valueEl = valueNode(raw);
   }
@@ -300,11 +365,6 @@ function extrasPanel(cat, rec) {
               h('strong', null, state.lang === 'zh-Hant' ? branch.name || branch.nameS : branch.nameS || branch.name)),
             branch.desc ? h('p', { class: 'empty-note', style: 'margin-top:4px' }, state.lang === 'zh-Hant' ? branch.desc || branch.descS : branch.descS || branch.desc) : null))))));
   }
-  if ((cat === 'equipment' || cat === 'cards') && Array.isArray(rec.bonuses) && rec.bonuses.length) {
-    blocks.push(h('div', { class: 'relation-group' },
-      h('h3', null, t(state.lang, 'wiki.f.bonuses')),
-      bonusList(rec.bonuses)));
-  }
   if (cat === 'pets' && rec.bonusesRaw) {
     blocks.push(h('div', { class: 'relation-group' },
       h('h3', null, t(state.lang, 'wiki.f.bonusesRaw')),
@@ -345,8 +405,34 @@ function detailBody(cat, rec) {
 
   const fieldRows = [];
   for (const key of FIELD_SPECS[cat] || []) {
-    const row = fieldRow(rec, key);
+    let row = null;
+    if (cat === 'equipment' && key === 'wtypeName') {
+      const wt = loc(rec, 'wtypeName') || rec.wtype || '';
+      if (wt) {
+        row = h('div', { class: 'field-row' },
+          h('dt', null, t(state.lang, 'wiki.f.wtypeName')),
+          h('dd', null, wt));
+      }
+    } else {
+      row = fieldRow(rec, key);
+    }
     if (row) fieldRows.push(row);
+  }
+  if (cat === 'equipment' || cat === 'cards') {
+    const effects = localizedLines(rec, 'effects');
+    if (effects.length) {
+      fieldRows.push(h('div', { class: 'field-row' },
+        h('dt', null, t(state.lang, 'wiki.f.effects')),
+        h('dd', null, effectList(effects))));
+    }
+  }
+  if (cat === 'equipment') {
+    const tiers = tierEffectsList(rec);
+    if (tiers) {
+      fieldRows.push(h('div', { class: 'field-row' },
+        h('dt', null, t(state.lang, 'wiki.f.tierEffects')),
+        h('dd', null, tiers)));
+    }
   }
   if (cat === 'items' && rec.equipmentId) {
     fieldRows.push(h('div', { class: 'field-row' },
@@ -368,6 +454,7 @@ function detailBody(cat, rec) {
 
   const left = h('div', { class: 'detail-main-col' },
     fieldPanel('wiki.details', fieldRows),
+    cat === 'equipment' ? h('p', { class: 'formula-note' }, t(state.lang, 'wiki.equipCalcNote')) : null,
     extrasPanel(cat, rec));
 
   const relations = relationGroups(cat, rec);

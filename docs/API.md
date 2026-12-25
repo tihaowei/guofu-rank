@@ -132,10 +132,12 @@ Origin: https://<pages-origin>
 - `meta.json`：数据版本、来源、分类名与各类条数；
 - `index.json`：全量搜索索引 `{schemaVersion, count, items}`；
 - `jobs.json`、`skills.json`、`talents.json`、`equipment.json`、`items.json`、`cards.json`、`monsters.json`、`stages.json`、`maps.json`、`pets.json`：统一 `{schemaVersion, cat, count, items}`；
-- `gear-lookup.json`：玩家详情抽屉使用的精简查表 schemaVersion 2，结构 `{schemaVersion, sourceVersion, equipment, cards, skills, talents, pets, jobs}`（装备按 itemId、卡片按基础卡 ID、技能按 key；天赋 3,013 条名称与职业/分支信息、宠物 56 条名称/图标、职业 40 条名称；名称含简体/繁体 `nameS`/`name`，优先采用官方客户端内置的繁体中文名称表，简体由官方转换表生成；当前 643,208 字节）；
+- `gear-lookup.json`：玩家详情抽屉使用的精简查表 schemaVersion 3，结构 `{schemaVersion, sourceVersion, equipment, cards, skills, talents, pets, jobs}`（装备 90 条按 itemId，卡片 258 条同时保留原始变体卡号与基础卡 ID，技能 60 条按 key；天赋 3,013 条名称与职业/分支信息、宠物 56 条名称/图标、职业 40 条名称；名称含简体/繁体 `nameS`/`name` 与官方效果 `effects/effectsS`、装备 `tierEffects/tierEffectsS`（12 阶嵌套数组）、`wtypeName/wtypeNameS`；名称优先采用官方客户端内置的繁体中文名称表，简体由官方转换表生成；当前 861,679 字节）；
 - `assets/`：公开图标、道具与卡面图片的静态副本。
 
-浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的条目保留官方英文原文并标注，不做机器翻译或补造。`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。
+浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的条目保留官方英文原文并标注，不做机器翻译或补造。卡片/装备官方效果来自官方 `soul_linker` 内嵌定义，`qa_site.py` 校验 `cards[].effects` 3,950 条全量非空、装备静态效果 58 条、12 阶 `tierEffects` 756 条与 `wtypeName` 445 条；`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。
+
+玩家详情中的装备基础属性不是在响应中直接存在的字段，而是前端按官方客户端公式派生、并在界面标注“官方计算基础属性”的展示值：防具/饰品先取部位基础防御（铠甲 4、盾牌 3、头饰上/披风/鞋子各 2）乘阶级，武器按武器类型系数（0–1，如短剑 0、剑 0.35、弓 0.55、双手斧 1）与品质（1 / 1.05 / 1.1 / 1.15 / 1.2）计算，再乘精炼（阶 1–4 +0.04、5–7 +0.06、8–10 +0.12 的逐级累加）、星级与掉落升阶倍率；攻击取整，防御保留一位小数。词缀按官方格式模板输出（核心属性 `+10 STR`、急速 `急速 +10`、范围 `範圍 +10%（技能效果、光環）`、箭雨 `怪物互擊 傷害 +17%` 等）。卡片先按原始卡号查官方变体（如 `5004372`），未命中再按 `%10000` 基础卡号（如 `4372`）；`cardSlots` 仅保留在原始装备 JSON，不在详情主界面展示。
 
 ### 成功响应
 

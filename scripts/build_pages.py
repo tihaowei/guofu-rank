@@ -135,6 +135,75 @@ def validate_profile_snapshot(raw: bytes) -> dict:
     return data
 
 
+def validate_text_list(value: object, label: str, *, allow_empty: bool = False) -> list[str]:
+    if not isinstance(value, list):
+        fail(f"{label} must be a list of strings")
+    if not allow_empty and not value:
+        fail(f"{label} must not be empty")
+    if any(not isinstance(line, str) or not line.strip() for line in value):
+        fail(f"{label} must contain non-empty strings")
+    return value
+
+
+def validate_tier_rows(value: object, label: str) -> list[list[str]]:
+    if not isinstance(value, list) or len(value) != 12:
+        fail(f"{label} must contain exactly 12 tiers")
+    for index, row in enumerate(value, start=1):
+        validate_text_list(row, f"{label}[{index}]")
+    return value
+
+
+def validate_optional_paired_text(
+    record: dict, base_key: str, label: str, *, allow_empty: bool = True
+) -> None:
+    if base_key not in record:
+        return
+    primary = record.get(base_key)
+    secondary = record.get(base_key + "S")
+    if primary is not None:
+        lines = validate_text_list(primary, f"{label}.{base_key}", allow_empty=allow_empty)
+        if secondary is not None:
+            localized = validate_text_list(
+                secondary, f"{label}.{base_key}S", allow_empty=allow_empty
+            )
+            if len(localized) != len(lines):
+                fail(f"{label}.{base_key}S length does not match {base_key}")
+    elif secondary is not None:
+        fail(f"{label}.{base_key}S is present without {base_key}")
+
+
+def validate_optional_tier_effects(record: dict, label: str) -> None:
+    primary = record.get("tierEffects")
+    secondary = record.get("tierEffectsS")
+    if primary is not None:
+        rows = validate_tier_rows(primary, f"{label}.tierEffects")
+        if secondary is not None:
+            localized = validate_tier_rows(secondary, f"{label}.tierEffectsS")
+            if len(localized) != len(rows):
+                fail(f"{label}.tierEffectsS length does not match tierEffects")
+            for index, (trad_row, simp_row) in enumerate(zip(rows, localized), start=1):
+                if len(trad_row) != len(simp_row):
+                    fail(f"{label}.tierEffectsS[{index}] length does not match tierEffects")
+    elif secondary is not None:
+        fail(f"{label}.tierEffectsS is present without tierEffects")
+
+
+def validate_optional_wtype_names(record: dict, label: str) -> None:
+    wtype = record.get("wtype")
+    trad = record.get("wtypeName")
+    simp = record.get("wtypeNameS")
+    if wtype is not None:
+        if not isinstance(trad, str) or not trad.strip():
+            fail(f"{label}.wtypeName must be a non-empty string when wtype is present")
+    elif trad is not None:
+        fail(f"{label}.wtypeName is present without wtype")
+    for key, value in (("wtypeName", trad), ("wtypeNameS", simp)):
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            fail(f"{label}.{key} must be a non-empty string or null")
+    if simp is not None and trad is None:
+        fail(f"{label}.wtypeNameS is present without wtypeName")
+
+
 def load_wiki_files() -> tuple[dict[str, bytes], dict]:
     if not WIKI_DIR.is_dir():
         fail(f"missing wiki data directory: {WIKI_DIR}")
@@ -165,6 +234,7 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
             wiki_files[rel] = path.read_bytes()
 
     total = 0
+    category_items: dict[str, list[dict]] = {}
     for cat in WIKI_CATEGORIES:
         rel = f"{cat}.json"
         if rel not in wiki_files:
@@ -180,9 +250,26 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
             fail(f"data/wiki/{rel} count does not match its items length")
         if meta.get("counts", {}).get(cat) != len(items):
             fail(f"data/wiki/meta.json count for {cat} does not match {rel}")
+        seen_ids: set[str] = set()
         for entry in items:
             if not isinstance(entry, dict) or not entry.get("id") or not entry.get("name"):
                 fail(f"data/wiki/{rel} has an entry without id/name")
+            record_id = str(entry["id"])
+            if record_id in seen_ids:
+                fail(f"data/wiki/{rel} has a duplicate id: {record_id}")
+            seen_ids.add(record_id)
+            if cat == "cards":
+                validate_text_list(entry.get("effects"), f"data/wiki/cards.json#{record_id}.effects")
+                validate_optional_paired_text(
+                    entry, "effects", f"data/wiki/cards.json#{record_id}", allow_empty=False
+                )
+            elif cat == "equipment":
+                validate_optional_paired_text(
+                    entry, "effects", f"data/wiki/equipment.json#{record_id}", allow_empty=True
+                )
+                validate_optional_tier_effects(entry, f"data/wiki/equipment.json#{record_id}")
+                validate_optional_wtype_names(entry, f"data/wiki/equipment.json#{record_id}")
+        category_items[cat] = items
         total += len(items)
 
     if len(index_items) != total:
@@ -214,20 +301,34 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
         lookup = json.loads(wiki_files[lookup_rel].decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         fail(f"data/wiki/{lookup_rel} is not valid UTF-8 JSON: {exc}")
-    if not isinstance(lookup, dict) or lookup.get("schemaVersion") != 2:
-        fail("data/wiki/gear-lookup.json must have schemaVersion 2")
+    if not isinstance(lookup, dict) or lookup.get("schemaVersion") != 3:
+        fail("data/wiki/gear-lookup.json must have schemaVersion 3")
     if lookup.get("sourceVersion") != meta.get("source", {}).get("version"):
         fail("data/wiki/gear-lookup.json sourceVersion does not match meta.json")
+    known_ids = {
+        cat: {str(entry["id"]) for entry in category_items.get(cat, [])}
+        for cat in ("equipment", "cards", "skills", "talents", "pets", "jobs")
+    }
     lookup_sections = {}
     for key in ("equipment", "cards", "skills"):
         section = lookup.get(key)
         if not isinstance(section, dict):
             fail(f"data/wiki/gear-lookup.json section {key} must be an object")
         for record_id, record in section.items():
+            label = f"data/wiki/gear-lookup.json {key}#{record_id}"
             if not isinstance(record, dict) or not str(record.get("id", record_id)) == str(record_id):
                 fail(f"data/wiki/gear-lookup.json has an invalid {key} record: {record_id}")
             if not isinstance(record.get("name"), str) and not isinstance(record.get("en"), str):
                 fail(f"data/wiki/gear-lookup.json {key} record has no name/en: {record_id}")
+            if str(record_id) not in known_ids[key]:
+                fail(f"data/wiki/gear-lookup.json {key} record is not in data/wiki/{key}.json: {record_id}")
+            if key == "cards":
+                validate_text_list(record.get("effects"), f"{label}.effects")
+                validate_optional_paired_text(record, "effects", label, allow_empty=False)
+            elif key == "equipment":
+                validate_optional_paired_text(record, "effects", label, allow_empty=True)
+                validate_optional_tier_effects(record, label)
+                validate_optional_wtype_names(record, label)
         lookup_sections[key] = len(section)
     for key in ("talents", "pets", "jobs"):
         section = lookup.get(key)
@@ -238,6 +339,26 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
                 fail(f"data/wiki/gear-lookup.json has an invalid {key} record: {record_id}")
             if not isinstance(record.get("name"), str) and not isinstance(record.get("en"), str):
                 fail(f"data/wiki/gear-lookup.json {key} record has no name/en: {record_id}")
+            if str(record_id) not in known_ids[key]:
+                fail(f"data/wiki/gear-lookup.json {key} record is not in data/wiki/{key}.json: {record_id}")
+    official_summary = {
+        "cardsWithEffects": sum(
+            1 for item in category_items["cards"] if isinstance(item.get("effects"), list) and item["effects"]
+        ),
+        "equipmentWithEffects": sum(
+            1
+            for item in category_items["equipment"]
+            if isinstance(item.get("effects"), list) and item["effects"]
+        ),
+        "equipmentWithTierEffects": sum(
+            1
+            for item in category_items["equipment"]
+            if isinstance(item.get("tierEffects"), list) and item["tierEffects"]
+        ),
+        "equipmentWithWtypeName": sum(
+            1 for item in category_items["equipment"] if isinstance(item.get("wtypeName"), str) and item["wtypeName"]
+        ),
+    }
     snapshot = json.loads(DATA_FILE.read_text(encoding="utf-8"))
     for player in snapshot.get("players", {}).values():
         look = player.get("look") if isinstance(player.get("look"), dict) else {}
@@ -264,11 +385,17 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
                 if card is None or isinstance(card, bool):
                     continue
                 try:
-                    base = int(str(card)) % 10000
+                    raw = int(str(card))
                 except (TypeError, ValueError):
                     fail(f"data/wiki/gear-lookup.json cannot parse card instance {card!r}")
-                if base and str(base) not in lookup["cards"]:
-                    fail(f"data/wiki/gear-lookup.json misses card {base} used by the snapshot")
+                if raw <= 0:
+                    fail(f"data/wiki/gear-lookup.json has a non-positive card instance {card!r}")
+                base = raw % 10000
+                if str(raw) not in lookup["cards"] and (not base or str(base) not in lookup["cards"]):
+                    fail(
+                        f"data/wiki/gear-lookup.json misses card {raw} "
+                        f"(base {base}) used by the snapshot"
+                    )
             for affix in entry.get("affixes") or []:
                 if isinstance(affix, dict) and affix.get("skill"):
                     skill = str(affix["skill"])
@@ -285,6 +412,7 @@ def load_wiki_files() -> tuple[dict[str, bytes], dict]:
         "counts": {cat: meta["counts"][cat] for cat in WIKI_CATEGORIES},
         "indexCount": len(index_items),
         "gearLookup": lookup_sections,
+        "official": official_summary,
         "files": len(wiki_files),
         "bytes": sum(len(data) for data in wiki_files.values()),
         "sha256": wiki_hash.hexdigest(),

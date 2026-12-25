@@ -1,0 +1,443 @@
+"""Live acceptance QA for official card/equipment effects (guofu-rank).
+
+Runs against the public GitHub Pages deployment, verifies the production build
+manifest and schema-3 gear lookup, then drives desktop + mobile Chromium through
+the real player drawer and wiki pages. Screenshots are written next to the QA
+logs so the acceptance record can cite durable evidence.
+
+Usage:
+  python scripts/qa_live_effects.py
+  python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_BASE = "https://tihaowei.github.io/guofu-rank"
+DEFAULT_RELAY = "https://guofu-rank-relay.pages.dev"
+
+checks = 0
+fails: list[str] = []
+console_errors: list[str] = []
+page_errors: list[str] = []
+bad_responses: list[str] = []
+failed_requests: list[str] = []
+aborted_requests: list[str] = []
+seen_hosts: set[str] = set()
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    global checks
+    checks += 1
+    if ok:
+        print(f"[ok] {name}")
+        return
+    msg = f"{name}: {detail}" if detail else name
+    fails.append(msg)
+    print(f"[fail] {msg}")
+
+
+def norm(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def http_json(url: str):
+    req = urllib.request.Request(
+        url + ("&" if "?" in url else "?") + f"ts={int(time.time() * 1000)}",
+        headers={"Cache-Control": "no-cache", "User-Agent": "guofu-rank-live-qa"},
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def attach(page):
+    page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+    page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+
+    def on_response(resp):
+        try:
+            host = re.sub(r"^https?://", "", resp.url).split("/")[0]
+            if host:
+                seen_hosts.add(host)
+        except Exception:
+            pass
+        if resp.status >= 400:
+            bad_responses.append(f"{resp.status} {resp.url}")
+
+    def on_failed(req):
+        failure = req.failure or ""
+        if "ERR_ABORTED" in failure:
+            aborted_requests.append(f"{req.url} ({failure})")
+        else:
+            failed_requests.append(f"{req.url} ({failure})")
+
+    page.on("response", on_response)
+    page.on("requestfailed", on_failed)
+
+
+async def wait_fresh(page) -> None:
+    await page.wait_for_function(
+        "() => document.querySelector('#statusDot')?.classList.contains('is-fresh')"
+        " && !document.querySelector('#refreshBtn')?.disabled",
+        timeout=45000,
+    )
+
+
+async def open_player_gear(page, player: str) -> None:
+    target = page.locator("#rankBody button.player-open", has_text=player).first
+    await target.scroll_into_view_if_needed()
+    await target.click()
+    await page.wait_for_function(
+        "() => { const l=document.querySelector('#drawerLayer'); const b=document.querySelector('#drawerRefresh');"
+        " return l && !l.hidden && b && !b.disabled && !document.querySelector('#drawerBody .drawer-spinner'); }",
+        timeout=30000,
+    )
+    await page.click("#drawer-tab-gear")
+    await page.wait_for_selector("#drawerBody .detail-card, #drawer-page-gear .gear-state", timeout=30000)
+
+
+async def wait_gear_name(page, name: str) -> None:
+    await page.wait_for_function(
+        "(name) => document.querySelector('#gearDetail .detail-name')?.textContent === name",
+        arg=name,
+        timeout=20000,
+    )
+    await page.wait_for_timeout(350)
+
+
+async def wait_wiki_title(page, title: str, exact: bool = True) -> None:
+    if exact:
+        await page.wait_for_function(
+            "(title) => document.querySelector('.detail-title')?.textContent === title",
+            arg=title,
+            timeout=25000,
+        )
+    else:
+        await page.wait_for_function(
+            "(title) => (document.querySelector('.detail-title')?.textContent || '').includes(title)",
+            arg=title,
+            timeout=25000,
+        )
+    await page.wait_for_timeout(450)
+
+
+async def no_overflow(page, selector: str) -> bool:
+    return await page.evaluate(
+        """(selector) => {
+            const el = document.querySelector(selector);
+            const root = document.documentElement;
+            return !!el && el.scrollWidth <= el.clientWidth + 1 && root.scrollWidth <= root.clientWidth + 1;
+        }""",
+        selector,
+    )
+
+
+async def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default=DEFAULT_BASE)
+    parser.add_argument("--relay", default=DEFAULT_RELAY)
+    parser.add_argument("--out-dir", default=str(ROOT / "docs" / "qa"))
+    args = parser.parse_args()
+    base = args.base.rstrip("/")
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # ---- static production contract -------------------------------------------------
+    build_manifest = http_json(base + "/build.json")
+    local_manifest = json.loads((ROOT / "dist" / "build.json").read_text(encoding="utf-8"))
+    check("static.build.version", bool(build_manifest.get("version")), str(build_manifest)[:200])
+    check(
+        "static.build.version_matches_local",
+        build_manifest.get("version") == local_manifest.get("version"),
+        f"live={build_manifest.get('version')} local={local_manifest.get('version')}",
+    )
+    check(
+        "static.build.relay_base",
+        build_manifest.get("relayBase") == args.relay,
+        f"got={build_manifest.get('relayBase')}",
+    )
+    lookup = http_json(base + "/data/wiki/gear-lookup.json")
+    sections = lookup.get("sections") if isinstance(lookup.get("sections"), dict) else lookup
+    check("static.lookup.schema3", lookup.get("schemaVersion") == 3, str(lookup.get("schemaVersion")))
+    counts = {k: len(lookup.get(k) or {}) for k in ("equipment", "cards", "skills", "talents", "pets", "jobs")}
+    check(
+        "static.lookup.section_counts",
+        counts == {"equipment": 90, "cards": 258, "skills": 60, "talents": 3013, "pets": 56, "jobs": 40},
+        json.dumps(counts),
+    )
+    card_raw = (lookup.get("cards") or {}).get("5004372") or {}
+    card_effects = card_raw.get("effects") or []
+    card_effects_s = card_raw.get("effectsS") or []
+    check("static.lookup.card5004372.effects", len(card_effects) == 4 and any("+175%" in x for x in card_effects), str(card_effects)[:200])
+    check("static.lookup.card5004372.effectsS", len(card_effects_s) == 4 and any("水漫金山" in x for x in card_effects_s), str(card_effects_s)[:200])
+    equip_5022 = (lookup.get("equipment") or {}).get("5022") or {}
+    tiers = equip_5022.get("tierEffects") or []
+    check(
+        "static.lookup.equip5022.12tiers",
+        len(tiers) == 12 and "★ +10 STR" in (tiers[9] if len(tiers) > 9 else []),
+        f"tiers={len(tiers)} t10={tiers[9] if len(tiers) > 9 else None}",
+    )
+    equip_13002 = (lookup.get("equipment") or {}).get("13002") or {}
+    check(
+        "static.lookup.equip13002.wtype",
+        equip_13002.get("wtypeNameS") == "短剑" and equip_13002.get("wtypeName") == "短劍",
+        f"{equip_13002.get('wtypeName')} / {equip_13002.get('wtypeNameS')}",
+    )
+
+    async with async_playwright() as p:
+        browser = await p.chromium.launch()
+
+        # ---- desktop: player drawer ------------------------------------------------
+        ctx = await browser.new_context(
+            viewport={"width": 1440, "height": 1050}, device_scale_factor=1.25, locale="zh-CN"
+        )
+        page = await ctx.new_page()
+        attach(page)
+        await page.goto(base + "/", wait_until="domcontentloaded")
+        await wait_fresh(page)
+        check("desktop.home.fresh", True)
+        check("desktop.home.rows", await page.locator("#rankBody tr").count() >= 20)
+        check("desktop.home.player", await page.locator("#rankBody button.player-open", has_text="0o弑o0").count() >= 1)
+        await open_player_gear(page, "0o弑o0")
+        check("desktop.drawer.tabs", await page.locator("#drawerTabs [role='tab']").count() == 6)
+        head = page.locator("#drawerBody .gear-slot[data-gear-slot='head_top']")
+        await page.wait_for_selector("#drawerBody .gear-slot[data-gear-slot='head_top']", timeout=20000)
+        check("desktop.gear.head_slot", await head.count() == 1)
+        await head.first.click()
+        await wait_gear_name(page, "太阳神头盔")
+        gear_text = norm(await page.locator("#gearDetail").inner_text())
+        check("desktop.gear.5022.name", "太阳神头盔" in gear_text and "#5022" in gear_text)
+        labels = [norm(x) for x in await page.locator("#gearDetail .base-label").all_inner_texts()]
+        values = [norm(x) for x in await page.locator("#gearDetail .base-value").all_inner_texts()]
+        check("desktop.gear.5022.base_labels", labels == ["物理攻击", "魔法攻击", "物理防御"], str(labels))
+        check("desktop.gear.5022.base_values_def37_8", values == ["0", "0", "37.8"], str(values))
+        check("desktop.gear.5022.base_hint", "按实例的精炼、品质、星级、阶级换算" in gear_text)
+        check(
+            "desktop.gear.5022.sections",
+            all(x in gear_text for x in ("官方计算基础属性", "官方效果", "第 10 阶 ★ 效果", "词缀", "卡片")),
+            gear_text[:240],
+        )
+        check("desktop.gear.5022.tier_star", "★ +10 STR" in gear_text)
+        affixes = [norm(x) for x in await page.locator("#gearDetail .affix-text").all_inner_texts()]
+        check(
+            "desktop.gear.5022.affix_official_format",
+            affixes == ["+10 STR", "+10 AGI", "急速 +10", "+4 护甲", "怪物互击 伤害 +17%"],
+            str(affixes),
+        )
+        card_rows = page.locator("#gearDetail .card-link")
+        card_count = await card_rows.count()
+        check("desktop.gear.5022.card_count", card_count == 2, str(card_count))
+        if card_count:
+            first_card = norm(await card_rows.first.inner_text())
+            check("desktop.gear.5022.card_name", "白素贞卡片" in first_card, first_card[:160])
+            check("desktop.gear.5022.card_id_compound", "#5004372 · 头饰" in first_card, first_card[:160])
+            check(
+                "desktop.gear.5022.card_effects",
+                all(x in first_card for x in ("+175% 肉类回复量", "+7 HP/秒", "最大 HP +21%", "水漫金山")),
+                first_card[:260],
+            )
+            href = await card_rows.first.get_attribute("href") or ""
+            check("desktop.gear.5022.card_link_raw", href.endswith("wiki.html#wiki/cards/5004372"), href)
+        check("desktop.gear.5022.flags", "第3章" in gear_text and "原始装备数据" in gear_text)
+        check(
+            "desktop.gear.5022.no_legacy_fields",
+            all(x not in gear_text for x in ("cardSlots", "bonusList", "[object Object]")),
+        )
+        check("desktop.gear.no_overflow", await no_overflow(page, "#drawerBody"))
+        await page.screenshot(path=str(out_dir / "live-effects-board-desktop.png"))
+
+        weapon = page.locator("#drawerBody .gear-slot[data-gear-slot='weapon']")
+        check("desktop.gear.weapon_slot", await weapon.count() == 1)
+        await weapon.first.click()
+        await wait_gear_name(page, "卡卡普剑")
+        weapon_text = norm(await page.locator("#gearDetail").inner_text())
+        weapon_values = [norm(x) for x in await page.locator("#gearDetail .base-value").all_inner_texts()]
+        check("desktop.gear.13002.base_atk134", weapon_values == ["134", "0", "0"], str(weapon_values))
+        check("desktop.gear.13002.wtype", "武器类型" in weapon_text and "短剑" in weapon_text, weapon_text[:240])
+        check("desktop.gear.13002.description", "Ginnungagap" in weapon_text and "Official" not in weapon_text)
+        jobs_section = page.locator("#gearDetail .detail-section").filter(has_text="职业限制")
+        job_chips = [norm(x) for x in await jobs_section.locator(".chip").all_inner_texts()]
+        check(
+            "desktop.gear.13002.jobs",
+            job_chips == ["弓箭手", "魔法师", "商人", "忍者", "剑士", "盗贼"],
+            str(job_chips),
+        )
+        tier_lines = [norm(x) for x in await page.locator("#gearDetail .tier-effect-list .effect-line").all_inner_texts()]
+        check(
+            "desktop.gear.13002.tier10_two_lines",
+            tier_lines == ["★ 中毒、燃烧与出血伤害 +30%", "★ 命中时晕眩机率 +10%"],
+            str(tier_lines),
+        )
+        check("desktop.gear.13002.no_overflow", await no_overflow(page, "#drawerBody"))
+
+        await page.click("#drawerClose")
+        await page.wait_for_selector("#drawerLayer", state="hidden", timeout=10000)
+        await page.click("#langHant")
+        await page.wait_for_function("() => document.documentElement.lang === 'zh-Hant'", timeout=10000)
+        await page.select_option("#themeSelect", "dark")
+        await page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'", timeout=10000)
+        await open_player_gear(page, "0o弑o0")
+        await page.wait_for_selector("#drawerBody .gear-slot[data-gear-slot='weapon']", timeout=20000)
+        await page.locator("#drawerBody .gear-slot[data-gear-slot='weapon']").click()
+        await wait_gear_name(page, "卡卡普劍")
+        await page.wait_for_timeout(450)
+        hant_text = norm(await page.locator("#gearDetail").inner_text())
+        check(
+            "desktop.gear.hant_dark",
+            all(x in hant_text for x in ("卡卡普劍", "武器類型", "短劍", "職業限制", "官方計算基礎屬性")),
+            hant_text[:260],
+        )
+        check(
+            "desktop.gear.hant_dark.tier",
+            "★ 中毒、燃燒與出血傷害 +30%" in hant_text and "★ 命中時暈眩機率 +10%" in hant_text,
+            hant_text[:400],
+        )
+        await page.screenshot(path=str(out_dir / "live-effects-board-hant-dark.png"))
+        await ctx.close()
+
+        # ---- desktop: wiki ---------------------------------------------------------
+        ctx2 = await browser.new_context(
+            viewport={"width": 1440, "height": 1050}, device_scale_factor=1.25, locale="zh-CN"
+        )
+        wiki = await ctx2.new_page()
+        attach(wiki)
+        await wiki.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "太阳神头盔")
+        wiki_5022 = norm(await wiki.locator(".wiki-detail").inner_text())
+        fields_5022 = norm(" ".join(await wiki.locator(".field-row").all_inner_texts()))
+        tier_rows = wiki.locator(".tier-row")
+        check("wiki.equipment.5022.tier_rows_12", await tier_rows.count() == 12, str(await tier_rows.count()))
+        check(
+            "wiki.equipment.5022.tier10",
+            "★ +10 STR" in norm(await tier_rows.nth(9).inner_text()),
+            norm(await tier_rows.nth(9).inner_text()),
+        )
+        check(
+            "wiki.equipment.5022.named_base",
+            all(x in fields_5022 for x in ("物理攻击 0", "魔法攻击 0", "物理防御 4")),
+            fields_5022[:240],
+        )
+        check("wiki.equipment.5022.no_description", "官方未提供说明" in wiki_5022)
+        check("wiki.equipment.5022.no_legacy_fields", "bonusList" not in fields_5022 and "cardSlots" not in fields_5022)
+        check("wiki.equipment.5022.no_overflow", await no_overflow(wiki, ".wiki-detail"))
+        await wiki.screenshot(path=str(out_dir / "live-effects-wiki-equipment-5022.png"))
+
+        await wiki.goto(base + "/wiki.html#wiki/equipment/13002", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "卡卡普剑")
+        wiki_13002 = norm(await wiki.locator(".wiki-detail").inner_text())
+        check(
+            "wiki.equipment.13002.metadata",
+            all(x in wiki_13002 for x in ("Chapter 2 equipment", "武器类型", "短剑", "可用职业", "弓箭手", "盗贼")),
+            wiki_13002[:420],
+        )
+        check(
+            "wiki.equipment.13002.tier10_two_lines",
+            "★ 中毒、燃烧与出血伤害 +30%" in wiki_13002 and "★ 命中时晕眩机率 +10%" in wiki_13002,
+            wiki_13002[:500],
+        )
+        await wiki.screenshot(path=str(out_dir / "live-effects-wiki-equipment-13002.png"))
+
+        await wiki.goto(base + "/wiki.html#wiki/equipment/1107", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "厚刃剑")
+        wiki_1107 = norm(await wiki.locator(".wiki-detail").inner_text())
+        check("wiki.equipment.1107.static_effect", "官方效果" in wiki_1107 and "+8% 伤害" in wiki_1107, wiki_1107[:300])
+
+        await wiki.goto(base + "/wiki.html#wiki/cards/5004372", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "白素贞卡片")
+        card_fields = norm(" ".join(await wiki.locator(".field-row").all_inner_texts()))
+        wiki_card = norm(await wiki.locator(".wiki-detail").inner_text())
+        check("wiki.card.5004372.monster", "白素貞" in card_fields, card_fields[:160])
+        check("wiki.card.5004372.compound_cn", "镶嵌部位" in card_fields and "头饰" in card_fields, card_fields[:220])
+        check(
+            "wiki.card.5004372.effects",
+            all(x in card_fields for x in ("官方效果", "+175% 肉类回复量", "+7 HP/秒", "最大 HP +21%", "水漫金山")),
+            card_fields[:320],
+        )
+        check(
+            "wiki.card.5004372.no_legacy_fields",
+            "bonusList" not in card_fields and "cardSlots" not in card_fields and "effectsS" not in card_fields,
+        )
+        check("wiki.card.5004372.raw_kept", await wiki.locator(".raw-details").count() >= 1)
+        check("wiki.card.5004372.no_overflow", await no_overflow(wiki, ".wiki-detail"))
+        await wiki.screenshot(path=str(out_dir / "live-effects-wiki-card-5004372.png"))
+
+        await wiki.click("#langHant")
+        await wiki.wait_for_function("() => document.documentElement.lang === 'zh-Hant'", timeout=10000)
+        await wiki.select_option("#themeSelect", "dark")
+        await wiki.wait_for_function("() => document.documentElement.dataset.theme === 'dark'", timeout=10000)
+        await wiki.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "太陽神頭盔")
+        wiki_hant = norm(await wiki.locator(".wiki-detail").inner_text())
+        check(
+            "wiki.hant_dark.5022",
+            all(x in wiki_hant for x in ("太陽神頭盔", "階級效果", "★ +10 STR", "物理防禦 4")),
+            wiki_hant[:320],
+        )
+        check("wiki.hant_dark.no_overflow", await no_overflow(wiki, ".wiki-detail"))
+        await wiki.screenshot(path=str(out_dir / "live-effects-wiki-hant-dark.png"))
+        await ctx2.close()
+
+        # ---- mobile: drawer + wiki -------------------------------------------------
+        mctx = await browser.new_context(
+            viewport={"width": 390, "height": 844}, device_scale_factor=2, locale="zh-CN",
+            is_mobile=True, has_touch=True,
+        )
+        mobile = await mctx.new_page()
+        attach(mobile)
+        await mobile.goto(base + "/", wait_until="domcontentloaded")
+        await wait_fresh(mobile)
+        await open_player_gear(mobile, "0o弑o0")
+        mhead = mobile.locator("#drawerBody .gear-slot[data-gear-slot='head_top']")
+        await mobile.wait_for_selector("#drawerBody .gear-slot[data-gear-slot='head_top']", timeout=20000)
+        check("mobile.gear.head_slot", await mhead.count() == 1)
+        await mhead.first.click()
+        await wait_gear_name(mobile, "太阳神头盔")
+        mobile_gear = norm(await mobile.locator("#gearDetail").inner_text())
+        check("mobile.gear.5022.effects", "37.8" in mobile_gear and "★ +10 STR" in mobile_gear and "水漫金山" in mobile_gear)
+        check("mobile.gear.no_overflow", await no_overflow(mobile, "#drawerBody"))
+        await mobile.screenshot(path=str(out_dir / "live-effects-mobile-board.png"))
+
+        await mobile.goto(base + "/wiki.html#wiki/equipment/5022", wait_until="domcontentloaded")
+        await wait_wiki_title(mobile, "太阳神头盔")
+        check("mobile.wiki.equipment.tier_rows_12", await mobile.locator(".tier-row").count() == 12)
+        check("mobile.wiki.equipment.no_overflow", await no_overflow(mobile, ".wiki-detail"))
+        await mobile.screenshot(path=str(out_dir / "live-effects-mobile-equipment.png"), full_page=True)
+
+        await mobile.goto(base + "/wiki.html#wiki/cards/5004372", wait_until="domcontentloaded")
+        await wait_wiki_title(mobile, "白素贞卡片")
+        mobile_card = norm(" ".join(await mobile.locator(".field-row").all_inner_texts()))
+        check("mobile.wiki.card.effects", "+175% 肉类回复量" in mobile_card and "水漫金山" in mobile_card)
+        check("mobile.wiki.card.no_overflow", await no_overflow(mobile, ".wiki-detail"))
+        await mobile.screenshot(path=str(out_dir / "live-effects-mobile-card.png"), full_page=True)
+        await mctx.close()
+        await browser.close()
+
+    check("browser.page_errors_zero", not page_errors, "; ".join(page_errors[:3]))
+    check("browser.console_errors_zero", not console_errors, "; ".join(console_errors[:3]))
+    check("browser.bad_responses_zero", not bad_responses, "; ".join(bad_responses[:5]))
+    check("browser.failed_requests_zero", not failed_requests, "; ".join(failed_requests[:5]))
+    print(f"[info] hosts={sorted(seen_hosts)}")
+    print(
+        "[info] console_errors=%d page_errors=%d bad_responses=%d failed_requests=%d aborted_by_navigation=%d"
+        % (len(console_errors), len(page_errors), len(bad_responses), len(failed_requests), len(aborted_requests))
+    )
+    status = "PASS" if not fails else "FAIL"
+    print(f"LIVE_EFFECTS CHECKS={checks} FAILS={len(fails)} STATUS={status}")
+    if fails:
+        for fail in fails:
+            print("[reason]", fail)
+    return 0 if not fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

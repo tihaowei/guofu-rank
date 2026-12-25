@@ -234,6 +234,7 @@ def main() -> int:
     wiki_cat_bad: list[str] = []
     wiki_ref_bad: list[str] = []
     wiki_actual_counts: dict[str, int] = {}
+    wiki_cat_items: dict[str, list[dict]] = {}
     wiki_present = 0
     for cat in wiki_cats:
         path = dist / "data" / "wiki" / f"{cat}.json"
@@ -246,6 +247,7 @@ def main() -> int:
             wiki_cat_bad.append(f"{cat}:parse")
             continue
         items = payload.get("items", []) if isinstance(payload, dict) else []
+        wiki_cat_items[cat] = [item for item in items if isinstance(item, dict)]
         ids = [str(item.get("id")) for item in items if isinstance(item, dict)]
         wiki_actual_counts[cat] = len(items)
         if payload.get("cat") != cat or payload.get("count") != len(items):
@@ -280,6 +282,101 @@ def main() -> int:
     check("wiki.category_files", not wiki_cat_bad, f"bad={wiki_cat_bad[:8]}")
     check("wiki.category_counts", wiki_actual_counts == expected_wiki_counts, f"counts={wiki_actual_counts}")
     check("wiki.asset_references_exist", not wiki_ref_bad, f"missing={len(wiki_ref_bad)} sample={wiki_ref_bad[:5]}")
+    cards_items = wiki_cat_items.get("cards", [])
+    equipment_items = wiki_cat_items.get("equipment", [])
+    cards_official_bad = [
+        str(item.get("id"))
+        for item in cards_items
+        if not isinstance(item.get("effects"), list)
+        or not item.get("effects")
+        or any(not isinstance(line, str) or not line.strip() for line in item.get("effects") or [])
+    ]
+    cards_localized_bad = [
+        str(item.get("id"))
+        for item in cards_items
+        if item.get("effectsS") is not None
+        and (
+            not isinstance(item.get("effectsS"), list)
+            or len(item.get("effectsS") or []) != len(item.get("effects") or [])
+        )
+    ]
+    check(
+        "wiki.cards_official_effects",
+        len(cards_items) == 3950 and not cards_official_bad and not cards_localized_bad,
+        f"cards={len(cards_items)} missing={cards_official_bad[:5]} localizedBad={cards_localized_bad[:5]}",
+    )
+    equipment_official = {
+        "effects": sum(
+            1 for item in equipment_items
+            if isinstance(item.get("effects"), list) and item.get("effects")
+        ),
+        "tierEffects": sum(
+            1 for item in equipment_items
+            if isinstance(item.get("tierEffects"), list) and item.get("tierEffects")
+        ),
+        "wtypeName": sum(
+            1 for item in equipment_items
+            if isinstance(item.get("wtypeName"), str) and item.get("wtypeName")
+        ),
+        "wtypeNameS": sum(
+            1 for item in equipment_items
+            if isinstance(item.get("wtypeNameS"), str) and item.get("wtypeNameS")
+        ),
+    }
+    equipment_tier_bad = [
+        str(item.get("id"))
+        for item in equipment_items
+        if item.get("tierEffects") is not None
+        and (
+            not isinstance(item.get("tierEffects"), list)
+            or len(item.get("tierEffects") or []) != 12
+            or any(
+                not isinstance(row, list) or not row
+                or any(not isinstance(line, str) or not line.strip() for line in row)
+                for row in (item.get("tierEffects") or [])
+            )
+        )
+    ]
+    equipment_wtype_bad = [
+        str(item.get("id"))
+        for item in equipment_items
+        if item.get("wtype") and not (
+            isinstance(item.get("wtypeName"), str) and item.get("wtypeName")
+        )
+    ]
+    check(
+        "wiki.equipment_official_fields",
+        equipment_official == {
+            "effects": 58,
+            "tierEffects": 756,
+            "wtypeName": 445,
+            "wtypeNameS": 301,
+        }
+        and len(equipment_items) == 846
+        and not equipment_tier_bad
+        and not equipment_wtype_bad,
+        f"counts={equipment_official} total={len(equipment_items)} "
+        f"tierBad={equipment_tier_bad[:5]} wtypeBad={equipment_wtype_bad[:5]}",
+    )
+    by_card_id = {str(item.get("id")): item for item in cards_items}
+    by_equipment_id = {str(item.get("id")): item for item in equipment_items}
+    card_variant = by_card_id.get("5004372", {})
+    card_base = by_card_id.get("4372", {})
+    equipment_5022 = by_equipment_id.get("5022", {})
+    equipment_13002 = by_equipment_id.get("13002", {})
+    check(
+        "wiki.official_samples",
+        any("+175% 肉類回復量" in line for line in (card_variant.get("effects") or []))
+        and any("+50% 肉類回復量" in line for line in (card_base.get("effects") or []))
+        and bool(by_card_id.get("30004980", {}).get("effects"))
+        and len(equipment_5022.get("tierEffects") or []) == 12
+        and (equipment_5022.get("tierEffects") or [[]])[0] == ["★ +1 STR"]
+        and (equipment_5022.get("tierEffects") or [[]])[-1] == ["★ +12 STR"]
+        and equipment_13002.get("wtypeName") == "短劍"
+        and equipment_13002.get("wtypeNameS") == "短剑"
+        and len((equipment_13002.get("tierEffects") or [None] * 12)[9] or []) == 2,
+        "card variants, card effects, 12-tier equipment or localized wtype samples drifted",
+    )
     wiki_dir = dist / "data" / "wiki"
     wiki_asset_files = [path for path in wiki_dir.rglob("*") if path.is_file()]
     wiki_manifest = manifest.get("wiki", {}) if isinstance(manifest, dict) else {}
@@ -289,9 +386,16 @@ def main() -> int:
         wiki_manifest.get("counts") == expected_wiki_counts
         and wiki_manifest.get("indexCount") == 9865
         and wiki_manifest.get("files") == len(wiki_asset_files)
+        and wiki_manifest.get("official") == {
+            "cardsWithEffects": 3950,
+            "equipmentWithEffects": 58,
+            "equipmentWithTierEffects": 756,
+            "equipmentWithWtypeName": 445,
+        }
         and isinstance(wiki_manifest.get("sha256"), str)
         and len(wiki_manifest.get("sha256", "")) == 64,
-        f"files={len(wiki_asset_files)} manifest={wiki_manifest.get('files')}",
+        f"files={len(wiki_asset_files)} manifest={wiki_manifest.get('files')} "
+        f"official={wiki_manifest.get('official')}",
     )
     check(
         "wiki.source_version",
@@ -320,10 +424,15 @@ def main() -> int:
                 if item.get("itemId") is not None:
                     profile_item_ids.add(str(item["itemId"]))
                 for card in item.get("cards") or []:
+                    if card is None or isinstance(card, bool):
+                        continue
                     try:
-                        profile_card_ids.add(str(int(card) % 10000))
+                        raw = int(str(card))
                     except (TypeError, ValueError):
-                        pass
+                        continue
+                    if raw > 0:
+                        profile_card_ids.add(str(raw))
+                        profile_card_ids.add(str(raw % 10000))
                 for affix in item.get("affixes") or []:
                     if isinstance(affix, dict) and affix.get("skill"):
                         profile_skill_ids.add(str(affix["skill"]))
@@ -340,11 +449,49 @@ def main() -> int:
         check(
             "gear.lookup_contract",
             isinstance(gear_lookup, dict)
-            and gear_lookup.get("schemaVersion") == 2
+            and gear_lookup.get("schemaVersion") == 3
             and gear_lookup.get("sourceVersion") == wiki_source.get("version")
             and all(isinstance(section, dict) and section for section in gear_sections)
             and not any('"cid"' in json.dumps(section, ensure_ascii=False) for section in gear_sections),
-            f"keys={list(gear_lookup)[:8]} sourceVersion={gear_lookup.get('sourceVersion')}",
+            f"keys={list(gear_lookup)[:8]} sourceVersion={gear_lookup.get('sourceVersion')} "
+            f"schemaVersion={gear_lookup.get('schemaVersion')}",
+        )
+        gear_card_records = gear_lookup.get("cards", {}) if isinstance(gear_lookup.get("cards"), dict) else {}
+        gear_equipment_records = (
+            gear_lookup.get("equipment", {}) if isinstance(gear_lookup.get("equipment"), dict) else {}
+        )
+        gear_official_bad = [
+            key for key, record in gear_card_records.items()
+            if not isinstance(record, dict)
+            or not isinstance(record.get("effects"), list)
+            or not record.get("effects")
+            or any(not isinstance(line, str) or not line.strip() for line in record.get("effects") or [])
+        ]
+        for key, record in gear_equipment_records.items():
+            if not isinstance(record, dict):
+                gear_official_bad.append(str(key))
+                continue
+            tiers = record.get("tierEffects")
+            if tiers is not None and (
+                not isinstance(tiers, list) or len(tiers) != 12
+                or any(not isinstance(row, list) or not row for row in tiers)
+            ):
+                gear_official_bad.append(str(key))
+            if record.get("wtypeName") is not None and not (
+                isinstance(record.get("wtypeName"), str) and record.get("wtypeName")
+            ):
+                gear_official_bad.append(str(key))
+        check(
+            "gear.lookup_official_fields",
+            gear_section_counts == {"equipment": 90, "cards": 258, "skills": 60}
+            and not gear_official_bad
+            and any("+175% 肉類回復量" in line for line in gear_card_records.get("5004372", {}).get("effects") or [])
+            and any("+50% 肉類回復量" in line for line in gear_card_records.get("4372", {}).get("effects") or [])
+            and len(gear_card_records.get("30004980", {}).get("effects") or []) > 0
+            and len(gear_equipment_records.get("5022", {}).get("tierEffects") or []) == 12
+            and gear_equipment_records.get("13002", {}).get("wtypeName") == "短劍"
+            and gear_equipment_records.get("13002", {}).get("wtypeNameS") == "短剑",
+            f"counts={gear_section_counts} bad={gear_official_bad[:8]}",
         )
         check(
             "gear.lookup_coverage",
@@ -353,33 +500,61 @@ def main() -> int:
             f"expected={gear_expected_counts} actual={gear_section_counts}",
         )
         localized_counts = {}
+        placeholder_cards = []
         for key, section in (("equipment", gear_sections[0]), ("cards", gear_sections[1]), ("skills", gear_sections[2])):
-            records = section.values() if isinstance(section, dict) else []
-            localized_counts[key] = sum(
-                1 for record in records
-                if isinstance(record, dict) and re.search(r"[\u3400-\u9fff]", str(record.get("name") or ""))
-            )
+            records = section.items() if isinstance(section, dict) else []
+            displayable = 0
+            for record_id, record in records:
+                if not isinstance(record, dict):
+                    continue
+                name = str(record.get("name") or "")
+                if re.search(r"[\u3400-\u9fff]", name):
+                    displayable += 1
+                elif (
+                    key == "cards"
+                    and name == f"Card #{record_id}"
+                    and isinstance(record.get("effects"), list)
+                    and record.get("effects")
+                ):
+                    displayable += 1
+                    placeholder_cards.append(str(record_id))
+            localized_counts[key] = displayable
         localized_ok = all(
             localized_counts.get(key) == gear_section_counts.get(key)
             for key in ("equipment", "cards", "skills")
         )
-        display_ok = all(
-            isinstance(section, dict)
-            and isinstance(section.get(ref), dict)
-            and bool(re.search(r"[\u3400-\u9fff]", str(section[ref].get("name") or "")))
-            for key, section in (("equipment", gear_sections[0]), ("cards", gear_sections[1]), ("skills", gear_sections[2]))
-            for ref in {"equipment": profile_item_ids, "cards": profile_card_ids, "skills": profile_skill_ids}[key]
-        )
+        display_ok = True
+        for key, section in (("equipment", gear_sections[0]), ("cards", gear_sections[1]), ("skills", gear_sections[2])):
+            for ref in {"equipment": profile_item_ids, "cards": profile_card_ids, "skills": profile_skill_ids}[key]:
+                record = section.get(ref) if isinstance(section, dict) else None
+                if not isinstance(record, dict):
+                    display_ok = False
+                    break
+                name = str(record.get("name") or "")
+                if re.search(r"[\u3400-\u9fff]", name):
+                    continue
+                if (
+                    key == "cards"
+                    and name == f"Card #{ref}"
+                    and isinstance(record.get("effects"), list)
+                    and record.get("effects")
+                ):
+                    continue
+                display_ok = False
+                break
         check(
             "gear.lookup_localized_names",
             localized_ok
             and display_ok
+            and len(placeholder_cards) == 8
+            and "30004980" in placeholder_cards
             and gear_lookup.get("equipment", {}).get("5022", {}).get("name") == "太陽神頭盔"
             and gear_lookup.get("equipment", {}).get("5022", {}).get("nameS") == "太阳神头盔"
             and gear_lookup.get("cards", {}).get("4372", {}).get("name") == "白素貞卡片"
             and gear_lookup.get("cards", {}).get("4372", {}).get("nameS") == "白素贞卡片"
+            and gear_lookup.get("cards", {}).get("5004372", {}).get("name") == "白素貞卡片"
             and gear_lookup.get("skills", {}).get("arrow_shower", {}).get("name") == "箭雨",
-            f"localized={localized_counts} totals={gear_section_counts}",
+            f"localized={localized_counts} placeholders={placeholder_cards} totals={gear_section_counts}",
         )
         check(
             "gear.lookup_manifest",
@@ -455,7 +630,9 @@ def main() -> int:
         "const CATS =", "function parseHash", "function renderDetail", "function renderCategory",
         "function renderHome", "function detailBody", "data/wiki/index.json", "data/wiki/${cat}.json",
         "function imgBlock", "data/wiki/${src}", "wiki-card", "wiki-detail", "wiki-results",
-        "window.addEventListener('hashchange'", "build.json",
+        "window.addEventListener('hashchange'", "build.json", "effectList", "tierEffectsList",
+        "compoundLabel", "localizedLines", "wiki.equipCalcNote", "wiki.f.effects",
+        "wiki.f.tierEffects", "equipment: ['slot', 'wtypeName', 'base', 'jobs']",
     ]
     check(
         "wiki.js_contract",
@@ -585,6 +762,12 @@ def main() -> int:
         "field.missing", "field.empty", "field.unknown", "field.stage", "field.mvps",
         "wiki.title", "wiki.lede", "wiki.category.jobs", "wiki.category.items",
         "wiki.searchLabel", "wiki.notFound", "wiki.loadError", "wiki.sourceNote",
+        "gear.wtype", "gear.officialBase", "gear.officialBaseHint", "gear.effectsTitle",
+        "gear.tierEffectsTitle", "gear.tierEffectsAt", "gear.noEffects", "gear.noTierEffects",
+        "gear.compound", "gear.affix.area", "gear.affix.skillNamed",
+        "compound.weapon", "compound.headgear",
+        "wiki.f.effects", "wiki.f.tierEffects", "wiki.f.wtypeName",
+        "wiki.equipCalcNote", "wiki.tierN",
     }
     check("i18n.required_keys", required_i18n <= hans_keys,
           f"missing={sorted(required_i18n - hans_keys)[:8]}")
@@ -617,7 +800,9 @@ def main() -> int:
         "inspectCache", "drawerLayer", "field.missing", "textContent",
         "data/profiles.json", "snapshotForPlayer", "requestSnapshot", "loadSnapshot",
         "drawer.refreshHintSnapshot", "drawer.refreshFailedSnapshot", "Promise.allSettled",
-        "finishDrawerLoad",
+        "finishDrawerLoad", "schemaVersion !== 3", "gearOfficialBase", "resolveGearCard",
+        "gearEffects", "gearTierEffects", "gearAffixText", "cardRawId", "gearWtypeName",
+        "gearCompoundLabel", "gearDescription",
     ]
     missing_app = [marker for marker in app_required if marker not in app_text]
     check("app.contract_markers", not missing_app, f"missing={missing_app}")
