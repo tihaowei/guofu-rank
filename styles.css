@@ -3082,6 +3082,60 @@ html.drawer-open body {
   letter-spacing: 0.02em;
 }
 
+.player-drawer .detail-desc-text {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.player-drawer .base-hint {
+  margin: 7px 0 0;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.player-drawer .chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.player-drawer .effect-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.player-drawer .effect-line {
+  position: relative;
+  padding-left: 11px;
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.player-drawer .effect-line::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0.62em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.player-drawer .tier-effect-list .effect-line {
+  color: var(--ink-2);
+}
+
 .player-drawer .base-grid {
   display: grid;
   grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
@@ -3121,8 +3175,8 @@ html.drawer-open body {
 
 .player-drawer .affix-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  column-gap: 18px;
   row-gap: 0;
   padding: 1px 0 2px;
 }
@@ -3130,12 +3184,18 @@ html.drawer-open body {
 .player-drawer .affix-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  min-width: 0;
   min-height: 24px;
   padding: 3px 0;
   font-size: 12.5px;
   line-height: 1.35;
+}
+
+.player-drawer .affix-text {
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .player-drawer .affix-label {
@@ -3167,10 +3227,10 @@ html.drawer-open body {
 
 .player-drawer .detail-card .card-link {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
   min-height: 40px;
-  padding: 4px 0;
+  padding: 9px 0;
   color: inherit;
   text-decoration: none;
 }
@@ -3185,6 +3245,7 @@ html.drawer-open body {
   flex: none;
   display: grid;
   place-items: center;
+  margin-top: 1px;
   border-radius: 6px;
   background: var(--canvas);
   box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.05);
@@ -3203,6 +3264,7 @@ html.drawer-open body {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 2px;
   line-height: 1.25;
 }
 
@@ -3210,19 +3272,48 @@ html.drawer-open body {
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .player-drawer .detail-card .card-id {
   color: var(--ink-2);
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.player-drawer .detail-card .card-effects {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.player-drawer .detail-card .card-effect {
+  position: relative;
+  padding-left: 10px;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.player-drawer .detail-card .card-effect::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0.62em;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ink-3);
 }
 
 .player-drawer .link-tail {
   flex: none;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 2px;
