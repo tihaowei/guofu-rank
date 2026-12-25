@@ -1,0 +1,12 @@
+note: snapshot pet picky_acc is not in the exported wiki pack; using raw id
+BUILD OK version=83f87a522e relayBase=https://guofu-rank-relay.pages.dev dev=False out=C:\Users\T\Documents\deepseek-harness\guofu-rank\dist files=11 wikiFiles=3656 wikiBytes=32946068
+  index.html 10867 B
+  styles.css 72448 B
+  app.js 117190 B
+  i18n.js 41019 B
+  wiki.html 4540 B
+  wiki.css 21284 B
+  wiki.js 52236 B
+  config.js 192 B
+  favicon.svg 328 B
+  data/profiles.json 290567 B

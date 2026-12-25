@@ -194,6 +194,21 @@ async def main() -> int:
         equip_13002.get("wtypeNameS") == "短剑" and equip_13002.get("wtypeName") == "短劍",
         f"{equip_13002.get('wtypeName')} / {equip_13002.get('wtypeNameS')}",
     )
+    equip_2302 = (lookup.get("equipment") or {}).get("2302") or {}
+    desc_2302 = equip_2302.get("descS") or ""
+    check(
+        "static.lookup.equip2302.desc_cleaned",
+        "Almond J (izlude 108,139)" in desc_2302
+        and all(tag not in desc_2302 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>")),
+        desc_2302[:300],
+    )
+    check(
+        "static.lookup.equipment.no_navi_markup",
+        all(
+            all(tag not in (item.get("desc") or "") and tag not in (item.get("descS") or "") for tag in ("<NAVI>", "<INFO>"))
+            for item in (lookup.get("equipment") or {}).values()
+        ),
+    )
 
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -269,6 +284,12 @@ async def main() -> int:
         check("desktop.gear.13002.base_atk134", weapon_values == ["134", "0", "0"], str(weapon_values))
         check("desktop.gear.13002.wtype", "武器类型" in weapon_text and "短剑" in weapon_text, weapon_text[:240])
         check("desktop.gear.13002.description", "Ginnungagap" in weapon_text and "Official" not in weapon_text)
+        check(
+            "desktop.gear.13002.english_note",
+            "官方仅提供英文说明，以下保留原文。" in weapon_text
+            and all(tag not in weapon_text for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>")),
+            weapon_text[:420],
+        )
         jobs_section = page.locator("#gearDetail .detail-section").filter(has_text="职业限制")
         job_chips = [norm(x) for x in await jobs_section.locator(".chip").all_inner_texts()]
         check(
@@ -389,7 +410,24 @@ async def main() -> int:
             "★ 中毒、燃烧与出血伤害 +30%" in wiki_13002 and "★ 命中时晕眩机率 +10%" in wiki_13002,
             wiki_13002[:500],
         )
+        check(
+            "wiki.equipment.13002.english_note",
+            "官方仅提供英文说明，以下保留原文。" in wiki_13002
+            and all(tag not in wiki_13002 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>")),
+            wiki_13002[:500],
+        )
         await wiki.screenshot(path=str(out_dir / "live-effects-wiki-equipment-13002.png"))
+
+        await wiki.goto(base + "/wiki.html#wiki/equipment/2302", wait_until="domcontentloaded")
+        await wait_wiki_title(wiki, "棉衬衫")
+        wiki_2302 = norm(await wiki.locator(".wiki-detail").inner_text())
+        check(
+            "wiki.equipment.2302.navi_cleaned",
+            "Almond J (izlude 108,139)" in wiki_2302
+            and all(tag not in wiki_2302 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>"))
+            and "官方仅提供英文说明，以下保留原文。" in wiki_2302,
+            wiki_2302[:500],
+        )
 
         await wiki.goto(base + "/wiki.html#wiki/equipment/1107", wait_until="domcontentloaded")
         await wait_wiki_title(wiki, "厚刃剑")
@@ -445,15 +483,47 @@ async def main() -> int:
             await mobile.locator("#mobileFiltersBtn").is_visible()
             and await mobile.locator("#mobileMoreBtn").is_visible(),
         )
+        mobile_nav = await mobile.evaluate(
+            """() => [...document.querySelectorAll('.header-nav .header-link')].map(a => {
+                const r = a.getBoundingClientRect();
+                return {href: a.getAttribute('href'), l: r.left, r: r.right, h: r.height,
+                        display: getComputedStyle(a).display, vw: innerWidth};
+            })"""
+        )
+        check(
+            "mobile.header.primary_nav",
+            len(mobile_nav) == 2
+            and [n["href"] for n in mobile_nav] == ["./", "./wiki.html"]
+            and all(n["display"] != "none" and n["l"] >= -1 and n["r"] <= n["vw"] + 1 and n["h"] >= 44 for n in mobile_nav),
+            str(mobile_nav),
+        )
         check(
             "mobile.home.no_overflow",
             await mobile.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"),
         )
         await mobile.click("#mobileMoreBtn")
         await mobile.wait_for_selector("#mobileMorePanel:not([hidden])", timeout=10000)
-        check("mobile.more.panel", await mobile.locator("#mobileThemeSelect").is_visible())
+        mobile_themes = await mobile.evaluate(
+            "() => [...document.querySelectorAll('#mobileThemeSelect option')].map(o => o.value)"
+        )
+        check(
+            "mobile.more.panel",
+            await mobile.locator("#mobileThemeSelect").is_visible()
+            and mobile_themes == ["auto", "light", "dark"],
+            str(mobile_themes),
+        )
+        await mobile.select_option("#mobileThemeSelect", "dark")
+        await mobile.wait_for_function("() => document.documentElement.dataset.theme === 'dark'", timeout=10000)
+        check(
+            "mobile.more.theme_sync",
+            await mobile.input_value("#themeSelect") == "dark"
+            and await mobile.input_value("#mobileThemeSelect") == "dark",
+        )
+        await mobile.select_option("#mobileThemeSelect", "auto")
+        await mobile.wait_for_function("() => document.documentElement.dataset.theme === 'auto'", timeout=10000)
         await mobile.screenshot(path=str(out_dir / "live-redesign-mobile-more.png"))
-        await mobile.click("#mobileMoreBtn")
+        await mobile.keyboard.press("Escape")
+        await mobile.wait_for_function("() => document.getElementById('mobileMorePanel').hidden", timeout=10000)
         await open_player_gear(mobile, "0o弑o0")
         mhead = mobile.locator("#drawerBody .gear-slot[data-gear-slot='head_top']")
         await mobile.wait_for_selector("#drawerBody .gear-slot[data-gear-slot='head_top']", timeout=20000)

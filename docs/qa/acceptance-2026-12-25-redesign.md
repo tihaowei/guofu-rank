@@ -61,3 +61,42 @@
 - gh-pages：commit `0d9e5f01b6ed95cac9b9eda50e266711e9000ae0`，tree `96ceccb1b59dd8fc7b7e0141683e3803912553be`（3433 blobs，单父提交，force 更新 `refs/heads/gh-pages`）。
 - main 发布提交：`5208e632c71b0b05fc7fa7475429ec41fc66142d`，tree `5dc81d9cfdc7c4dfe21a10150d4462664f546112`（3589 blobs：保留既有文件，上传 22 个变更 blob，0 删除；父 `6c21d233c72c25ae338e16664e8bc3a559baa535`）。
 - `build.json` 版本：`c5fb720780`（线上与本地 `dist/build.json` 一致）。
+
+## 6. 2026-12-25 后续修复（官方数据版本 `20261225H`，生产版本 `83f87a522e`）
+
+### 6.1 范围与变更
+
+- 数据：重跑官方 wiki 抽取，数据版本升至 `20261225H`，图鉴 9,952 条（职业 40 / 技能 297 / 天赋 3,013 / 装备 846 / 道具 1,211 / 卡片 3,950 / 怪物 384 / 关卡 97 / 地图 58 / 宠物 56），`gear-lookup.json` 861,349 字节（schemaVersion 3：装备 90 / 卡片 258 / 技能 60 / 天赋 3,013 / 宠物 56 / 职业 40），`local-usage.json` 81,818 字节（27 名玩家快照；榜单快照未变，仍为 2026-12-24 的 27 名玩家）。`data/wiki/` 3,656 个文件、32,946,068 字节。
+- 官方说明清洗：`<NAVI>Almond J<INFO>izlude,108,139,0,100,0,0</INFO></NAVI>` 在抽取阶段转为 `Almond J (izlude 108,139)`，UI 不再出现原始标记。官方说明为英文（允许夹杂极少量中文，如 `13002` 的 `二章T6／T7／T8`）时，详情显示“官方仅提供英文说明，以下保留原文。”；`textIsEnglish` 判定为：无 CJK 即英文，有 CJK 时拉丁字符数 > 0 且 `cjk * 10 < latin`。
+- 移动端页头：`header-nav` 在 ≤720px 恢复显示，单行页头为“品牌 + 榜单/图鉴 + 操作”（榜单页：筛选/更多；图鉴页：更多）；隐藏品牌副标，≤360px 隐藏品牌标记并收紧间距，320px 不溢出；“更多”面板里的主题选择与桌面主题选择同步。
+- 文档：README / DESIGN / PRODUCT / docs/WIKI.md / docs/API.md 同步本轮数据版本、计数、移动端页头、NAVI 清洗、英文说明提示与 QA 数字。
+
+### 6.2 本地验证
+
+| 检查 | 命令 | 结果 | 日志 |
+| --- | --- | --- | --- |
+| 语法 | `python -m py_compile scripts/*.py` + `node --check src/app.js src/i18n.js src/wiki.js` | 全部通过 | 本文件 |
+| 生产构建 | `python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev` | `version=83f87a522e`，`builtAt=2026-12-25T06:11:14Z`，wikiFiles=3656，wikiBytes=32946068，indexCount=9952 | `docs/qa/prod-build-2026-12-25-fixes.log` |
+| 站点静态契约（生产 dist） | `python scripts/qa_site.py` | `QA_SITE CHECKS=68 FAILS=0` | `docs/qa/prod-site-qa-2026-12-25-fixes.log` |
+| Worker | `node --test worker/test/worker.test.mjs` | `WORKER_TESTS PASS=24 FAIL=0` | `docs/qa/worker-test-2026-12-25-fixes.log` |
+| 图鉴浏览器（本地生产 dist 8000） | `python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000` | `CHECK=254 FAIL=0` | `docs/qa/local-wiki-browser-2026-12-25-fixes.log` |
+| 榜单/详情浏览器（本地生产 dist，跳过 live） | `python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --node <node.exe> --skip-live` | `BROWSER_QA CHECKS=155 FAILS=0` | `docs/qa/local-browser-2026-12-25-fixes.log` |
+| 榜单/详情浏览器（dev 完整基线） | 本地 dev 静态 8000 + relay 8787，`python scripts/qa_browser.py --node <node.exe>` | `BROWSER_QA CHECKS=182 FAILS=0`（新增移动端目标、更多主题同步、英文说明等断言） | 交接与本地基线 |
+| 本地生产 dist 上线预检 | `python scripts/qa_live_effects.py --base http://127.0.0.1:8000 --relay https://guofu-rank-relay.pages.dev` | `LIVE_EFFECTS CHECKS=87 FAILS=0 STATUS=PASS` | `docs/qa/local-live-effects-2026-12-25-fixes.log` |
+
+- 抓取重试：交接凭据为占位符，`capture_ws_profiles.mjs` 连接返回 401，未更新玩家快照；既有 27 名玩家快照保留。
+- 新增断言：移动端页头“榜单/图鉴”可点且不溢出（320/390）、“更多”主题与桌面同步、图鉴装备 `5022` / `13002` 官方说明无 `<NAVI>`、`13002` 英文说明提示、卡片/装备官方字段与移动端布局。
+
+### 6.3 生产发布与线上验收
+
+- gh-pages：commit `97a6c4f5e1b1f278c14ae8e21e39f0e12710c855`，父 `0d9e5f01b6ed95cac9b9eda50e266711e9000ae0`，tree `4573978e3383f2b591265f3d29796d6ef510797b`，3,668 blobs（dist 3,667 文件 + 空 `.nojekyll`），变更 248 blob、0 删除；完整显式树，GET tree 校验通过。部署日志 `docs/qa/deploy-ghpages-2026-12-25-fixes.log`。
+- 上线等待：轮询 `https://tihaowei.github.io/guofu-rank/build.json`，第 9 次匹配 `version=83f87a522e`。
+- 线上验收：`python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev` → `LIVE_EFFECTS CHECKS=87 FAILS=0 STATUS=PASS`，`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0`，请求主机仅 `guofu-rank-relay.pages.dev` 与 `tihaowei.github.io`。日志 `docs/qa/live-fixes-browser.log`。
+- 线上截图（`docs/qa/live-fixes-shots/`）：`live-effects-board-desktop.png`、`live-effects-board-hant-dark.png`、`live-redesign-deeplink.png`、`live-redesign-wiki-metabar-local-usage.png`、`live-effects-wiki-equipment-5022.png`、`live-effects-wiki-equipment-13002.png`、`live-effects-wiki-card-5004372.png`、`live-effects-wiki-hant-dark.png`、`live-redesign-mobile-more.png`、`live-effects-mobile-board.png`、`live-effects-mobile-equipment.png`、`live-effects-mobile-card.png`。
+- 线上验收覆盖：`build.json` 版本、`gear-lookup.json` schema 3 计数、卡片 `5004372` 官方效果、装备 `5022`/`13002` 计算基础属性与 12 阶效果、`<NAVI>` 清洗与英文说明提示、真实玩家 `0o弑o0` 抽屉深链与简繁/深色、图鉴本服聚合与数据时间、移动端 390×844 页头主导航和“更多”面板、无 console/page error。
+
+### 6.4 提交与回填记录
+
+- gh-pages：commit `97a6c4f5e1b1f278c14ae8e21e39f0e12710c855`，tree `4573978e3383f2b591265f3d29796d6ef510797b`（3,668 blobs，单父 `0d9e5f01b6ed95cac9b9eda50e266711e9000ae0`，force 更新 `refs/heads/gh-pages`）。
+- main 发布提交：`（回填）`，tree `（回填）`。
+- `build.json` 版本：`83f87a522e`（线上与本地 `dist/build.json` 一致）。

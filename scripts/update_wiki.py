@@ -260,12 +260,37 @@ def flags_for(rec, flag_labels):
     return [label for key, label in flag_labels.items() if rec.get(key)]
 
 
+NAVI_RE = re.compile(r"<NAVI>(.*?)<INFO>(.*?)</INFO></NAVI>", re.S)
+
+
+def clean_official_text(value):
+    """Turn Ragnarok client NAVI/INFO markup into readable plain text."""
+    if not isinstance(value, str):
+        return value
+
+    def replace_navi(match):
+        name = match.group(1).strip()
+        fields = [part.strip() for part in match.group(2).split(",") if part.strip()]
+        place = ""
+        if len(fields) >= 3:
+            place = "%s %s,%s" % (fields[0], fields[1], fields[2])
+        elif fields:
+            place = " ".join(fields)
+        return "%s (%s)" % (name, place) if place else name
+
+    cleaned = NAVI_RE.sub(replace_navi, value)
+    cleaned = re.sub(r"</?(?:NAVI|INFO)>", "", cleaned)
+    return cleaned
+
+
 def join_desc(value):
     if isinstance(value, list):
-        return "\n".join(str(x) for x in value if x is not None)
-    if isinstance(value, str):
-        return value
-    return None
+        joined = "\n".join(str(x) for x in value if x is not None)
+    elif isinstance(value, str):
+        joined = value
+    else:
+        return None
+    return clean_official_text(joined)
 
 
 def split_top_level(src: str):

@@ -136,7 +136,7 @@ Origin: https://<pages-origin>
 - `local-usage.json`：由 `scripts/build_local_usage.py` 离线读取 `data/profiles.json` 27 名玩家生成的**本服快照使用聚合**，schemaVersion 1，顶层 `{schemaVersion, generatedAt, source, playerCount, categories}`；`categories` 含 `jobs/pets/equipment/items/cards/skills/talents`，每个条目为 `{players:[去重玩家名], occurrences, variants?}`；卡片按 `%10000` 基础 ID 聚合，`variants` 保留原始变体统计。该文件不是官方数据，界面必须与官方资料分区并标注快照来源；
 - `assets/`：公开图标、道具与卡面图片的静态副本。
 
-浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的条目保留官方英文原文并标注，不做机器翻译或补造。卡片/装备官方效果来自官方 `soul_linker` 内嵌定义，`qa_site.py` 校验 `cards[].effects` 3,950 条全量非空、装备静态效果 58 条、12 阶 `tierEffects` 756 条与 `wtypeName` 445 条；`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。
+浏览器只在打开 `wiki.html` 时读取上述同源文件；页面运行时不请求官方站点、不调用 `/api/rank` 或 `/api/inspect`，也不接收或转发凭据。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 转换表生成；未覆盖的条目保留官方英文原文并标注，不做机器翻译或补造。官方说明中的 `<NAVI>…<INFO>…</INFO></NAVI>` 导航标记在抽取时清洗为可读的 `Name (map x,y)`；说明正文为英文（允许夹杂少量中文标签）时，前端显示英文原文保留提示。卡片/装备官方效果来自官方 `soul_linker` 内嵌定义，`qa_site.py` 校验 `cards[].effects` 3,950 条全量非空、装备静态效果 58 条、12 阶 `tierEffects` 756 条与 `wtypeName` 445 条；`scripts/build_pages.py` 校验 `data/wiki/` 并复制到 `dist/data/wiki/`，字段与更新方法见 [WIKI.md](WIKI.md)。
 
 图鉴顶部“数据时间”取同源 `build.json` 的 `builtAt`（构建写入的 UTC ISO 时间），不是官方数据源发布时间；官方版本取 `meta.json` 的 `source.version`。点击图鉴刷新会重新读取 `build.json`、`meta.json`、`index.json`、`local-usage.json` 与当前分类（详情再读取当前条目），不整页 reload；保留筛选、排序、条目与滚动位置。官网版本与聚合结构变更需重新构建发布后才可见。
 

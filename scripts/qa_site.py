@@ -196,8 +196,8 @@ def main() -> int:
 
     wiki_cats = ["jobs", "skills", "talents", "equipment", "items", "cards", "monsters", "stages", "maps", "pets"]
     expected_wiki_counts = {
-        "jobs": 40, "skills": 297, "talents": 3013, "equipment": 846, "items": 1137,
-        "cards": 3950, "monsters": 384, "stages": 97, "maps": 45, "pets": 56,
+        "jobs": 40, "skills": 297, "talents": 3013, "equipment": 846, "items": 1211,
+        "cards": 3950, "monsters": 384, "stages": 97, "maps": 58, "pets": 56,
     }
     try:
         wiki_meta = json.loads(read("data/wiki/meta.json"))
@@ -219,7 +219,7 @@ def main() -> int:
     check(
         "wiki.index_contract",
         isinstance(wiki_index, dict)
-        and wiki_index.get("count") == len(wiki_index_items) == 9865
+        and wiki_index.get("count") == len(wiki_index_items) == 9952
         and len(wiki_index_keys) == len(set(wiki_index_keys))
         and all(
             isinstance(entry, dict)
@@ -384,7 +384,7 @@ def main() -> int:
     check(
         "wiki.build_manifest",
         wiki_manifest.get("counts") == expected_wiki_counts
-        and wiki_manifest.get("indexCount") == 9865
+        and wiki_manifest.get("indexCount") == 9952
         and wiki_manifest.get("files") == len(wiki_asset_files)
         and wiki_manifest.get("official") == {
             "cardsWithEffects": 3950,

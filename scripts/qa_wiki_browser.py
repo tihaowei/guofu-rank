@@ -14,17 +14,19 @@ from playwright.async_api import async_playwright
 CHECKS = 0
 FAILS = 0
 BASE = ""
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE_VERSION = json.loads((ROOT / "data" / "wiki" / "meta.json").read_text(encoding="utf-8"))["source"]["version"]
 
 CATEGORIES = [
     ("jobs", "职业", 40),
     ("skills", "技能", 297),
     ("talents", "天赋", 3013),
     ("equipment", "装备", 846),
-    ("items", "道具", 1137),
+    ("items", "道具", 1211),
     ("cards", "卡片", 3950),
     ("monsters", "怪物", 384),
     ("stages", "关卡", 97),
-    ("maps", "地图", 45),
+    ("maps", "地图", 58),
     ("pets", "宠物", 56),
 ]
 
@@ -111,7 +113,7 @@ async def test_home_and_nav(browser, signals_acc):
         used = await page.locator(".used-card").count()
         check("home.used_strip", 1 <= used <= 18, str(used))
         check("home.used_card_link", (await page.locator(".used-card").first.get_attribute("href") or "").startswith("#wiki/"))
-        check("home.source_version", "20261224d" in await page.locator(".section-hint").first.inner_text(),
+        check("home.source_version", SOURCE_VERSION in await page.locator(".section-hint").first.inner_text(),
               await page.locator(".section-hint").first.inner_text())
         check("home.source_note", "官方公开静态包" in await page.locator(".wiki-source-note").inner_text())
         check("nav.wiki_current", await page.locator("#wikiLink").get_attribute("aria-current") == "page")
@@ -361,6 +363,27 @@ async def test_equipment_and_card_effects(browser, signals_acc):
             and await page.locator(".raw-details").count() == 1,
             f"tiers={tier_count} tenth={tenth_tier!r} last={last_tier!r} main={main[:260]!r}",
         )
+        detail_text = await page.locator(".wiki-detail").inner_text()
+        note_13002 = (await page.locator(".detail-desc-note").inner_text()).strip()
+        check(
+            "effects.equipment.english_note",
+            "Ginnungagap" in detail_text
+            and note_13002 == "官方仅提供英文说明，以下保留原文。",
+            f"note={note_13002!r} text={detail_text[:320]!r}",
+        )
+
+        # official NAVI/INFO directives are rendered as readable English text
+        await page.evaluate("() => { location.hash = '#wiki/equipment/2302'; }")
+        await wait_title(page, "棉衬衫")
+        desc_2302 = await page.locator(".detail-desc").inner_text()
+        note_2302 = (await page.locator(".detail-desc-note").inner_text()).strip()
+        check(
+            "effects.equipment.navi_cleaned",
+            "Almond J (izlude 108,139)" in desc_2302
+            and all(tag not in desc_2302 for tag in ("<NAVI>", "<INFO>", "</NAVI>", "</INFO>"))
+            and note_2302 == "官方仅提供英文说明，以下保留原文。",
+            f"{desc_2302[:320]!r} / note={note_2302!r}",
+        )
 
         # strengthened variant keeps its own ID and its own official effect
         await page.evaluate("() => { location.hash = '#wiki/cards/5004372'; }")
@@ -539,14 +562,31 @@ async def test_mobile(browser):
         check("mobile.header.in_viewport", all(b["l"] >= -1 and b["r"] <= b["vw"] + 1 and b["w"] > 0 for b in boxes), str(boxes))
         check("mobile.tap_targets", all(b["h"] >= 32 for b in boxes)
               and await page.locator("#mobileMoreBtn").evaluate("(el) => el.getBoundingClientRect().height") >= 44, str(boxes))
+        nav_links = await page.evaluate("""() => [...document.querySelectorAll('.header-nav .header-link')].map(a => {
+            const r = a.getBoundingClientRect();
+            return {href: a.getAttribute('href'), display: getComputedStyle(a).display,
+                    l: r.left, r: r.right, w: r.width, h: r.height, vw: innerWidth};
+        })""")
+        check(
+            "mobile.nav.primary_links",
+            len(nav_links) == 2
+            and [n["href"] for n in nav_links] == ["index.html", "./wiki.html"]
+            and all(n["display"] != "none" and n["l"] >= -1 and n["r"] <= n["vw"] + 1 and n["w"] > 0 and n["h"] >= 44 for n in nav_links),
+            str(nav_links),
+        )
         await page.locator("#mobileMoreBtn").click()
         await page.wait_for_function("() => !document.getElementById('mobileMorePanel').hidden")
+        theme_options = await page.evaluate("() => [...document.querySelectorAll('#mobileThemeSelect option')].map(o => o.value)")
         check("mobile.more_panel", await page.locator("#mobileMorePanel .lang-btn").count() == 2
-              and await page.locator("#mobileThemeSelect option").count() >= 3, str(boxes))
+              and theme_options == ["auto", "light", "dark"], f"{theme_options} {boxes}")
         await page.locator("#mobileThemeSelect").select_option("dark")
         await page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'")
         await page.locator("#mobileThemeSelect").select_option("light")
         await page.wait_for_function("() => document.documentElement.dataset.theme === 'light'")
+        check(
+            "mobile.more.theme_switch_sync",
+            await page.input_value("#themeSelect") == "light" and await page.input_value("#mobileThemeSelect") == "light",
+        )
         await page.keyboard.press("Escape")
         await page.wait_for_function("() => document.getElementById('mobileMorePanel').hidden")
 
@@ -608,7 +648,7 @@ async def test_wiki_enhancements(browser, signals_acc):
         meta = await page.locator("#wikiMetaBar").inner_text()
         check(
             "wiki.metabar.data",
-            "官方数据版本" in meta and "数据时间" in meta and "20261224d" in meta
+            "官方数据版本" in meta and "数据时间" in meta and SOURCE_VERSION in meta
             and "本服快照（27 名玩家）" in meta and "数据时间: —" not in meta,
             repr(meta),
         )

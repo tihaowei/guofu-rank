@@ -941,6 +941,43 @@ async def test_motion_and_touch(browser, page_url: str) -> None:
             f"targets={targets}",
         )
 
+        nav = await page.evaluate(
+            """() => [...document.querySelectorAll('.header-nav .header-link')].map(a => {
+                const r = a.getBoundingClientRect();
+                const cs = getComputedStyle(a);
+                return {href: a.getAttribute('href'), text: (a.textContent || '').trim(),
+                        display: cs.display, l: r.left, r: r.right, h: r.height, vw: innerWidth};
+            })"""
+        )
+        check(
+            "mobile.header.nav_links_visible",
+            len(nav) == 2
+            and [n["href"] for n in nav] == ["./", "./wiki.html"]
+            and all(n["display"] != "none" and n["l"] >= -1 and n["r"] <= n["vw"] + 1 and n["h"] >= 44 for n in nav),
+            str(nav),
+        )
+        await page.click("#mobileMoreBtn")
+        await page.wait_for_selector("#mobileMorePanel:not([hidden])", timeout=5000)
+        theme_options = await page.evaluate(
+            "() => [...document.querySelectorAll('#mobileThemeSelect option')].map(o => o.value)"
+        )
+        check(
+            "mobile.more.theme_options",
+            theme_options == ["auto", "light", "dark"],
+            str(theme_options),
+        )
+        await page.select_option("#mobileThemeSelect", "dark")
+        await page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'", timeout=5000)
+        check(
+            "mobile.more.theme_switch_sync",
+            await page.input_value("#themeSelect") == "dark"
+            and await page.input_value("#mobileThemeSelect") == "dark",
+        )
+        await page.select_option("#mobileThemeSelect", "auto")
+        await page.wait_for_function("() => document.documentElement.dataset.theme === 'auto'", timeout=5000)
+        await page.keyboard.press("Escape")
+        await page.wait_for_function("() => document.getElementById('mobileMorePanel').hidden", timeout=5000)
+
         await page.emulate_media(reduced_motion="reduce")
         await page.wait_for_timeout(30)
         check(
