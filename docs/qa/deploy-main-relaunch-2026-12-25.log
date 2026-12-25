@@ -1,0 +1,9 @@
+[main] head=23036250e99183b02fa67e9940599bc3a6604eb4 tree=52252cd01d9d9e1744ca8634c0ab1241e94b3640 remote_blobs=3891 local_files=3904
+[main] changed=16 (added=13 modified=3 deleted=0)
+  added docs/qa/live-relaunch-2026-12-25.log, docs/qa/live-relaunch-shots/*.png (12)
+  modified docs/qa/acceptance-2026-12-25-redesign.md, docs/qa/deploy-main-backfill-2026-12-25-desc-zh.log, scripts/qa_live_effects.py
+[main] first flat POST /git/trees returned HTTP 502 then HTTP 422 (request timed out, input too large); switched to bottom-up per-directory full explicit trees (21 tree objects, no base_tree reuse)
+[main] tree created & verified: fee3fa882b58440f001d1bdbf2d67ff8fa005e53 blobs=3904 mismatched=0 extra=0 truncated=False
+[main] commit=8ab55ed5c9299909d631a7b43a6fde3a85aa9d8d parent=23036250e99183b02fa67e9940599bc3a6604eb4
+[main] ref updated force=true
+[gh-pages] unchanged head=678039d6417d72d0df5b932d3f44710ae1943481 tree=3b7eee9ddaf88c2c5dc1fd16f967f7ed6e3a377f (3669 blobs, build version 86646b642c)
