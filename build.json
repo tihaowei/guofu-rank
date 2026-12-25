@@ -1,6 +1,6 @@
 {
-  "version": "86646b642c",
-  "builtAt": "2026-12-25T07:46:36Z",
+  "version": "b5bfe55b31",
+  "builtAt": "2026-12-25T16:35:55Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
   "wiki": {
@@ -9,17 +9,17 @@
       "skills": 297,
       "talents": 3013,
       "equipment": 846,
-      "items": 1211,
+      "items": 1137,
       "cards": 3950,
       "monsters": 384,
       "stages": 97,
-      "maps": 58,
+      "maps": 45,
       "pets": 56
     },
-    "indexCount": 9952,
+    "indexCount": 9865,
     "gearLookup": {
-      "equipment": 90,
-      "cards": 258,
+      "equipment": 93,
+      "cards": 282,
       "skills": 60
     },
     "official": {
@@ -29,14 +29,14 @@
       "equipmentWithWtypeName": 445
     },
     "files": 3657,
-    "bytes": 36128725,
-    "sha256": "dcca6726e4393b9d857a50523979feb48bc4e58313a96bda2c9da490562e83ba"
+    "bytes": 36067457,
+    "sha256": "42ad0eca7b39060c55e6e129370265bca63a4c35aa80207f0ffd169b086ec9e2"
   },
   "files": [
     {
       "path": "index.html",
       "bytes": 10867,
-      "sha256": "10ac490c8636adf6652fbb725cffda45de0560b716aebaf820940e45c55e666d"
+      "sha256": "2086a11b566b5fc610f5be581b81a43e8ef599bc7668e27f496cd7800d5d1458"
     },
     {
       "path": "styles.css",
@@ -46,7 +46,7 @@
     {
       "path": "app.js",
       "bytes": 118596,
-      "sha256": "07bec47e90b50bfad832665fc489bb29667f3e8c0b930f2d4c845fb2097994b8"
+      "sha256": "742c23d192bc38c424251fdc4a7e48e8ab3810e735cb82d8d4eb955d252426ac"
     },
     {
       "path": "i18n.js",
@@ -56,7 +56,7 @@
     {
       "path": "wiki.html",
       "bytes": 4540,
-      "sha256": "08bdc1ad34edad740e42539f34d07089a5e8668c0218be95a5f777558a0059e8"
+      "sha256": "7b5b0c173771c261218ccdf0122a95afe2b523851b86c1dc0e40994c0da2bf5e"
     },
     {
       "path": "wiki.css",
@@ -66,7 +66,7 @@
     {
       "path": "wiki.js",
       "bytes": 53235,
-      "sha256": "4f491ed8a10a2160829ec04861d70d7ea3a06132a269e42288f72cd0f7fa8a74"
+      "sha256": "d643e7145dd1e92747c245fa18dfc7c7db04a5bf4ae789c18d316cdaa6943963"
     },
     {
       "path": "config.js",
@@ -80,8 +80,8 @@
     },
     {
       "path": "data/profiles.json",
-      "bytes": 290567,
-      "sha256": "6fa872ff839ab2b92e5cd1caea1a43701144037d20e03cac3fba8556d9a046cf"
+      "bytes": 295297,
+      "sha256": "2fe793efc0c5c22d736a9b26f7ea4c8987e473970354c0cb8e14145acf34ea32"
     }
   ]
 }
