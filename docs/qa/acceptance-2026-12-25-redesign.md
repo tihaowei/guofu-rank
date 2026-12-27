@@ -242,7 +242,7 @@
 
 ### 10.6 提交与回填记录
 
-- main 发布提交：[[MAIN_A_HASH]]。
+- main 发布提交：`c318d23ba4b3f6443728ba91d12a32d652d4c0fa`。
 - main 回填提交：[[MAIN_B_HASH]]。
 - 最终记录提交：[[MAIN_C_HASH]]。
 - 最终日志提交：[[MAIN_D_LINE]]。
