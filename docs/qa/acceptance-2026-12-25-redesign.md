@@ -244,5 +244,5 @@
 
 - main 发布提交：`c318d23ba4b3f6443728ba91d12a32d652d4c0fa`。
 - main 回填提交：`e322cdf690a88843dd927e7cabd6891e6acdd29b`。
-- 最终记录提交：[[MAIN_C_HASH]]。
-- 最终日志提交：[[MAIN_D_LINE]]。
+- 最终记录提交：`04e1a93a00fa242f6052e675e6234da62ed4a275`。
+- 最终日志提交：本文件所在提交（父 `04e1a93a00fa242f6052e675e6234da62ed4a275`）：入库 `docs/qa/deploy-main-record-2026-12-27-refresh.log` 并记录上述记录提交；`main` 与本地源码/文档快照一致（仅 `gh-pages` 额外含空 `.nojekyll`，符合预期）。
