@@ -204,7 +204,7 @@ async def main() -> int:
     counts = {k: len(lookup.get(k) or {}) for k in ("equipment", "cards", "skills", "talents", "pets", "jobs")}
     check(
         "static.lookup.section_counts",
-        counts == {"equipment": 93, "cards": 282, "skills": 60, "talents": 3013, "pets": 56, "jobs": 40},
+        counts == {"equipment": 91, "cards": 282, "skills": 59, "talents": 3013, "pets": 56, "jobs": 40},
         json.dumps(counts),
     )
     card_raw = (lookup.get("cards") or {}).get("5004372") or {}

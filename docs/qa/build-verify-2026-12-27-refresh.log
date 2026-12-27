@@ -1,0 +1,17 @@
+REBUILD_EXIT=0
+note: snapshot pet picky_acc is not in the exported wiki pack; using raw id
+BUILD OK version=6ed5f33e1d relayBase=https://guofu-rank-relay.pages.dev dev=False out=C:\Users\T\Documents\deepseek-harness\default-workspace\_tmp_dist_verify files=11 wikiFiles=3657 wikiBytes=36061346
+  index.html 10867 B
+  styles.css 73116 B
+  app.js 118596 B
+  i18n.js 41575 B
+  wiki.html 4540 B
+  wiki.css 21894 B
+  wiki.js 53235 B
+  config.js 192 B
+  favicon.svg 328 B
+  data/profiles.json 296394 B
+REBUILD_COMPARE files_local=3668 files_rebuilt=3668 differing_except_build_json=0
+differences []
+local_builtAt 2026-12-27T07:03:56Z
+rebuilt_builtAt 2026-12-27T08:05:52Z

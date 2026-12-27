@@ -1,0 +1,5 @@
+py_compile OK (12 files)
+node --check src/app.js OK
+node --check src/i18n.js OK
+node --check src/wiki.js OK
+SYNTAX_CHECK RESULT=PASS

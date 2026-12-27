@@ -200,3 +200,49 @@
 - main 回填提交：`fd3eabd299f5017c6da9298965b55c92bdf8f1d8`，tree `4094403b7baff5415cf47d06ab621099005c29c7`（3,941 blobs，上传 2 个变更 blob，0 删除；父 `457c9a12abf380ba31b5518fcc43a2011bdf9b49`；完整显式树校验 `mismatched=0`；变更：`docs/qa/acceptance-2026-12-25-redesign.md` 回填本发布哈希、`docs/qa/deploy-main-2026-12-26-refresh.log` 入库；本次回填日志 `docs/qa/deploy-main-backfill-2026-12-26-refresh.log`）。
 - 最终记录提交：`281f787a98350fd3bc36e1f296cd2a5452caa918`，tree `68a50cbbeb1af56ae4e583f2a2e0bdd5c63bcd7d`（3,942 blobs，上传 2 个变更 blob，0 删除；父 `fd3eabd299f5017c6da9298965b55c92bdf8f1d8`；完整显式树校验 `mismatched=0`；变更：本验收文档记录回填提交、`docs/qa/deploy-main-backfill-2026-12-26-refresh.log` 入库）。
 - 最终日志提交：本文件所在提交（父 `281f787a98350fd3bc36e1f296cd2a5452caa918`）：入库 `docs/qa/deploy-main-record-2026-12-26-refresh.log` 并记录上述记录提交；提交后 `main` 与本地源码/文档快照一致（仅 `gh-pages` 额外含空 `.nojekyll`，符合预期）。
+
+## 10. 2026-12-27 国服玩家装备数据抓取刷新
+
+### 10.1 触发与范围
+
+- 用户要求：“国服帮我跑一遍玩家装备数据抓取”。
+- 范围：复用长期测试账号进入主城大厅，被动监听 Top30 玩家 profile 广播 900s；合并公开快照后重建 `local-usage.json`、`gear-lookup.json` 与生产 `dist`，完成本地 QA、`gh-pages` 发布与线上 QA。官方图鉴源数据、英文说明与既有中文译注文案不改，原始 capture（含真实昵称与角色 id）不提交，凭据不写入日志、仓库或构建产物。
+- 抓取脚本只登录并监听大厅广播，不发送 inspect、加好友、聊天、组队、交易或移动操作。
+
+### 10.2 抓取与快照合并
+
+- 首次 WS 瞬态返回 `code 4008`，重试后成功进入大厅：`lobby=1`，大厅在线 39 人，Top30 在线 25 人；900s 抓取完成并退出 0，`Top30 捕获 7/30`。原始输出 `default-workspace\guofu-snapshot-capture-2026-12-27\capture.json` 仅保留在私有工作区，不提交。
+- 捕获 7 名既有玩家：待到秋来九月八我花开后百花杀、妙手空空、欲买桂花同载酒终不似少年游、江山如此多娇引无数英雄竞折腰、波罗丁、悍匪、dodo。
+- 合并：`python scripts/update_profile_snapshot.py <capture.json>` → `SNAPSHOT MERGED players=28 added=0 retained=28 processed=7`；`data/profiles.json` 296,394 字节，generatedAt `2026-12-27T07:03:33Z`，7 名玩家的 capturedAt 为 `2026-12-27T07:01Z`–`07:03Z`。
+- 等级 / Gearscore 变化：dodo 65→99 / 7292→8041；妙手空空 59→99 / 6483→14248；待到秋来九月八我花开后百花杀 99→99 / 17870→20458；悍匪 60→95 / 7414→8197；欲买桂花同载酒终不似少年游 54→99；江山如此多娇引无数英雄竞折腰 52→94；波罗丁 60→79 / 6154→8258（装备、属性、外观与天赋均有变化）。全部为既有玩家，无新增，累计仍为 28 名。
+
+### 10.3 数据与生产构建
+
+- 官方图鉴未刷新，仍为 `20261224d`：9,865 条（职业 40 / 技能 297 / 天赋 3,013 / 装备 846 / 道具 1,137 / 卡片 3,950 / 怪物 384 / 关卡 97 / 地图 45 / 宠物 56）；带说明记录 2,154 条（装备 836 / 道具 974 / 卡片 344），唯一英文说明 957 条；`desc-zh-source.json` 844,113 字节、`texts` 984 / `overrides` 0，官方英文说明与既有中文译注未改。
+- `python scripts/build_local_usage.py` → `players=28 jobs=6 pets=12 equipment=91 items=91 cards=94 skills=59 talents=206`；`data/wiki/local-usage.json` 84,760 字节，generatedAt `2026-12-27T07:03:48Z`，playerCount 28。
+- `python scripts/build_gear_lookup.py` → `equipment=91 cards=282 skills=59 bytes=958226 sha256=4c3ac2745bb3370c7a2b2fb60f58eb6bc6711e2cf6e00c9f6d1909de2f3b472c`（快照宠物 `picky_acc` 不在导出的官方 wiki pack 中，保留 raw id）。
+- `python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev` → `BUILD OK version=6ed5f33e1d relayBase=https://guofu-rank-relay.pages.dev dev=False files=11 wikiFiles=3657 wikiBytes=36061346`；`dist/build.json` builtAt `2026-12-27T07:03:56Z`，wiki sha256 `43455fc1a076846a1654cc295739c91b5261c9c1da2b0fb225fa58412ba55727`；`data/profiles.json` 296,394 字节。
+- 复现校验：`python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev --out <临时目录>` 退出 0，版本与计数一致；3,668 个 dist 文件除 `build.json` 的 builtAt 外逐字节一致（`REBUILD_COMPARE ... differing_except_build_json=0`），日志 `docs/qa/build-verify-2026-12-27-refresh.log`。
+
+### 10.4 本地 QA（静态 `dist`，`http://127.0.0.1:8000`）
+
+- `python -m py_compile scripts/*.py`（12 个脚本）与 `node --check src/app.js src/i18n.js src/wiki.js` 全部通过，日志 `docs/qa/syntax-check-2026-12-27-refresh.log`。
+- `python scripts/qa_site.py` → `QA_SITE CHECKS=68 FAILS=0`（日志 `docs/qa/qa-site-2026-12-27-refresh.log`）；`gear.lookup_official_fields` 期望已更新为装备 91 / 卡片 282 / 技能 59。首跑 `gear.lookup_localized_names` 失败 1 项，原因是断言仍引用本轮快照不再出现的技能 `arrow_shower`；改为快照内实际存在的 `abracadabra`（隨機技能）后通过。
+- `node --test worker/test/worker.test.mjs` → `WORKER_TESTS PASS=24 FAIL=0`（日志 `docs/qa/worker-test-2026-12-27-refresh.log`）。
+- `python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000` → `WIKI_BROWSER CHECKS=265 FAILS=0`（日志 `docs/qa/local-wiki-browser-2026-12-27-refresh.log`）。
+- `python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --skip-live --skip-real-429` → `BROWSER_QA CHECKS=154 FAILS=0`（日志 `docs/qa/local-browser-2026-12-27-refresh.log`）；两个跳过开关仅跳过依赖上游实时接口的用例。首跑 `gear.viewer_snapshot_and_wiki_mapping` 失败 1 项，原因是测试夹具仍硬编码 `arrow_shower`；改为从 `data/wiki/gear-lookup.json` 动态选取快照技能并构造断言后通过。
+- `python scripts/qa_live_effects.py --base http://127.0.0.1:8000 --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/local-refresh2-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0`），日志 `docs/qa/local-effects-2026-12-27-refresh.log`，截图 12 张 `docs/qa/local-refresh2-shots/`。
+
+### 10.5 生产发布与线上验收
+
+- `gh-pages` 发布：commit `c46043fa9a418fd6ba98ff2d7fdfc4385e5cc48c`，tree `3b030a54de438f2c1ce484557e2f688c88a8c970`（3,669 blobs，含空 `.nojekyll`；完整显式树校验 `mismatched=0 extra=0 missing=0`；单父 `cecba191facd6ab267e319b1f697cdb364a95560`，force 更新 `refs/heads/gh-pages`；上传 8 个变更 blob、0 删除：`app.js`、`build.json`、`data/profiles.json`、`data/wiki/gear-lookup.json`、`data/wiki/local-usage.json`、`index.html`、`wiki.html`、`wiki.js`；未变子树复用既有 tree SHA，避免扁平 3,669 条创建超时；日志 `docs/qa/deploy-ghpages-2026-12-27-refresh.log`）。
+- 轮询 `https://tihaowei.github.io/guofu-rank/build.json` 匹配本轮版本 `6ed5f33e1d`（builtAt `2026-12-27T07:03:56Z`）。线上与本地 `dist` 的 20 个关键文件（清单同第 9 节）sha256 全部一致：`VERIFY_LIVE total=20 bad=0`，日志 `docs/qa/verify-live-2026-12-27-refresh.log`。
+- 线上图鉴浏览器专项：`python scripts/qa_wiki_browser.py --url https://tihaowei.github.io/guofu-rank` → `WIKI_BROWSER CHECKS=265 FAILS=0`，日志 `docs/qa/live-wiki-browser-2026-12-27-refresh.log`。
+- 线上效果/译注回归：`python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/live-refresh2-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0 aborted_by_navigation=3`，请求主机仅 `guofu-rank-relay.pages.dev` 与 `tihaowei.github.io`），日志 `docs/qa/live-effects-2026-12-27-refresh.log`，截图 12 张 `docs/qa/live-refresh2-shots/`。
+
+### 10.6 提交与回填记录
+
+- main 发布提交：[[MAIN_A_HASH]]。
+- main 回填提交：[[MAIN_B_HASH]]。
+- 最终记录提交：[[MAIN_C_HASH]]。
+- 最终日志提交：[[MAIN_D_LINE]]。

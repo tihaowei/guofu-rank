@@ -1602,6 +1602,10 @@ async def test_player_drawer_snapshot(browser, page_url: str) -> None:
 
 
 async def test_gear_viewer(browser, page_url: str) -> None:
+    lookup = json.loads((ROOT / "data" / "wiki" / "gear-lookup.json").read_text(encoding="utf-8"))
+    lookup_skills = lookup.get("skills") or {}
+    skill_id = "abracadabra" if "abracadabra" in lookup_skills else sorted(lookup_skills)[0]
+    skill_name = lookup_skills[skill_id].get("nameS") or lookup_skills[skill_id]["name"]
     mock = MockRelay()
     snap = snapshot_fixture("测试玩家1")
     snap["players"]["测试玩家1"]["p"]["gear"] = [
@@ -1611,7 +1615,7 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             "affixes": [
                 {"stat": "cd", "value": 0.10},
                 {"stat": "area", "value": 0.10},
-                {"stat": "skill", "skill": "arrow_shower", "value": 0.17},
+                {"stat": "skill", "skill": skill_id, "value": 0.17},
                 {"stat": "str", "value": 10},
             ],
         },
@@ -1656,7 +1660,7 @@ async def test_gear_viewer(browser, page_url: str) -> None:
             and "官方计算基础属性" in detail and "按实例的精炼、品质、星级、阶级换算" in detail
             and "第 10 阶" in detail and "当前阶级" in detail and "★ +10 STR" in detail
             and "急速 +10" in detail and "范围 +10%（技能效果、光环）" in detail
-            and "箭雨 伤害 +17%" in detail and "+10 STR" in detail
+            and f"{skill_name} 伤害 +17%" in detail and "+10 STR" in detail
             and "官方未提供" in detail
             and await page.locator("#gearDetail details.desc-original").count() == 0
             and "官方未提供繁中" not in detail

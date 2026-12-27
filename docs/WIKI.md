@@ -35,16 +35,16 @@ data/wiki/
 
 `data/wiki/index.json` 是搜索用的轻量索引，每项至少含 `cat`、`id`、`name`、`nameS`、`en`、`icon`、`image`、`sub`、`search`；`search` 文本由官方 `desc` 与 `descZh`/`descZhS` 各截取前 240 字符连同 ID/名称/英文名/元数据拼接而成，中英文关键词都能命中。分类文件统一为 `{schemaVersion, cat, count, items}`；每条记录保留 `id`、名称、英文名、描述、图标/图片路径与分类专属字段（例如职业 `branches` / `tier` / `hp`，装备 `slot` / `wtypeName` / `effects` / `tierEffects` / `cards` / `holders`，卡片 `compound` / `effects` / `bonuses` / `cardSlots` / `holders`）。带说明的记录另含 `descZh`（繁体）与 `descZhS`（简体）；`desc` 为空的记录不生成译文字段。`cards[].effects` 与 `cards[].effectsS` 为 3,950 张卡片全量非空的官方效果行；装备 `effects`/`effectsS` 覆盖 58 条带静态效果的装备，`tierEffects`/`tierEffectsS` 为 756 条装备的 12 阶嵌套数组（`tierEffects[0]` 为第 1 阶），`wtypeName`/`wtypeNameS` 覆盖 445 条。`cardSlots` 属于历史字段，只在原始 JSON 中保留，图鉴与详情抽屉主界面不展示。完整字段以 `data/wiki/meta.json` 的 `source` 与各分类 JSON 为准。
 
-`data/wiki/gear-lookup.json` 供玩家详情抽屉使用，schemaVersion 3，顶层为 `{schemaVersion:3, sourceVersion, equipment, cards, skills, talents, pets, jobs}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/武器类型（`wtypeName`/`wtypeNameS`）/官方说明与译注（`desc`/`descS`/`descZh`/`descZhS`）/静态官方效果（`effects`/`effectsS`）/12 阶阶级效果（`tierEffects`/`tierEffectsS`）/职业限制/状态；`cards` 同时保留原始变体卡号（如 `5004372`）与基础卡 ID（如 `4372`，玩家卡片实例 `%10000` 的回落键），含名称/描述与译注（`desc`/`descS`/`descZh`/`descZhS`）/卡图与缩略图/怪物/合成部位/官方效果（`effects`/`effectsS`）/加成/状态；`skills` 以技能 key 为键，含名称/英文名；`talents` 为全部 3,013 条天赋的名称与职业/分支信息，`pets` 为 56 条宠物名称/图标，`jobs` 为 40 条职业名称。当前 `equipment` 93 / `cards` 282 / `skills` 60。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。该文件由 `scripts/build_gear_lookup.py` 在 `update_wiki.py` 之后生成（`update_wiki.py` 同步调用生成逻辑），当前为 964,525 字节。
+`data/wiki/gear-lookup.json` 供玩家详情抽屉使用，schemaVersion 3，顶层为 `{schemaVersion:3, sourceVersion, equipment, cards, skills, talents, pets, jobs}`：`equipment` 以 itemId 为键，含名称/英文名/图标/部位/基础属性/武器类型（`wtypeName`/`wtypeNameS`）/官方说明与译注（`desc`/`descS`/`descZh`/`descZhS`）/静态官方效果（`effects`/`effectsS`）/12 阶阶级效果（`tierEffects`/`tierEffectsS`）/职业限制/状态；`cards` 同时保留原始变体卡号（如 `5004372`）与基础卡 ID（如 `4372`，玩家卡片实例 `%10000` 的回落键），含名称/描述与译注（`desc`/`descS`/`descZh`/`descZhS`）/卡图与缩略图/怪物/合成部位/官方效果（`effects`/`effectsS`）/加成/状态；`skills` 以技能 key 为键，含名称/英文名；`talents` 为全部 3,013 条天赋的名称与职业/分支信息，`pets` 为 56 条宠物名称/图标，`jobs` 为 40 条职业名称。当前 `equipment` 91 / `cards` 282 / `skills` 59。名称（`name` 繁体、`nameS` 简体）优先采用官方客户端内置的繁体中文名称表，简体由官方 `zhcn.js` 的 T2S 表转换；`update_wiki.py` 从官方静态模块 `soul_linker` 的内嵌名称表回填，前端查表时还会对条目名做规范化回退。该文件由 `scripts/build_gear_lookup.py` 在 `update_wiki.py` 之后生成（`update_wiki.py` 同步调用生成逻辑），当前为 958,226 字节。
 
 `data/wiki/local-usage.json` 是**本服公开快照聚合**，不是官方数据。由 `scripts/build_local_usage.py` 读取 `data/profiles.json` 的 28 名玩家离线生成，页面与构建过程都不发网络请求。结构：
 
 ```json
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-25T04:15:40Z",
+  "generatedAt": "2026-12-27T07:03:48Z",
   "source": "本地玩家快照（data/profiles.json）",
-  "playerCount": 27,
+  "playerCount": 28,
   "categories": {
     "equipment": { "<itemId>": { "players": ["玩家名"], "occurrences": 10 } },
     "cards": { "<baseCardId>": { "players": ["玩家名"], "occurrences": 12,
@@ -55,10 +55,10 @@ data/wiki/
 ```
 
 - `players` 按玩家名去重，`occurrences` 为快照中出现次数；`cards` 以 `%10000` 基础卡 ID 聚合，同时保留原始变体统计。
-- 当前类别条目数：jobs 7 / pets 12 / equipment 93 / items 93 / cards 94 / skills 60 / talents 206。
+- 当前类别条目数：jobs 6 / pets 12 / equipment 91 / items 91 / cards 94 / skills 59 / talents 206。
 - 主页“本服玩家正在使用”取使用最多的 18 个条目；详情页合并“本榜持有玩家”为单一聚合区，显示去重人数、出现次数与玩家名（链到榜单抽屉深链），并明确标注“来自本服快照（28 名玩家）”。旧的 `holders` 字段仅作为无 `local-usage.json` 时的回退。
 
-当前构建 `data/wiki/` 共 3,657 个文件（含 desc-zh-source.json、gear-lookup.json、local-usage.json 与 assets）、36,067,457 字节，图鉴本体为 10 类、9,865 条（职业 40 / 技能 297 / 天赋 3,013 / 装备 846 / 道具 1,137 / 卡片 3,950 / 怪物 384 / 关卡 97 / 地图 45 / 宠物 56），数据版本 `20261224d`；其中 2,154 条带官方说明的记录全部带非官方中文译注（957 条唯一说明）。
+当前构建 `data/wiki/` 共 3,657 个文件（含 desc-zh-source.json、gear-lookup.json、local-usage.json 与 assets）、36,061,346 字节，图鉴本体为 10 类、9,865 条（职业 40 / 技能 297 / 天赋 3,013 / 装备 846 / 道具 1,137 / 卡片 3,950 / 怪物 384 / 关卡 97 / 地图 45 / 宠物 56），数据版本 `20261224d`；其中 2,154 条带官方说明的记录全部带非官方中文译注（957 条唯一说明）。
 
 ### 官方效果与装备资料抽取
 

@@ -483,7 +483,7 @@ def main() -> int:
                 gear_official_bad.append(str(key))
         check(
             "gear.lookup_official_fields",
-            gear_section_counts == {"equipment": 93, "cards": 282, "skills": 60}
+            gear_section_counts == {"equipment": 91, "cards": 282, "skills": 59}
             and not gear_official_bad
             and any("+175% 肉類回復量" in line for line in gear_card_records.get("5004372", {}).get("effects") or [])
             and any("+50% 肉類回復量" in line for line in gear_card_records.get("4372", {}).get("effects") or [])
@@ -553,7 +553,7 @@ def main() -> int:
             and gear_lookup.get("cards", {}).get("4372", {}).get("name") == "白素貞卡片"
             and gear_lookup.get("cards", {}).get("4372", {}).get("nameS") == "白素贞卡片"
             and gear_lookup.get("cards", {}).get("5004372", {}).get("name") == "白素貞卡片"
-            and gear_lookup.get("skills", {}).get("arrow_shower", {}).get("name") == "箭雨",
+            and gear_lookup.get("skills", {}).get("abracadabra", {}).get("name") == "隨機技能",
             f"localized={localized_counts} placeholders={placeholder_cards} totals={gear_section_counts}",
         )
         check(

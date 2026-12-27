@@ -215,7 +215,7 @@ function connect() {
     });
     ws.addEventListener('error', () => { if (!welcomed) reject(new Error('WebSocket 连接错误')); });
     ws.addEventListener('close', event => {
-      if (!welcomed) { reject(new Error(`WebSocket 在 welcome 前关闭（code ${event.code}）`)); return; }
+      if (!welcomed) { reject(new Error(`WebSocket 在 welcome 前关闭（code ${event.code}${event.reason ? ` reason=${event.reason}` : ''}）`)); return; }
       if (stopping) return;
       console.log(`WebSocket 断开（code ${event.code}），2 秒后重连`);
       setTimeout(() => { connect().catch(err => console.error(`重连失败：${String(err?.message || err)}`)); }, 2000);
