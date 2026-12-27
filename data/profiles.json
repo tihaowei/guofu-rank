@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-25T16:33:47Z",
+  "generatedAt": "2026-12-27T07:03:33Z",
   "players": {
     "0o弑o0": {
       "name": "0o弑o0",
@@ -2268,20 +2268,21 @@
           "headMid": 5074,
           "headLow": 5445,
           "weapon": 13002,
-          "offhand": 13002
+          "offhand": 13002,
+          "glow": "f"
         },
-        "pet": "bon_gun"
+        "pet": "seeker"
       },
       "p": {
-        "level": 65,
+        "level": 99,
         "jobLevel": 70,
         "stats": {
-          "str": 6,
-          "agi": 1,
-          "vit": 93,
+          "str": 99,
+          "agi": 99,
+          "vit": 99,
           "int": 1,
           "dex": 1,
-          "luk": 1
+          "luk": 88
         },
         "talents": {
           "thief.1.double_attack": 5,
@@ -2344,7 +2345,7 @@
             "slot": "head_top",
             "itemId": 5084,
             "cards": [
-              5004330,
+              9004372,
               5004403
             ],
             "quality": 4,
@@ -2380,7 +2381,7 @@
             "slot": "head_mid",
             "itemId": 5074,
             "cards": [
-              5004372,
+              5004330,
               5004372
             ],
             "quality": 4,
@@ -2703,15 +2704,15 @@
         ],
         "record": {
           "stage": 21,
-          "bestLevel": 478,
-          "wins": 824,
-          "runs": 1033,
-          "totalKills": 195658067,
-          "mvps": 25
+          "bestLevel": 496,
+          "wins": 1933,
+          "runs": 2188,
+          "totalKills": 395027936,
+          "mvps": 26
         },
-        "gs": 7292
+        "gs": 8041
       },
-      "capturedAt": "2026-12-25T16:32:54.166Z"
+      "capturedAt": "2026-12-27T07:03:08.161Z"
     },
     "gfdgg": {
       "name": "gfdgg",
@@ -4906,18 +4907,19 @@
         "cloth": 27,
         "equip": {
           "headTop": 2264,
-          "weapon": 1244,
-          "offhand": 13027
+          "weapon": 13002,
+          "offhand": 13027,
+          "glow": "f"
         },
         "pet": "bon_gun"
       },
       "p": {
-        "level": 59,
+        "level": 99,
         "jobLevel": 70,
         "stats": {
-          "str": 28,
+          "str": 139,
           "agi": 1,
-          "vit": 70,
+          "vit": 4,
           "int": 1,
           "dex": 1,
           "luk": 1
@@ -4984,7 +4986,7 @@
             "itemId": 2264,
             "cards": [
               5004403,
-              5004188
+              8004372
             ],
             "quality": 4,
             "refine": 8,
@@ -5019,8 +5021,8 @@
             "slot": "head_mid",
             "itemId": 5068,
             "cards": [
-              1004143,
-              1004143
+              9004372,
+              7004357
             ],
             "quality": 4,
             "affixes": [
@@ -5054,8 +5056,8 @@
             "slot": "head_low",
             "itemId": 18505,
             "cards": [
-              1004143,
-              4143
+              34004143,
+              9004143
             ],
             "quality": 4,
             "affixes": [
@@ -5089,7 +5091,7 @@
             "slot": "armor",
             "itemId": 2303,
             "cards": [
-              5004369,
+              5004363,
               5004369
             ],
             "quality": 4,
@@ -5123,50 +5125,50 @@
           },
           {
             "slot": "weapon",
-            "itemId": 1244,
+            "itemId": 13002,
             "cards": [
-              5004147,
-              5004147,
-              4991,
-              5004137
+              5004367,
+              34004985,
+              7004147,
+              8004276
             ],
             "quality": 4,
             "refine": 8,
             "affixes": [
               {
+                "stat": "luk",
+                "value": 10
+              },
+              {
                 "stat": "str",
-                "value": 8
+                "value": 10
               },
               {
-                "stat": "int",
-                "value": 8
-              },
-              {
-                "stat": "crit",
-                "value": 0.08
+                "stat": "cd",
+                "value": 0.1
               },
               {
                 "stat": "flee",
-                "value": 0.08
+                "value": 0.1
               },
               {
                 "stat": "skill",
-                "value": 0.2,
-                "skill": "steal_coin"
+                "value": 0.16,
+                "skill": "venom_knife"
               }
             ],
-            "ilvl": 94,
-            "tier": 8,
+            "ilvl": 10,
+            "tier": 10,
             "star": 8
           },
           {
             "slot": "shield",
             "itemId": 13027,
             "cards": [
-              8004147,
-              5004263,
-              5004203,
-              5004147
+              9004147,
+              7004487,
+              5004487,
+              5004991
             ],
             "quality": 4,
             "refine": 8,
@@ -5201,8 +5203,8 @@
             "slot": "garment",
             "itemId": 2518,
             "cards": [
-              4525,
-              5004174
+              7004359,
+              5004525
             ],
             "quality": 4,
             "refine": 8,
@@ -5238,7 +5240,7 @@
             "itemId": 2422,
             "cards": [
               5004236,
-              4490
+              5004490
             ],
             "quality": 4,
             "refine": 8,
@@ -5273,7 +5275,7 @@
             "slot": "acc1",
             "itemId": 2635,
             "cards": [
-              4144,
+              9004430,
               9004144
             ],
             "quality": 4,
@@ -5308,7 +5310,7 @@
             "itemId": 2747,
             "cards": [
               5004197,
-              5004262
+              5004238
             ],
             "quality": 4,
             "affixes": [
@@ -5340,16 +5342,16 @@
           }
         ],
         "record": {
-          "stage": 12,
-          "bestLevel": 399,
-          "wins": 629,
-          "runs": 962,
-          "totalKills": 125169051,
-          "mvps": 14
+          "stage": 39,
+          "bestLevel": 635,
+          "wins": 1995,
+          "runs": 2491,
+          "totalKills": 324008918,
+          "mvps": 37
         },
-        "gs": 6483
+        "gs": 14248
       },
-      "capturedAt": "2026-12-24T11:16:04.208Z"
+      "capturedAt": "2026-12-27T07:01:50.955Z"
     },
     "尖叫扭曲阴暗的爬行": {
       "name": "尖叫扭曲阴暗的爬行",
@@ -5894,7 +5896,7 @@
             "itemId": 2256,
             "cards": [
               8004372,
-              8004403
+              9004403
             ],
             "quality": 4,
             "affixes": [
@@ -5928,7 +5930,7 @@
             "slot": "head_mid",
             "itemId": 5421,
             "cards": [
-              7004374,
+              8004374,
               9004372
             ],
             "quality": 4,
@@ -5964,7 +5966,7 @@
             "itemId": 2270,
             "cards": [
               9004372,
-              8004357
+              9004357
             ],
             "quality": 4,
             "affixes": [
@@ -5999,7 +6001,7 @@
             "itemId": 2327,
             "cards": [
               8004363,
-              7004386
+              8004989
             ],
             "quality": 4,
             "affixes": [
@@ -6030,44 +6032,6 @@
           },
           {
             "slot": "weapon",
-            "itemId": 13002,
-            "cards": [
-              9004147,
-              8004407,
-              8004263,
-              8004399
-            ],
-            "quality": 4,
-            "refine": 7,
-            "affixes": [
-              {
-                "stat": "agi",
-                "value": 10
-              },
-              {
-                "stat": "vit",
-                "value": 10
-              },
-              {
-                "stat": "cd",
-                "value": 0.1
-              },
-              {
-                "stat": "hp",
-                "value": 50
-              },
-              {
-                "stat": "skill",
-                "value": 0.15,
-                "skill": "volcano"
-              }
-            ],
-            "ilvl": 10,
-            "tier": 10,
-            "star": 1
-          },
-          {
-            "slot": "shield",
             "itemId": 13002,
             "cards": [
               9004147,
@@ -6105,114 +6069,117 @@
             "star": 1
           },
           {
-            "slot": "garment",
-            "itemId": 2554,
+            "slot": "shield",
+            "itemId": 13002,
             "cards": [
-              8004359,
-              7004359
+              9004147,
+              8004407,
+              8004263,
+              8004399
             ],
             "quality": 4,
-            "refine": 0,
+            "refine": 7,
             "affixes": [
               {
-                "stat": "str",
-                "value": 8
+                "stat": "agi",
+                "value": 10
               },
               {
-                "stat": "agi",
-                "value": 8
+                "stat": "vit",
+                "value": 10
               },
               {
                 "stat": "cd",
-                "value": 0.08
+                "value": 0.1
               },
               {
-                "stat": "flee",
-                "value": 0.08
+                "stat": "hp",
+                "value": 50
               },
               {
                 "stat": "skill",
-                "value": 0.19,
-                "skill": "rolling_cutter"
+                "value": 0.15,
+                "skill": "volcano"
               }
             ],
-            "ilvl": 99,
-            "tier": 8,
+            "ilvl": 10,
+            "tier": 10,
             "star": 1
           },
           {
+            "slot": "garment",
+            "itemId": 2518,
+            "cards": [
+              8004359,
+              8004990
+            ],
+            "quality": 4,
+            "refine": 9,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "agi",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "hp",
+                "value": 50
+              },
+              {
+                "stat": "skill",
+                "skill": "rolling_cutter",
+                "value": 0.16
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 10
+          },
+          {
             "slot": "shoes",
-            "itemId": 2432,
+            "itemId": 2441,
             "cards": [
               7004123,
               5004992
             ],
             "quality": 4,
-            "refine": 0,
+            "refine": 9,
             "affixes": [
               {
                 "stat": "str",
-                "value": 8
+                "value": 10
               },
               {
-                "stat": "luk",
-                "value": 8
+                "stat": "agi",
+                "value": 10
               },
               {
-                "stat": "cd",
-                "value": 0.08
+                "stat": "crit",
+                "value": 0.1
               },
               {
                 "stat": "flee",
-                "value": 0.08
+                "value": 0.07
               },
               {
                 "stat": "skill",
-                "value": 0.18,
-                "skill": "cross_ripper_slasher"
+                "skill": "rolling_cutter",
+                "value": 0.12
               }
             ],
             "ilvl": 99,
-            "tier": 8
+            "tier": 10,
+            "star": 10
           },
           {
             "slot": "acc1",
-            "itemId": 2654,
-            "cards": [
-              9004144,
-              8004430
-            ],
-            "quality": 4,
-            "refine": 0,
-            "affixes": [
-              {
-                "stat": "str",
-                "value": 8
-              },
-              {
-                "stat": "vit",
-                "value": 8
-              },
-              {
-                "stat": "cd",
-                "value": 0.08
-              },
-              {
-                "stat": "flee",
-                "value": 0.08
-              },
-              {
-                "stat": "skill",
-                "value": 0.2,
-                "skill": "rolling_cutter"
-              }
-            ],
-            "ilvl": 99,
-            "tier": 8,
-            "star": 1
-          },
-          {
-            "slot": "acc2",
             "itemId": 2654,
             "cards": [
               8004430,
@@ -6246,19 +6213,55 @@
             "ilvl": 99,
             "tier": 8,
             "star": 1
+          },
+          {
+            "slot": "acc2",
+            "itemId": 2654,
+            "cards": [
+              9004144,
+              8004430
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 8
+              },
+              {
+                "stat": "vit",
+                "value": 8
+              },
+              {
+                "stat": "cd",
+                "value": 0.08
+              },
+              {
+                "stat": "flee",
+                "value": 0.08
+              },
+              {
+                "stat": "skill",
+                "value": 0.2,
+                "skill": "rolling_cutter"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 8,
+            "star": 1
           }
         ],
         "record": {
           "stage": 25,
           "bestLevel": 653,
-          "wins": 1478,
-          "runs": 1897,
-          "totalKills": 267307810,
-          "mvps": 34
+          "wins": 2184,
+          "runs": 2729,
+          "totalKills": 361052117,
+          "mvps": 43
         },
-        "gs": 17870
+        "gs": 20458
       },
-      "capturedAt": "2026-12-25T16:25:54.537Z"
+      "capturedAt": "2026-12-27T07:03:17.003Z"
     },
     "悍匪": {
       "name": "悍匪",
@@ -6273,20 +6276,21 @@
           "headTop": 5022,
           "headLow": 5445,
           "weapon": 13002,
-          "offhand": 13002
+          "offhand": 13002,
+          "glow": "f"
         },
         "pet": "baphomet_jr"
       },
       "p": {
-        "level": 60,
+        "level": 95,
         "jobLevel": 70,
         "stats": {
-          "str": 31,
-          "agi": 1,
-          "vit": 93,
+          "str": 99,
+          "agi": 99,
+          "vit": 99,
           "int": 1,
           "dex": 1,
-          "luk": 1
+          "luk": 56
         },
         "talents": {
           "thief.1.double_attack": 5,
@@ -6349,7 +6353,7 @@
             "slot": "head_top",
             "itemId": 5022,
             "cards": [
-              5004372,
+              9004372,
               5004372
             ],
             "quality": 4,
@@ -6455,8 +6459,8 @@
             "slot": "armor",
             "itemId": 2338,
             "cards": [
-              5004114,
-              5004114
+              5004426,
+              5004426
             ],
             "quality": 4,
             "refine": 5,
@@ -6708,15 +6712,15 @@
         ],
         "record": {
           "stage": 21,
-          "bestLevel": 485,
-          "wins": 691,
-          "runs": 1614,
-          "totalKills": 130980391,
-          "mvps": 24
+          "bestLevel": 511,
+          "wins": 1484,
+          "runs": 2500,
+          "totalKills": 273353159,
+          "mvps": 25
         },
-        "gs": 7414
+        "gs": 8197
       },
-      "capturedAt": "2026-12-25T16:31:22.480Z"
+      "capturedAt": "2026-12-27T07:01:27.042Z"
     },
     "戴立辉": {
       "name": "戴立辉",
@@ -8112,15 +8116,15 @@
         "pet": "bon_gun"
       },
       "p": {
-        "level": 54,
+        "level": 99,
         "jobLevel": 70,
         "stats": {
-          "str": 46,
-          "agi": 1,
+          "str": 99,
+          "agi": 99,
           "vit": 99,
           "int": 1,
           "dex": 1,
-          "luk": 1
+          "luk": 88
         },
         "talents": {
           "thief.1.double_attack": 5,
@@ -8544,16 +8548,16 @@
           }
         ],
         "record": {
-          "stage": 17,
-          "bestLevel": 480,
-          "wins": 1073,
-          "runs": 1836,
-          "totalKills": 205947310,
-          "mvps": 18
+          "stage": 21,
+          "bestLevel": 513,
+          "wins": 1685,
+          "runs": 2468,
+          "totalKills": 315702306,
+          "mvps": 24
         },
         "gs": 9320
       },
-      "capturedAt": "2026-12-25T16:29:44.283Z"
+      "capturedAt": "2026-12-27T07:03:09.276Z"
     },
     "江山如此多娇引无数英雄竞折腰": {
       "name": "江山如此多娇引无数英雄竞折腰",
@@ -8574,12 +8578,12 @@
         "pet": "bon_gun"
       },
       "p": {
-        "level": 52,
+        "level": 94,
         "jobLevel": 70,
         "stats": {
-          "str": 30,
-          "agi": 1,
-          "vit": 93,
+          "str": 91,
+          "agi": 3,
+          "vit": 99,
           "int": 1,
           "dex": 1,
           "luk": 1
@@ -9005,22 +9009,22 @@
           }
         ],
         "record": {
-          "stage": 15,
-          "bestLevel": 472,
-          "wins": 842,
-          "runs": 2333,
-          "totalKills": 188600249,
-          "mvps": 16
+          "stage": 21,
+          "bestLevel": 544,
+          "wins": 1577,
+          "runs": 3103,
+          "totalKills": 331653975,
+          "mvps": 25
         },
         "gs": 8676
       },
-      "capturedAt": "2026-12-25T16:22:23.192Z"
+      "capturedAt": "2026-12-27T07:01:13.574Z"
     },
     "波罗丁": {
       "name": "波罗丁",
       "look": {
         "job": "thief",
-        "promotion": "assassin",
+        "promotion": "guillotine_cross",
         "gender": "m",
         "hair": 1,
         "hairColor": 16,
@@ -9029,14 +9033,16 @@
           "headTop": 5022,
           "headLow": 2266,
           "weapon": 13002,
-          "offhand": 1229
-        }
+          "offhand": 1229,
+          "glow": "f"
+        },
+        "pet": "baphomet_jr"
       },
       "p": {
-        "level": 60,
-        "jobLevel": 50,
+        "level": 79,
+        "jobLevel": 70,
         "stats": {
-          "str": 37,
+          "str": 134,
           "agi": 1,
           "vit": 1,
           "int": 1,
@@ -9075,15 +9081,36 @@
           "assassin.2.p5": 5,
           "assassin.2.p6": 5,
           "assassin.2.s2bf": 1,
-          "assassin.2.s1af": 1
+          "assassin.2.s1af": 1,
+          "guillotine_cross.0.s1": 1,
+          "guillotine_cross.0.p0": 5,
+          "guillotine_cross.0.s1b1": 3,
+          "guillotine_cross.0.p1": 5,
+          "guillotine_cross.0.p2": 5,
+          "guillotine_cross.0.s2": 1,
+          "guillotine_cross.0.s1b2": 3,
+          "guillotine_cross.0.s2a1": 2,
+          "guillotine_cross.0.p3": 5,
+          "guillotine_cross.0.p4": 5,
+          "guillotine_cross.0.s1b3": 3,
+          "guillotine_cross.0.s2a2": 3,
+          "guillotine_cross.0.s2a3": 3,
+          "guillotine_cross.0.p5": 5,
+          "guillotine_cross.0.p7": 5,
+          "guillotine_cross.0.s1b4": 2,
+          "guillotine_cross.0.p6": 4,
+          "guillotine_cross.0.p8": 5,
+          "guillotine_cross.0.s2af": 1,
+          "guillotine_cross.0.s1bf": 1,
+          "guillotine_cross.0.s2a4": 3
         },
         "gear": [
           {
             "slot": "head_top",
             "itemId": 5022,
             "cards": [
-              1004143,
-              1004143
+              9004372,
+              5004198
             ],
             "quality": 4,
             "refine": 8,
@@ -9154,7 +9181,7 @@
             "itemId": 2266,
             "cards": [
               4403,
-              1004143
+              5004143
             ],
             "quality": 4,
             "affixes": [
@@ -9181,41 +9208,44 @@
               }
             ],
             "ilvl": 99,
-            "tier": 10
+            "tier": 10,
+            "star": 6
           },
           {
             "slot": "armor",
-            "itemId": 2365,
+            "itemId": 2386,
             "cards": [
               4989,
-              4004386
+              5004363
             ],
             "quality": 4,
+            "refine": 8,
             "affixes": [
               {
-                "stat": "dex",
-                "value": 9
+                "stat": "str",
+                "value": 10
               },
               {
                 "stat": "int",
-                "value": 9
+                "value": 10
               },
               {
-                "stat": "cd",
-                "value": 0.09
+                "stat": "crit",
+                "value": 0.1
               },
               {
-                "stat": "hp",
-                "value": 45
+                "stat": "flee",
+                "value": 0.1
               },
               {
                 "stat": "skill",
-                "value": 0.16,
-                "skill": "arrow_shower"
+                "value": 0.17,
+                "skill": "poison_smoke"
               }
             ],
-            "ilvl": 1,
-            "tier": 9
+            "ilvl": 99,
+            "tier": 10,
+            "star": 7
           },
           {
             "slot": "weapon",
@@ -9262,7 +9292,7 @@
             "itemId": 1229,
             "cards": [
               4487,
-              5004147,
+              8004399,
               5004147,
               5004147
             ],
@@ -9371,7 +9401,7 @@
             "slot": "acc1",
             "itemId": 2654,
             "cards": [
-              4197,
+              5004193,
               5004053
             ],
             "quality": 4,
@@ -9406,8 +9436,8 @@
             "slot": "acc2",
             "itemId": 2638,
             "cards": [
-              4144,
-              4197
+              5004144,
+              5004197
             ],
             "quality": 4,
             "refine": 0,
@@ -9440,15 +9470,15 @@
         ],
         "record": {
           "stage": 0,
-          "bestLevel": 361,
-          "wins": 99,
-          "runs": 171,
-          "totalKills": 23515401,
-          "mvps": 3
+          "bestLevel": 474,
+          "wins": 1612,
+          "runs": 1889,
+          "totalKills": 251441799,
+          "mvps": 15
         },
-        "gs": 6154
+        "gs": 8258
       },
-      "capturedAt": "2026-12-24T11:17:15.345Z"
+      "capturedAt": "2026-12-27T07:02:48.264Z"
     },
     "皇帝": {
       "name": "皇帝",

@@ -12,7 +12,7 @@ import {
   jobLabel,
   isCat,
   isJobFilter,
-} from './i18n.js?v=b5bfe55b31';
+} from './i18n.js?v=6ed5f33e1d';
 
 const CONFIG = Object.assign(
   {

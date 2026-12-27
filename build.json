@@ -1,6 +1,6 @@
 {
-  "version": "b5bfe55b31",
-  "builtAt": "2026-12-25T16:35:55Z",
+  "version": "6ed5f33e1d",
+  "builtAt": "2026-12-27T07:03:56Z",
   "relayBase": "https://guofu-rank-relay.pages.dev",
   "dev": false,
   "wiki": {
@@ -18,9 +18,9 @@
     },
     "indexCount": 9865,
     "gearLookup": {
-      "equipment": 93,
+      "equipment": 91,
       "cards": 282,
-      "skills": 60
+      "skills": 59
     },
     "official": {
       "cardsWithEffects": 3950,
@@ -29,14 +29,14 @@
       "equipmentWithWtypeName": 445
     },
     "files": 3657,
-    "bytes": 36067457,
-    "sha256": "42ad0eca7b39060c55e6e129370265bca63a4c35aa80207f0ffd169b086ec9e2"
+    "bytes": 36061346,
+    "sha256": "43455fc1a076846a1654cc295739c91b5261c9c1da2b0fb225fa58412ba55727"
   },
   "files": [
     {
       "path": "index.html",
       "bytes": 10867,
-      "sha256": "2086a11b566b5fc610f5be581b81a43e8ef599bc7668e27f496cd7800d5d1458"
+      "sha256": "e51f639c04ca63d812b5e9170b10d17466fde3c444b8ada9239e5c22dc17e0a7"
     },
     {
       "path": "styles.css",
@@ -46,7 +46,7 @@
     {
       "path": "app.js",
       "bytes": 118596,
-      "sha256": "742c23d192bc38c424251fdc4a7e48e8ab3810e735cb82d8d4eb955d252426ac"
+      "sha256": "10984c711f705970382a9efa2680509e10d3634979581e4b03c67e68089b2463"
     },
     {
       "path": "i18n.js",
@@ -56,7 +56,7 @@
     {
       "path": "wiki.html",
       "bytes": 4540,
-      "sha256": "7b5b0c173771c261218ccdf0122a95afe2b523851b86c1dc0e40994c0da2bf5e"
+      "sha256": "ef372334907c1747f8664000c62a4c2f435994a2a985d5896e61e7624ad49168"
     },
     {
       "path": "wiki.css",
@@ -66,7 +66,7 @@
     {
       "path": "wiki.js",
       "bytes": 53235,
-      "sha256": "d643e7145dd1e92747c245fa18dfc7c7db04a5bf4ae789c18d316cdaa6943963"
+      "sha256": "d57a6a53193f799b8eefdc0b26eb1a396a173dfdea9ebd1331b40bd15f819b77"
     },
     {
       "path": "config.js",
@@ -80,8 +80,8 @@
     },
     {
       "path": "data/profiles.json",
-      "bytes": 295297,
-      "sha256": "2fe793efc0c5c22d736a9b26f7ea4c8987e473970354c0cb8e14145acf34ea32"
+      "bytes": 296394,
+      "sha256": "4ecceeaa6cbb96914854ac8e66e06f74796bb10a367d5289b474b81fb183fa2b"
     }
   ]
 }
