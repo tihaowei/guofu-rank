@@ -290,7 +290,7 @@
 
 ### 11.6 提交与回填记录
 
-- main 发布提交：`__MAIN_A__`（待回填）。
+- main 发布提交：`f22b21889695a7829c2b1b35e9f2bf599ae30af5`，tree `12381f322a7f266c231613db7f6fec989036b5b4`（4,017 blobs，上传 48 个变更 blob，0 删除；父 `f2a80226ea93df882de78ae48946bb8953940830`；完整显式树校验 `mismatched=0 extra=0 missing=0`；发布日志 `docs/qa/deploy-main-2026-12-29-refresh.log` 随本次回填提交入库）。
 - main 回填提交：`__MAIN_B__`（待回填）。
 - 最终记录提交：`__MAIN_C__`（待回填）。
 - 最终日志提交：本文件所在提交（父 `__MAIN_C__`）：入库 `docs/qa/deploy-main-record-2026-12-29-refresh.log` 并记录上述记录提交；`main` 与本地源码/文档快照一致（仅 `gh-pages` 额外含空 `.nojekyll`，符合预期）。
