@@ -1,0 +1,8 @@
+[main] head=b8d1bcb49ec755e57ea8eefd4ef158a01c4fac06 remote_blobs=4018 local_files=4019 changed=2 deleted=0
+[main] changed_files=['docs/qa/acceptance-2026-12-25-redesign.md', 'docs/qa/deploy-main-backfill-2026-12-29-refresh.log']
+[main] deleted_files=[]
+[main] uploaded_blobs=2
+[main] tree=7a36d03f77d2ec3aa341a390f7bf0672fba453aa subtrees=3 reused_subtrees=16
+[main] verified_blobs=4019 mismatched=0 extra=0 missing=0
+[main] commit=b141c520f5dae5e26cb0cf5cd812ef857d76f59d tree=7a36d03f77d2ec3aa341a390f7bf0672fba453aa parent=b8d1bcb49ec755e57ea8eefd4ef158a01c4fac06 uploaded_files=2 deleted_files=0
+[main] commit_message=record: 2026-12-29 main backfill commit + log
