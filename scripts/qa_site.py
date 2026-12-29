@@ -483,7 +483,7 @@ def main() -> int:
                 gear_official_bad.append(str(key))
         check(
             "gear.lookup_official_fields",
-            gear_section_counts == {"equipment": 91, "cards": 282, "skills": 59}
+            gear_section_counts == {"equipment": 95, "cards": 327, "skills": 66}
             and not gear_official_bad
             and any("+175% 肉類回復量" in line for line in gear_card_records.get("5004372", {}).get("effects") or [])
             and any("+50% 肉類回復量" in line for line in gear_card_records.get("4372", {}).get("effects") or [])

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T07:03:33Z",
+  "generatedAt": "2026-12-29T09:03:30Z",
   "players": {
     "0o弑o0": {
       "name": "0o弑o0",
@@ -18,7 +18,7 @@
           "offhand": 13002,
           "glow": "f"
         },
-        "pet": "dokebi"
+        "pet": "nine_tail"
       },
       "p": {
         "level": 99,
@@ -93,7 +93,9 @@
             "itemId": 5022,
             "cards": [
               9004143,
-              7004365
+              7004365,
+              9004372,
+              5004357
             ],
             "quality": 4,
             "refine": 4,
@@ -129,7 +131,9 @@
             "itemId": 5074,
             "cards": [
               8004374,
-              8004403
+              8004403,
+              3004148,
+              5004357
             ],
             "quality": 4,
             "affixes": [
@@ -164,7 +168,9 @@
             "itemId": 2262,
             "cards": [
               7004374,
-              7004372
+              7004372,
+              5004357,
+              5004357
             ],
             "quality": 4,
             "affixes": [
@@ -199,7 +205,9 @@
             "itemId": 2389,
             "cards": [
               7004386,
-              5004363
+              5004363,
+              3004363,
+              7004994
             ],
             "quality": 4,
             "refine": 4,
@@ -275,9 +283,9 @@
             "itemId": 13002,
             "cards": [
               30004980,
-              7004263,
-              5004367,
-              5004399,
+              5004121,
+              5004121,
+              5004121,
               7004487,
               5004991
             ],
@@ -315,7 +323,9 @@
             "itemId": 2518,
             "cards": [
               5004525,
-              5004488
+              5004359,
+              5004359,
+              5004359
             ],
             "quality": 4,
             "refine": 4,
@@ -454,16 +464,16 @@
           }
         ],
         "record": {
-          "stage": 39,
-          "bestLevel": 537,
-          "wins": 2760,
-          "runs": 3506,
-          "totalKills": 508575856,
-          "mvps": 34
+          "stage": 57,
+          "bestLevel": 615,
+          "wins": 4559,
+          "runs": 5338,
+          "totalKills": 758359645,
+          "mvps": 46
         },
-        "gs": 16506
+        "gs": 20649
       },
-      "capturedAt": "2026-12-25T16:33:07.864Z"
+      "capturedAt": "2026-12-29T09:01:31.318Z"
     },
     "CANGKU1": {
       "name": "CANGKU1",
@@ -1390,15 +1400,15 @@
           "offhand": 13412,
           "glow": "f"
         },
-        "pet": "venatu"
+        "pet": "bomb_poring"
       },
       "p": {
-        "level": 95,
+        "level": 99,
         "jobLevel": 70,
         "stats": {
-          "str": 99,
-          "agi": 41,
-          "vit": 99,
+          "str": 150,
+          "agi": 3,
+          "vit": 80,
           "int": 1,
           "dex": 1,
           "luk": 99
@@ -1540,9 +1550,9 @@
             "itemId": 2266,
             "cards": [
               9004357,
-              7004365,
+              9004403,
               9004372,
-              5004403
+              9004374
             ],
             "quality": 4,
             "affixes": [
@@ -1576,10 +1586,10 @@
             "slot": "armor",
             "itemId": 2364,
             "cards": [
-              8004989,
+              9004989,
+              8004363,
               8004485,
-              7004363,
-              7004363
+              8004485
             ],
             "quality": 4,
             "refine": 7,
@@ -1617,7 +1627,9 @@
               9004407,
               9004147,
               34004980,
-              34004985
+              34004985,
+              8004487,
+              8004487
             ],
             "quality": 4,
             "refine": 7,
@@ -1655,7 +1667,9 @@
               8004121,
               8004121,
               9004147,
-              8004487
+              7004121,
+              8004991,
+              5004997
             ],
             "quality": 4,
             "refine": 7,
@@ -1690,10 +1704,10 @@
             "slot": "garment",
             "itemId": 2524,
             "cards": [
-              34004983,
+              9004990,
               9004359,
-              34004983,
-              8004990
+              9004376,
+              5004359
             ],
             "quality": 4,
             "refine": 5,
@@ -1803,9 +1817,9 @@
             "slot": "acc2",
             "itemId": 2790,
             "cards": [
-              8004430,
+              9004430,
               7004197,
-              8004430,
+              9004430,
               7004144
             ],
             "quality": 4,
@@ -1840,14 +1854,14 @@
         "record": {
           "stage": 10,
           "bestLevel": 638,
-          "wins": 2060,
-          "runs": 2564,
-          "totalKills": 290860451,
-          "mvps": 39
+          "wins": 4263,
+          "runs": 4789,
+          "totalKills": 500121726,
+          "mvps": 40
         },
-        "gs": 35951
+        "gs": 42243
       },
-      "capturedAt": "2026-12-25T16:31:56.384Z"
+      "capturedAt": "2026-12-29T09:01:46.954Z"
     },
     "cangku": {
       "name": "cangku",
@@ -3978,6 +3992,469 @@
       },
       "capturedAt": "2026-12-24T11:16:43.559Z"
     },
+    "人体攻击": {
+      "name": "人体攻击",
+      "look": {
+        "job": "thief",
+        "promotion": "guillotine_cross",
+        "gender": "m",
+        "hair": 1,
+        "hairColor": 0,
+        "cloth": 0,
+        "equip": {
+          "headTop": 2279,
+          "headMid": 2286,
+          "headLow": 2288,
+          "weapon": 13002,
+          "offhand": 1143,
+          "glow": "f"
+        }
+      },
+      "p": {
+        "level": 99,
+        "jobLevel": 70,
+        "stats": {
+          "str": 46,
+          "agi": 1,
+          "vit": 99,
+          "int": 1,
+          "dex": 1,
+          "luk": 1
+        },
+        "talents": {
+          "thief.1.double_attack": 5,
+          "thief.1.dagger": 5,
+          "thief.1.quick_hands": 5,
+          "thief.1.strip": 3,
+          "thief.1.raid": 1,
+          "thief.2.improve_dodge": 5,
+          "thief.2.hiding_cd": 3,
+          "thief.2.breath": 2,
+          "thief.2.opportunist": 3,
+          "thief.2.tough": 3,
+          "thief.2.step_dur": 5,
+          "thief.2.step_cd": 2,
+          "thief.2.instinct": 3,
+          "thief.2.dimension_door": 3,
+          "thief.2.ambush": 1,
+          "thief.2.cloaking": 1,
+          "assassin.2.s1": 1,
+          "assassin.2.p0": 5,
+          "assassin.2.s1a1": 3,
+          "assassin.2.p1": 2,
+          "assassin.2.p2": 5,
+          "assassin.2.s1a2": 3,
+          "assassin.2.s2": 1,
+          "assassin.2.s2a1": 2,
+          "assassin.2.p3": 4,
+          "assassin.2.p4": 5,
+          "assassin.2.s2a2": 3,
+          "assassin.2.s1a3": 1,
+          "assassin.2.s2a3": 3,
+          "assassin.2.p5": 5,
+          "assassin.2.p6": 5,
+          "assassin.2.s1af": 1,
+          "assassin.2.s2af": 1,
+          "guillotine_cross.0.s1": 1,
+          "guillotine_cross.0.p0": 5,
+          "guillotine_cross.0.s1b1": 3,
+          "guillotine_cross.0.p1": 5,
+          "guillotine_cross.0.p2": 5,
+          "guillotine_cross.0.s1b2": 3,
+          "guillotine_cross.0.s2": 1,
+          "guillotine_cross.0.s2a1": 2,
+          "guillotine_cross.0.p3": 5,
+          "guillotine_cross.0.s1b3": 3,
+          "guillotine_cross.0.p4": 5,
+          "guillotine_cross.0.s2a2": 3,
+          "guillotine_cross.0.s2a3": 3,
+          "guillotine_cross.0.p5": 5,
+          "guillotine_cross.0.s1b4": 2,
+          "guillotine_cross.0.s2a4": 3,
+          "guillotine_cross.0.p7": 5,
+          "guillotine_cross.0.p8": 5,
+          "guillotine_cross.0.s1bf": 1,
+          "guillotine_cross.0.s2af": 1,
+          "guillotine_cross.0.p6": 4
+        },
+        "gear": [
+          {
+            "slot": "head_top",
+            "itemId": 2279,
+            "cards": [
+              5004403,
+              5004357
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "int",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "armor",
+                "value": 4
+              },
+              {
+                "stat": "skill",
+                "value": 0.1,
+                "skill": "intimidate"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "head_mid",
+            "itemId": 2286,
+            "cards": [
+              2004374,
+              3004372
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "vit",
+                "value": 5
+              },
+              {
+                "stat": "str",
+                "value": 5
+              },
+              {
+                "stat": "area",
+                "value": 0.05
+              },
+              {
+                "stat": "flee",
+                "value": 0.05
+              },
+              {
+                "stat": "skill",
+                "value": 0.18,
+                "skill": "venom_dust"
+              }
+            ],
+            "ilvl": 12,
+            "tier": 5,
+            "star": 8
+          },
+          {
+            "slot": "head_low",
+            "itemId": 2288,
+            "cards": [
+              2004374,
+              1004365
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "luk",
+                "value": 5
+              },
+              {
+                "stat": "vit",
+                "value": 5
+              },
+              {
+                "stat": "crit",
+                "value": 0.05
+              },
+              {
+                "stat": "flee",
+                "value": 0.05
+              },
+              {
+                "stat": "skill",
+                "value": 0.14,
+                "skill": "venom_knife"
+              }
+            ],
+            "ilvl": 12,
+            "tier": 5,
+            "star": 8
+          },
+          {
+            "slot": "armor",
+            "itemId": 2389,
+            "cards": [
+              5004989,
+              5004994
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "dex",
+                "value": 10
+              },
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "armor",
+                "value": 4
+              },
+              {
+                "stat": "skill",
+                "value": 0.14,
+                "skill": "rolling_cutter"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "weapon",
+            "itemId": 13002,
+            "cards": [
+              5004407,
+              5004147,
+              5004276,
+              4004399
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "int",
+                "value": 10
+              },
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "spd",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.15,
+                "skill": "shield_boomerang"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "shield",
+            "itemId": 1143,
+            "cards": [
+              4121,
+              4993,
+              3004407,
+              2004276,
+              5004147,
+              5004407
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "int",
+                "value": 9
+              },
+              {
+                "stat": "luk",
+                "value": 9
+              },
+              {
+                "stat": "area",
+                "value": 0.09
+              },
+              {
+                "stat": "hp",
+                "value": 45
+              },
+              {
+                "stat": "skill",
+                "value": 0.17,
+                "skill": "venom_knife"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 9,
+            "star": 8
+          },
+          {
+            "slot": "garment",
+            "itemId": 2518,
+            "cards": [
+              5004990,
+              5004359
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "luk",
+                "value": 10
+              },
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "armor",
+                "value": 4
+              },
+              {
+                "stat": "skill",
+                "value": 0.13,
+                "skill": "raid"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "shoes",
+            "itemId": 2421,
+            "cards": [
+              1004992,
+              4004236
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "agi",
+                "value": 10
+              },
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "hp",
+                "value": 50
+              },
+              {
+                "stat": "skill",
+                "value": 0.15,
+                "skill": "storm_gust"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "acc1",
+            "itemId": 2790,
+            "cards": [
+              4004430,
+              5004144
+            ],
+            "quality": 4,
+            "affixes": [
+              {
+                "stat": "luk",
+                "value": 9
+              },
+              {
+                "stat": "dex",
+                "value": 9
+              },
+              {
+                "stat": "crit",
+                "value": 0.09
+              },
+              {
+                "stat": "armor",
+                "value": 3.6
+              },
+              {
+                "stat": "skill",
+                "value": 0.1,
+                "skill": "estin"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 9,
+            "star": 8
+          },
+          {
+            "slot": "acc2",
+            "itemId": 2718,
+            "cards": [
+              5004197,
+              4004238
+            ],
+            "quality": 4,
+            "affixes": [
+              {
+                "stat": "int",
+                "value": 9
+              },
+              {
+                "stat": "agi",
+                "value": 9
+              },
+              {
+                "stat": "crit",
+                "value": 0.09
+              },
+              {
+                "stat": "hp",
+                "value": 45
+              },
+              {
+                "stat": "skill",
+                "value": 0.2,
+                "skill": "steal_coin"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 9,
+            "star": 8
+          }
+        ],
+        "record": {
+          "stage": 17,
+          "bestLevel": 516,
+          "wins": 1187,
+          "runs": 2404,
+          "totalKills": 216943684,
+          "mvps": 19
+        },
+        "gs": 8982
+      },
+      "capturedAt": "2026-12-29T09:02:10.032Z"
+    },
     "刘能刺客": {
       "name": "刘能刺客",
       "look": {
@@ -4453,7 +4930,7 @@
           "offhand": 13002,
           "glow": "f"
         },
-        "pet": "familiar"
+        "pet": "poison_spore"
       },
       "p": {
         "level": 99,
@@ -4527,10 +5004,10 @@
             "slot": "head_top",
             "itemId": 5022,
             "cards": [
-              9004403,
-              9004372,
+              9004148,
+              10004372,
               9004374,
-              8004374
+              9004403
             ],
             "quality": 4,
             "refine": 8,
@@ -4564,8 +5041,8 @@
             "slot": "head_mid",
             "itemId": 5068,
             "cards": [
-              5004148,
-              9004143
+              9004143,
+              8004374
             ],
             "quality": 4,
             "affixes": [
@@ -4598,10 +5075,10 @@
             "slot": "head_low",
             "itemId": 5113,
             "cards": [
+              9004357,
               8004374,
-              8004403,
-              5004357,
-              8004365
+              8004148,
+              8004403
             ],
             "quality": 4,
             "affixes": [
@@ -4634,9 +5111,9 @@
             "slot": "armor",
             "itemId": 2321,
             "cards": [
-              8004485,
-              8004363,
-              5004989
+              9004989,
+              9004994,
+              9004363
             ],
             "quality": 4,
             "affixes": [
@@ -4669,11 +5146,11 @@
             "slot": "weapon",
             "itemId": 13002,
             "cards": [
-              34004980,
-              9004276,
-              9004147,
+              9004121,
               9004407,
-              8004487,
+              8004991,
+              9004147,
+              9004276,
               34004985
             ],
             "quality": 4,
@@ -4709,12 +5186,12 @@
             "slot": "shield",
             "itemId": 13002,
             "cards": [
+              8004121,
+              34004980,
+              9004407,
               9004147,
               9004399,
-              9004276,
-              34004985,
-              34004980,
-              7004993
+              9004276
             ],
             "quality": 4,
             "refine": 7,
@@ -4748,8 +5225,8 @@
             "slot": "garment",
             "itemId": 2505,
             "cards": [
-              5004359,
-              8004488
+              9004990,
+              9004359
             ],
             "quality": 4,
             "refine": 1,
@@ -4783,9 +5260,9 @@
             "slot": "shoes",
             "itemId": 2424,
             "cards": [
-              8004168,
-              5004236,
-              7004992
+              9004236,
+              9004992,
+              9004168
             ],
             "quality": 4,
             "affixes": [
@@ -4818,9 +5295,9 @@
             "slot": "acc1",
             "itemId": 2638,
             "cards": [
-              10004144,
-              8004430,
-              8004238
+              8004995,
+              9004238,
+              9004430
             ],
             "quality": 4,
             "affixes": [
@@ -4853,8 +5330,8 @@
             "slot": "acc2",
             "itemId": 2607,
             "cards": [
-              9004430,
-              9004238
+              10004430,
+              10004144
             ],
             "quality": 4,
             "affixes": [
@@ -4887,14 +5364,14 @@
         "record": {
           "stage": 57,
           "bestLevel": 621,
-          "wins": 2933,
-          "runs": 3624,
-          "totalKills": 412457335,
-          "mvps": 43
+          "wins": 4747,
+          "runs": 5503,
+          "totalKills": 647953201,
+          "mvps": 44
         },
-        "gs": 26105
+        "gs": 35799
       },
-      "capturedAt": "2026-12-25T16:31:46.360Z"
+      "capturedAt": "2026-12-29T09:01:50.135Z"
     },
     "妙手空空": {
       "name": "妙手空空",
@@ -5343,15 +5820,15 @@
         ],
         "record": {
           "stage": 39,
-          "bestLevel": 635,
-          "wins": 1995,
-          "runs": 2491,
-          "totalKills": 324008918,
+          "bestLevel": 639,
+          "wins": 2930,
+          "runs": 3497,
+          "totalKills": 441235365,
           "mvps": 37
         },
         "gs": 14248
       },
-      "capturedAt": "2026-12-27T07:01:50.955Z"
+      "capturedAt": "2026-12-29T09:01:47.619Z"
     },
     "尖叫扭曲阴暗的爬行": {
       "name": "尖叫扭曲阴暗的爬行",
@@ -5363,23 +5840,24 @@
         "hairColor": 0,
         "cloth": 2,
         "equip": {
-          "headTop": 2247,
-          "headMid": 2212,
-          "headLow": 2262,
+          "headTop": 18574,
+          "headLow": 2270,
           "weapon": 13002,
-          "offhand": 13002
-        }
+          "offhand": 13002,
+          "glow": "f"
+        },
+        "pet": "venatu"
       },
       "p": {
-        "level": 52,
+        "level": 99,
         "jobLevel": 70,
         "stats": {
-          "str": 79,
-          "agi": 1,
+          "str": 150,
+          "agi": 129,
           "vit": 1,
           "int": 1,
           "dex": 1,
-          "luk": 1
+          "luk": 21
         },
         "talents": {
           "thief.1.double_attack": 5,
@@ -5442,44 +5920,47 @@
         "gear": [
           {
             "slot": "head_top",
-            "itemId": 2247,
+            "itemId": 5098,
             "cards": [
-              4374,
-              4198
+              9004403,
+              9004372,
+              9004372
             ],
             "quality": 4,
+            "refine": 9,
             "affixes": [
               {
                 "stat": "str",
-                "value": 8
+                "value": 10
               },
               {
-                "stat": "vit",
-                "value": 8
+                "stat": "dex",
+                "value": 10
               },
               {
                 "stat": "crit",
-                "value": 0.08
+                "value": 0.1
               },
               {
-                "stat": "hp",
-                "value": 40
+                "stat": "spd",
+                "value": 0.1
               },
               {
                 "stat": "skill",
-                "value": 0.14,
-                "skill": "grimtooth"
+                "value": 0.19,
+                "skill": "cross_ripper_slasher"
               }
             ],
-            "ilvl": 8,
-            "tier": 8
+            "ilvl": 99,
+            "tier": 10,
+            "star": 9
           },
           {
             "slot": "head_mid",
             "itemId": 2212,
             "cards": [
-              5004112,
-              3004143
+              9004374,
+              5004143
             ],
             "quality": 4,
             "affixes": [
@@ -5512,8 +5993,8 @@
             "slot": "head_low",
             "itemId": 2262,
             "cards": [
-              5004403,
-              5004188
+              7004374,
+              null
             ],
             "quality": 4,
             "affixes": [
@@ -5546,7 +6027,7 @@
             "slot": "armor",
             "itemId": 2302,
             "cards": [
-              4363,
+              8004485,
               5004989
             ],
             "quality": 4,
@@ -5580,12 +6061,12 @@
             "slot": "weapon",
             "itemId": 13002,
             "cards": [
-              7004487,
+              9004147,
               5004121,
               4991,
-              5004399,
-              5004134,
-              5004993
+              10004399,
+              10004407,
+              9004276
             ],
             "quality": 4,
             "refine": 9,
@@ -5620,10 +6101,10 @@
             "slot": "shield",
             "itemId": 13002,
             "cards": [
-              9004276,
-              9004147,
-              null,
-              null
+              9004399,
+              8004487,
+              8004407,
+              8004399
             ],
             "quality": 4,
             "refine": 9,
@@ -5656,152 +6137,160 @@
           },
           {
             "slot": "garment",
-            "itemId": 2505,
+            "itemId": 2537,
             "cards": [
-              5004174,
-              5004179
+              8004488,
+              5004359
             ],
             "quality": 4,
             "affixes": [
               {
-                "stat": "agi",
-                "value": 5
+                "stat": "dex",
+                "value": 11
               },
               {
-                "stat": "vit",
-                "value": 5
+                "stat": "agi",
+                "value": 11
               },
               {
                 "stat": "cd",
-                "value": 0.05
+                "value": 0.11
               },
               {
-                "stat": "spd",
-                "value": 0.05
+                "stat": "hp",
+                "value": 55
               },
               {
                 "stat": "skill",
-                "value": 0.18,
+                "value": 0.1,
                 "skill": "venom_dust"
               }
             ],
-            "ilvl": 25,
-            "tier": 5
+            "ilvl": 99,
+            "tier": 10
           },
           {
             "slot": "shoes",
-            "itemId": 2424,
+            "itemId": 2441,
             "cards": [
               5004992,
-              5004490
+              5004490,
+              5004236
             ],
             "quality": 4,
+            "refine": 10,
             "affixes": [
               {
                 "stat": "str",
-                "value": 8
+                "value": 10
               },
               {
-                "stat": "agi",
-                "value": 8
+                "stat": "vit",
+                "value": 10
               },
               {
-                "stat": "cd",
-                "value": 0.08
+                "stat": "crit",
+                "value": 0.1
               },
               {
-                "stat": "armor",
-                "value": 3.2
+                "stat": "hp",
+                "value": 50
               },
               {
                 "stat": "skill",
-                "value": 0.13,
-                "skill": "venom_knife"
+                "value": 0.2,
+                "skill": "back_stab"
               }
             ],
-            "ilvl": 8,
-            "tier": 8
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
           },
           {
             "slot": "acc1",
-            "itemId": 2608,
+            "itemId": 2654,
             "cards": [
-              5004197,
-              8004430
+              10004430,
+              9004430,
+              9004430,
+              5004197
             ],
             "quality": 4,
             "affixes": [
               {
-                "stat": "str",
-                "value": 5
+                "stat": "luk",
+                "value": 10
               },
               {
                 "stat": "agi",
-                "value": 5
+                "value": 10
               },
               {
-                "stat": "cd",
-                "value": 0.05
+                "stat": "crit",
+                "value": 0.1
               },
               {
-                "stat": "armor",
-                "value": 2
+                "stat": "flee",
+                "value": 0.1
               },
               {
                 "stat": "skill",
                 "value": 0.13,
-                "skill": "graffiti"
+                "skill": "cross_ripper_slasher"
               }
             ],
-            "ilvl": 30,
-            "tier": 5
+            "ilvl": 99,
+            "tier": 10,
+            "star": 10
           },
           {
             "slot": "acc2",
-            "itemId": 2612,
+            "itemId": 2654,
             "cards": [
-              5004238,
-              9004144
+              5004197,
+              9004144,
+              7004238
             ],
             "quality": 4,
             "affixes": [
               {
                 "stat": "str",
-                "value": 5
+                "value": 10
               },
               {
-                "stat": "agi",
-                "value": 5
+                "stat": "vit",
+                "value": 10
               },
               {
-                "stat": "cd",
-                "value": 0.05
+                "stat": "area",
+                "value": 0.1
               },
               {
-                "stat": "armor",
-                "value": 2
+                "stat": "flee",
+                "value": 0.1
               },
               {
                 "stat": "skill",
                 "value": 0.15,
-                "skill": "grimtooth"
+                "skill": "cross_impact"
               }
             ],
-            "ilvl": 50,
-            "tier": 5
+            "ilvl": 99,
+            "tier": 10,
+            "star": 9
           }
         ],
         "record": {
-          "stage": 21,
-          "bestLevel": 520,
-          "wins": 731,
-          "runs": 908,
-          "totalKills": 112018919,
-          "mvps": 23
+          "stage": 25,
+          "bestLevel": 612,
+          "wins": 1821,
+          "runs": 2020,
+          "totalKills": 221651533,
+          "mvps": 30
         },
-        "gs": 9680
+        "gs": 22533
       },
-      "capturedAt": "2026-12-24T11:16:19.968Z"
+      "capturedAt": "2026-12-29T09:02:39.309Z"
     },
     "待到秋来九月八我花开后百花杀": {
       "name": "待到秋来九月八我花开后百花杀",
@@ -5893,38 +6382,41 @@
         "gear": [
           {
             "slot": "head_top",
-            "itemId": 2256,
+            "itemId": 5022,
             "cards": [
-              8004372,
-              9004403
+              9004148,
+              9004403,
+              9004148,
+              8004365
             ],
             "quality": 4,
+            "refine": 9,
             "affixes": [
               {
                 "stat": "str",
-                "value": 8
+                "value": 10
               },
               {
-                "stat": "dex",
-                "value": 8
+                "stat": "int",
+                "value": 10
               },
               {
-                "stat": "cd",
-                "value": 0.08
+                "stat": "area",
+                "value": 0.1
               },
               {
-                "stat": "spd",
-                "value": 0.08
+                "stat": "hp",
+                "value": 50
               },
               {
                 "stat": "skill",
-                "value": 0.18,
-                "skill": "cross_ripper_slasher"
+                "value": 0.17,
+                "skill": "poison_smoke"
               }
             ],
-            "ilvl": 60,
-            "tier": 8,
-            "star": 1
+            "ilvl": 99,
+            "tier": 10,
+            "star": 10
           },
           {
             "slot": "head_mid",
@@ -5959,7 +6451,8 @@
               }
             ],
             "ilvl": 99,
-            "tier": 8
+            "tier": 8,
+            "star": 1
           },
           {
             "slot": "head_low",
@@ -5998,46 +6491,50 @@
           },
           {
             "slot": "armor",
-            "itemId": 2327,
+            "itemId": 2389,
             "cards": [
+              8004363,
+              9004989,
               8004363,
               8004989
             ],
             "quality": 4,
+            "refine": 9,
             "affixes": [
               {
                 "stat": "str",
-                "value": 8
+                "value": 10
               },
               {
-                "stat": "vit",
-                "value": 8
+                "stat": "int",
+                "value": 10
               },
               {
                 "stat": "cd",
-                "value": 0.08
+                "value": 0.1
               },
               {
-                "stat": "flee",
-                "value": 0.08
+                "stat": "armor",
+                "value": 4
               },
               {
                 "stat": "skill",
-                "value": 0.2,
-                "skill": "sonic_blow"
+                "value": 0.13,
+                "skill": "cross_ripper_slasher"
               }
             ],
-            "ilvl": 25,
-            "tier": 8
+            "ilvl": 99,
+            "tier": 10,
+            "star": 10
           },
           {
             "slot": "weapon",
             "itemId": 13002,
             "cards": [
-              9004147,
-              9004147,
-              8004399,
-              8004147
+              10004147,
+              5004991,
+              8004487,
+              8004121
             ],
             "quality": 4,
             "refine": 7,
@@ -6066,16 +6563,16 @@
             ],
             "ilvl": 10,
             "tier": 10,
-            "star": 1
+            "star": 10
           },
           {
             "slot": "shield",
             "itemId": 13002,
             "cards": [
-              9004147,
+              8004399,
               8004407,
               8004263,
-              8004399
+              8004487
             ],
             "quality": 4,
             "refine": 7,
@@ -6104,12 +6601,14 @@
             ],
             "ilvl": 10,
             "tier": 10,
-            "star": 1
+            "star": 10
           },
           {
             "slot": "garment",
             "itemId": 2518,
             "cards": [
+              8004359,
+              9004990,
               8004359,
               8004990
             ],
@@ -6146,8 +6645,10 @@
             "slot": "shoes",
             "itemId": 2441,
             "cards": [
-              7004123,
-              5004992
+              9004236,
+              8004236,
+              7004236,
+              7004490
             ],
             "quality": 4,
             "refine": 9,
@@ -6182,8 +6683,9 @@
             "slot": "acc1",
             "itemId": 2654,
             "cards": [
-              8004430,
-              8004430
+              9004430,
+              10004430,
+              9004430
             ],
             "quality": 4,
             "refine": 0,
@@ -6212,14 +6714,14 @@
             ],
             "ilvl": 99,
             "tier": 8,
-            "star": 1
+            "star": 10
           },
           {
             "slot": "acc2",
             "itemId": 2654,
             "cards": [
               9004144,
-              8004430
+              10004430
             ],
             "quality": 4,
             "refine": 0,
@@ -6248,20 +6750,20 @@
             ],
             "ilvl": 99,
             "tier": 8,
-            "star": 1
+            "star": 10
           }
         ],
         "record": {
           "stage": 25,
           "bestLevel": 653,
-          "wins": 2184,
-          "runs": 2729,
-          "totalKills": 361052117,
+          "wins": 2932,
+          "runs": 3674,
+          "totalKills": 438142710,
           "mvps": 43
         },
-        "gs": 20458
+        "gs": 33387
       },
-      "capturedAt": "2026-12-27T07:03:17.003Z"
+      "capturedAt": "2026-12-29T09:02:06.836Z"
     },
     "悍匪": {
       "name": "悍匪",
@@ -6738,7 +7240,7 @@
           "offhand": 13002,
           "glow": "f"
         },
-        "pet": "munak"
+        "pet": "picky"
       },
       "p": {
         "level": 99,
@@ -6812,8 +7314,10 @@
             "slot": "head_top",
             "itemId": 5022,
             "cards": [
-              5004372,
-              1004403
+              8004372,
+              5004403,
+              9004372,
+              8004357
             ],
             "quality": 4,
             "refine": 4,
@@ -6848,8 +7352,8 @@
             "slot": "head_mid",
             "itemId": 2212,
             "cards": [
-              5004374,
-              5004372
+              5004365,
+              5004374
             ],
             "quality": 4,
             "refine": 0,
@@ -6884,8 +7388,8 @@
             "slot": "head_low",
             "itemId": 2266,
             "cards": [
-              5004374,
-              5004372
+              7004374,
+              8004365
             ],
             "quality": 4,
             "affixes": [
@@ -6919,8 +7423,9 @@
             "slot": "armor",
             "itemId": 2338,
             "cards": [
-              5004419,
-              5004363
+              7004994,
+              7004363,
+              7004419
             ],
             "quality": 4,
             "refine": 4,
@@ -6956,11 +7461,11 @@
             "itemId": 13002,
             "cards": [
               5004993,
-              6004980,
-              5004276,
-              5004147,
-              5004407,
-              5004134
+              30004980,
+              5004487,
+              8004407,
+              8004276,
+              7004991
             ],
             "quality": 4,
             "refine": 4,
@@ -6995,10 +7500,12 @@
             "slot": "shield",
             "itemId": 13002,
             "cards": [
-              5004147,
-              5004147,
-              5004276,
-              5004407
+              7004147,
+              7004137,
+              7004134,
+              7004399,
+              7004367,
+              5004121
             ],
             "quality": 4,
             "refine": 4,
@@ -7033,8 +7540,8 @@
             "slot": "garment",
             "itemId": 2518,
             "cards": [
-              2004525,
-              4525
+              7004990,
+              7004359
             ],
             "quality": 4,
             "refine": 4,
@@ -7070,7 +7577,7 @@
             "itemId": 2441,
             "cards": [
               5004992,
-              5004168
+              5004441
             ],
             "quality": 4,
             "refine": 4,
@@ -7105,8 +7612,8 @@
             "slot": "acc1",
             "itemId": 2654,
             "cards": [
-              5004144,
-              5004430
+              8004144,
+              7004430
             ],
             "quality": 4,
             "affixes": [
@@ -7140,8 +7647,8 @@
             "slot": "acc2",
             "itemId": 2654,
             "cards": [
-              5004144,
-              5004197
+              5004238,
+              8004430
             ],
             "quality": 4,
             "affixes": [
@@ -7173,16 +7680,16 @@
           }
         ],
         "record": {
-          "stage": 21,
-          "bestLevel": 544,
-          "wins": 1678,
-          "runs": 2269,
-          "totalKills": 334621845,
-          "mvps": 25
+          "stage": 39,
+          "bestLevel": 597,
+          "wins": 3731,
+          "runs": 4383,
+          "totalKills": 611333280,
+          "mvps": 36
         },
-        "gs": 9060
+        "gs": 16746
       },
-      "capturedAt": "2026-12-25T16:31:55.757Z"
+      "capturedAt": "2026-12-29T09:01:53.578Z"
     },
     "打人你就不对": {
       "name": "打人你就不对",
@@ -7276,7 +7783,8 @@
             "cards": [
               8004374,
               7004403,
-              8004143
+              8004143,
+              9004372
             ],
             "quality": 4,
             "refine": 4,
@@ -7312,7 +7820,9 @@
             "itemId": 5074,
             "cards": [
               7004372,
-              7004365
+              7004365,
+              2004403,
+              7004143
             ],
             "quality": 4,
             "affixes": [
@@ -7347,7 +7857,8 @@
             "itemId": 2266,
             "cards": [
               5004374,
-              7004143
+              7004143,
+              2004365
             ],
             "quality": 4,
             "affixes": [
@@ -7639,14 +8150,14 @@
         "record": {
           "stage": 39,
           "bestLevel": 616,
-          "wins": 2077,
-          "runs": 2862,
-          "totalKills": 387498507,
-          "mvps": 33
+          "wins": 3857,
+          "runs": 4786,
+          "totalKills": 650024313,
+          "mvps": 34
         },
-        "gs": 14499
+        "gs": 16059
       },
-      "capturedAt": "2026-12-25T16:32:51.858Z"
+      "capturedAt": "2026-12-29T09:01:12.860Z"
     },
     "旧梦": {
       "name": "旧梦",
@@ -8187,7 +8698,7 @@
             "slot": "head_top",
             "itemId": 5022,
             "cards": [
-              5004372,
+              9004372,
               5004372
             ],
             "quality": 4,
@@ -8329,11 +8840,11 @@
             "slot": "weapon",
             "itemId": 13002,
             "cards": [
-              5004147,
-              5004147,
-              5004147,
+              7004147,
+              5004276,
+              7004147,
               5004993,
-              5004147
+              5004276
             ],
             "quality": 4,
             "refine": 4,
@@ -8372,8 +8883,8 @@
               5004147,
               5004276,
               5004147,
-              5004147,
-              5004147
+              5004487,
+              5004487
             ],
             "quality": 4,
             "refine": 4,
@@ -8481,7 +8992,7 @@
             "itemId": 2654,
             "cards": [
               9004144,
-              5004197
+              5004430
             ],
             "quality": 4,
             "affixes": [
@@ -8515,7 +9026,7 @@
             "slot": "acc2",
             "itemId": 2654,
             "cards": [
-              5004197,
+              5004430,
               5004197
             ],
             "quality": 4,
@@ -8550,14 +9061,14 @@
         "record": {
           "stage": 21,
           "bestLevel": 513,
-          "wins": 1685,
-          "runs": 2468,
-          "totalKills": 315702306,
+          "wins": 2529,
+          "runs": 3323,
+          "totalKills": 456942065,
           "mvps": 24
         },
-        "gs": 9320
+        "gs": 10547
       },
-      "capturedAt": "2026-12-27T07:03:09.276Z"
+      "capturedAt": "2026-12-29T09:02:13.478Z"
     },
     "江山如此多娇引无数英雄竞折腰": {
       "name": "江山如此多娇引无数英雄竞折腰",
@@ -8575,18 +9086,18 @@
           "offhand": 13002,
           "glow": "f"
         },
-        "pet": "bon_gun"
+        "pet": "drops"
       },
       "p": {
-        "level": 94,
+        "level": 99,
         "jobLevel": 70,
         "stats": {
-          "str": 91,
-          "agi": 3,
+          "str": 99,
+          "agi": 99,
           "vit": 99,
           "int": 1,
           "dex": 1,
-          "luk": 1
+          "luk": 88
         },
         "talents": {
           "thief.1.double_attack": 5,
@@ -8649,7 +9160,7 @@
             "slot": "head_top",
             "itemId": 5022,
             "cards": [
-              7004372,
+              9004372,
               5004403
             ],
             "quality": 4,
@@ -8720,8 +9231,8 @@
             "slot": "head_low",
             "itemId": 5594,
             "cards": [
-              5004372,
-              5004372
+              5004148,
+              7004372
             ],
             "quality": 4,
             "affixes": [
@@ -8755,8 +9266,8 @@
             "slot": "armor",
             "itemId": 2338,
             "cards": [
-              5004259,
-              5004259
+              5004419,
+              5004386
             ],
             "quality": 4,
             "refine": 4,
@@ -8833,8 +9344,8 @@
               5004147,
               5004276,
               5004993,
-              4004147,
-              2004147
+              5004399,
+              5004487
             ],
             "quality": 4,
             "refine": 4,
@@ -8905,7 +9416,7 @@
             "slot": "shoes",
             "itemId": 2441,
             "cards": [
-              4004123,
+              5004168,
               5004992
             ],
             "quality": 4,
@@ -8942,7 +9453,7 @@
             "itemId": 2654,
             "cards": [
               9004144,
-              4004144
+              5004430
             ],
             "quality": 4,
             "affixes": [
@@ -8976,7 +9487,7 @@
             "slot": "acc2",
             "itemId": 2654,
             "cards": [
-              4004197,
+              5004430,
               4004144
             ],
             "quality": 4,
@@ -9011,14 +9522,14 @@
         "record": {
           "stage": 21,
           "bestLevel": 544,
-          "wins": 1577,
-          "runs": 3103,
-          "totalKills": 331653975,
+          "wins": 2431,
+          "runs": 3984,
+          "totalKills": 475790601,
           "mvps": 25
         },
-        "gs": 8676
+        "gs": 10007
       },
-      "capturedAt": "2026-12-27T07:01:13.574Z"
+      "capturedAt": "2026-12-29T09:02:20.206Z"
     },
     "波罗丁": {
       "name": "波罗丁",
@@ -9496,7 +10007,7 @@
           "offhand": 13002,
           "glow": "f"
         },
-        "pet": "poison_spore"
+        "pet": "smokie"
       },
       "p": {
         "level": 99,
@@ -9571,7 +10082,9 @@
             "itemId": 5022,
             "cards": [
               8004403,
-              9004143
+              9004143,
+              4004374,
+              7004365
             ],
             "quality": 4,
             "refine": 4,
@@ -9607,7 +10120,9 @@
             "itemId": 5043,
             "cards": [
               9004372,
-              8004374
+              8004374,
+              7004330,
+              5004365
             ],
             "quality": 4,
             "affixes": [
@@ -9642,7 +10157,9 @@
             "itemId": 5051,
             "cards": [
               8004143,
-              5004365
+              5004365,
+              8004148,
+              7004357
             ],
             "quality": 4,
             "affixes": [
@@ -9677,7 +10194,9 @@
             "itemId": 2389,
             "cards": [
               8004363,
-              5004386
+              8004994,
+              8004989,
+              7004363
             ],
             "quality": 4,
             "refine": 4,
@@ -9756,8 +10275,8 @@
               34004980,
               7004487,
               7004367,
-              5004993,
-              5004407
+              7004993,
+              8004121
             ],
             "quality": 4,
             "refine": 4,
@@ -9793,7 +10312,9 @@
             "itemId": 2518,
             "cards": [
               7004525,
-              5004488
+              5004988,
+              8004990,
+              8004359
             ],
             "quality": 4,
             "refine": 4,
@@ -9829,7 +10350,9 @@
             "itemId": 2441,
             "cards": [
               8004168,
-              5004490
+              5004490,
+              8004992,
+              8004236
             ],
             "quality": 4,
             "refine": 4,
@@ -9865,7 +10388,9 @@
             "itemId": 2654,
             "cards": [
               8004430,
-              8004238
+              8004238,
+              8004238,
+              5004197
             ],
             "quality": 4,
             "affixes": [
@@ -9900,7 +10425,9 @@
             "itemId": 2654,
             "cards": [
               8004430,
-              9004144
+              9004144,
+              5004238,
+              5004238
             ],
             "quality": 4,
             "affixes": [
@@ -9932,16 +10459,16 @@
           }
         ],
         "record": {
-          "stage": 39,
+          "stage": 57,
           "bestLevel": 650,
-          "wins": 2528,
-          "runs": 3521,
-          "totalKills": 501692101,
-          "mvps": 37
+          "wins": 4614,
+          "runs": 5733,
+          "totalKills": 663840641,
+          "mvps": 46
         },
-        "gs": 18208
+        "gs": 27482
       },
-      "capturedAt": "2026-12-25T16:33:30.307Z"
+      "capturedAt": "2026-12-29T09:01:28.543Z"
     },
     "笑饮杯中酒": {
       "name": "笑饮杯中酒",
@@ -11296,6 +11823,927 @@
         "gs": 5499
       },
       "capturedAt": "2026-12-24T11:17:31.653Z"
+    },
+    "第三方": {
+      "name": "第三方",
+      "look": {
+        "job": "thief",
+        "promotion": "guillotine_cross",
+        "gender": "m",
+        "hair": 1,
+        "hairColor": 0,
+        "cloth": 0,
+        "equip": {
+          "headTop": 5022,
+          "headLow": 2266,
+          "weapon": 13002,
+          "shield": 2136,
+          "glow": "f"
+        },
+        "pet": "poring"
+      },
+      "p": {
+        "level": 98,
+        "jobLevel": 70,
+        "stats": {
+          "str": 67,
+          "agi": 1,
+          "vit": 99,
+          "int": 1,
+          "dex": 1,
+          "luk": 1
+        },
+        "talents": {
+          "assassin.2.s1": 1,
+          "assassin.2.p0": 5,
+          "thief.1.double_attack": 5,
+          "thief.1.dagger": 5,
+          "thief.1.quick_hands": 5,
+          "thief.1.strip": 3,
+          "thief.1.raid": 1,
+          "thief.2.improve_dodge": 5,
+          "thief.2.hiding_cd": 3,
+          "thief.2.breath": 2,
+          "thief.2.opportunist": 3,
+          "thief.2.tough": 3,
+          "thief.2.step_dur": 5,
+          "thief.2.step_cd": 2,
+          "thief.2.instinct": 3,
+          "thief.2.ambush": 1,
+          "thief.2.dimension_door": 3,
+          "thief.2.cloaking": 1,
+          "assassin.2.p1": 2,
+          "assassin.2.s1a1": 3,
+          "assassin.2.p2": 5,
+          "assassin.2.s1a2": 3,
+          "assassin.2.s2": 1,
+          "assassin.2.s2a1": 2,
+          "assassin.2.p3": 4,
+          "assassin.2.p4": 5,
+          "assassin.2.s1a3": 1,
+          "assassin.2.s2a2": 3,
+          "assassin.2.p5": 5,
+          "assassin.2.s2a3": 3,
+          "assassin.2.p6": 5,
+          "assassin.2.s2af": 1,
+          "assassin.2.s1af": 1,
+          "guillotine_cross.0.s1": 1,
+          "guillotine_cross.0.p0": 5,
+          "guillotine_cross.0.s1b1": 3,
+          "guillotine_cross.0.p1": 5,
+          "guillotine_cross.0.p2": 5,
+          "guillotine_cross.0.s1b2": 3,
+          "guillotine_cross.0.s2": 1,
+          "guillotine_cross.0.s2a1": 2,
+          "guillotine_cross.0.p3": 5,
+          "guillotine_cross.0.s1b3": 3,
+          "guillotine_cross.0.p4": 5,
+          "guillotine_cross.0.s2a2": 3,
+          "guillotine_cross.0.p5": 5,
+          "guillotine_cross.0.s2a3": 3,
+          "guillotine_cross.0.s1b4": 2,
+          "guillotine_cross.0.s2a4": 3,
+          "guillotine_cross.0.p7": 5,
+          "guillotine_cross.0.s1bf": 1,
+          "guillotine_cross.0.s2af": 1,
+          "guillotine_cross.0.p8": 5,
+          "guillotine_cross.0.p6": 4
+        },
+        "gear": [
+          {
+            "slot": "head_top",
+            "itemId": 5022,
+            "cards": [
+              5004403,
+              4004374
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "int",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "flee",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.17,
+                "skill": "rolling_cutter"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "head_mid",
+            "itemId": 2286,
+            "cards": [
+              1004143,
+              1004143
+            ],
+            "quality": 4,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 9
+              },
+              {
+                "stat": "agi",
+                "value": 9
+              },
+              {
+                "stat": "cd",
+                "value": 0.09
+              },
+              {
+                "stat": "hp",
+                "value": 45
+              },
+              {
+                "stat": "skill",
+                "value": 0.2,
+                "skill": "sanctuary"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 9,
+            "star": 8
+          },
+          {
+            "slot": "head_low",
+            "itemId": 2266,
+            "cards": [
+              5004357,
+              3004365
+            ],
+            "quality": 4,
+            "affixes": [
+              {
+                "stat": "dex",
+                "value": 10
+              },
+              {
+                "stat": "int",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "spd",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.11,
+                "skill": "lord_of_vermilion"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "armor",
+            "itemId": 2365,
+            "cards": [
+              5004989,
+              5004994
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "agi",
+                "value": 10
+              },
+              {
+                "stat": "luk",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "flee",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.19,
+                "skill": "jupitel_thunder"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "weapon",
+            "itemId": 13002,
+            "cards": [
+              3004121,
+              5004407,
+              5004147,
+              5004276
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 8
+              },
+              {
+                "stat": "luk",
+                "value": 8
+              },
+              {
+                "stat": "area",
+                "value": 0.08
+              },
+              {
+                "stat": "hp",
+                "value": 40
+              },
+              {
+                "stat": "skill",
+                "value": 0.11,
+                "skill": "back_stab"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 8,
+            "star": 8
+          },
+          {
+            "slot": "shield",
+            "itemId": 2136,
+            "cards": [
+              1004146,
+              2004462
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "vit",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "flee",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.14,
+                "skill": "venom_knife"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "garment",
+            "itemId": 2546,
+            "cards": [
+              5004990,
+              5004359
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "int",
+                "value": 10
+              },
+              {
+                "stat": "agi",
+                "value": 10
+              },
+              {
+                "stat": "area",
+                "value": 0.1
+              },
+              {
+                "stat": "spd",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.16,
+                "skill": "asura_strike"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "shoes",
+            "itemId": 2423,
+            "cards": [
+              4004236,
+              3004992
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "dex",
+                "value": 10
+              },
+              {
+                "stat": "luk",
+                "value": 10
+              },
+              {
+                "stat": "area",
+                "value": 0.1
+              },
+              {
+                "stat": "flee",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.16,
+                "skill": "zeny_rain"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "acc1",
+            "itemId": 2639,
+            "cards": [
+              1004995,
+              4004430
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "dex",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "flee",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.17,
+                "skill": "cross_ripper_slasher"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "acc2",
+            "itemId": 2718,
+            "cards": [
+              5004144,
+              5004197
+            ],
+            "quality": 4,
+            "affixes": [
+              {
+                "stat": "dex",
+                "value": 9
+              },
+              {
+                "stat": "luk",
+                "value": 9
+              },
+              {
+                "stat": "area",
+                "value": 0.09
+              },
+              {
+                "stat": "hp",
+                "value": 45
+              },
+              {
+                "stat": "skill",
+                "value": 0.11,
+                "skill": "envenom"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 9,
+            "star": 8
+          }
+        ],
+        "record": {
+          "stage": 17,
+          "bestLevel": 510,
+          "wins": 1118,
+          "runs": 1197,
+          "totalKills": 200163929,
+          "mvps": 17
+        },
+        "gs": 9231
+      },
+      "capturedAt": "2026-12-29T09:02:03.572Z"
+    },
+    "胁迫": {
+      "name": "胁迫",
+      "look": {
+        "job": "thief",
+        "promotion": "guillotine_cross",
+        "gender": "m",
+        "hair": 1,
+        "hairColor": 0,
+        "cloth": 0,
+        "equip": {
+          "headTop": 5084,
+          "headMid": 2286,
+          "headLow": 2262,
+          "weapon": 1208,
+          "offhand": 13412
+        },
+        "pet": "munak"
+      },
+      "p": {
+        "level": 95,
+        "jobLevel": 70,
+        "stats": {
+          "str": 1,
+          "agi": 1,
+          "vit": 94,
+          "int": 1,
+          "dex": 1,
+          "luk": 1
+        },
+        "talents": {
+          "thief.1.double_attack": 5,
+          "thief.1.dagger": 5,
+          "thief.1.quick_hands": 5,
+          "thief.1.strip": 3,
+          "thief.1.raid": 1,
+          "thief.2.improve_dodge": 5,
+          "thief.2.hiding_cd": 3,
+          "thief.2.breath": 2,
+          "thief.2.opportunist": 3,
+          "thief.2.tough": 3,
+          "thief.2.step_dur": 5,
+          "thief.2.instinct": 3,
+          "thief.2.step_cd": 2,
+          "thief.2.ambush": 1,
+          "thief.2.dimension_door": 3,
+          "thief.2.cloaking": 1,
+          "assassin.2.s1": 1,
+          "assassin.2.p0": 5,
+          "assassin.2.s1a1": 3,
+          "assassin.2.p1": 2,
+          "assassin.2.p2": 5,
+          "assassin.2.s2": 1,
+          "assassin.2.s1a2": 3,
+          "assassin.2.s2a1": 2,
+          "assassin.2.p3": 4,
+          "assassin.2.p4": 5,
+          "assassin.2.s2a2": 3,
+          "assassin.2.s1a3": 1,
+          "assassin.2.p5": 5,
+          "assassin.2.s2a3": 3,
+          "assassin.2.p6": 5,
+          "assassin.2.s2af": 1,
+          "assassin.2.s1af": 1,
+          "guillotine_cross.0.s1": 1,
+          "guillotine_cross.0.p0": 5,
+          "guillotine_cross.0.p1": 5,
+          "guillotine_cross.0.s1b1": 3,
+          "guillotine_cross.0.p2": 5,
+          "guillotine_cross.0.s1b2": 3,
+          "guillotine_cross.0.s2": 1,
+          "guillotine_cross.0.s2a1": 2,
+          "guillotine_cross.0.p3": 5,
+          "guillotine_cross.0.s1b3": 3,
+          "guillotine_cross.0.p4": 5,
+          "guillotine_cross.0.s2a2": 3,
+          "guillotine_cross.0.s2a3": 3,
+          "guillotine_cross.0.p5": 5,
+          "guillotine_cross.0.s1b4": 2,
+          "guillotine_cross.0.p7": 5,
+          "guillotine_cross.0.s2a4": 3,
+          "guillotine_cross.0.s2af": 1,
+          "guillotine_cross.0.s1bf": 1,
+          "guillotine_cross.0.p8": 5,
+          "guillotine_cross.0.p6": 4
+        },
+        "gear": [
+          {
+            "slot": "head_top",
+            "itemId": 5084,
+            "cards": [
+              5004148,
+              2004403
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "agi",
+                "value": 10
+              },
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "flee",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.17,
+                "skill": "poison_smoke"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "head_mid",
+            "itemId": 2286,
+            "cards": [
+              4004357,
+              5004365
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "dex",
+                "value": 4
+              },
+              {
+                "stat": "str",
+                "value": 4
+              },
+              {
+                "stat": "crit",
+                "value": 0.04
+              },
+              {
+                "stat": "hp",
+                "value": 20
+              },
+              {
+                "stat": "skill",
+                "value": 0.19,
+                "skill": "sonic_blow"
+              }
+            ],
+            "ilvl": 12,
+            "tier": 4,
+            "star": 8
+          },
+          {
+            "slot": "head_low",
+            "itemId": 2262,
+            "cards": [
+              5004357,
+              5004143
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 4
+              },
+              {
+                "stat": "agi",
+                "value": 4
+              },
+              {
+                "stat": "cd",
+                "value": 0.04
+              },
+              {
+                "stat": "armor",
+                "value": 1.6
+              },
+              {
+                "stat": "skill",
+                "value": 0.11,
+                "skill": "venom_knife"
+              }
+            ],
+            "ilvl": 8,
+            "tier": 4,
+            "star": 8
+          },
+          {
+            "slot": "armor",
+            "itemId": 2389,
+            "cards": [
+              5004363,
+              3004994
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "agi",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "spd",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.18,
+                "skill": "cross_ripper_slasher"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "weapon",
+            "itemId": 1208,
+            "cards": [
+              5004263,
+              5004147,
+              5004147,
+              5004263
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "luk",
+                "value": 8
+              },
+              {
+                "stat": "int",
+                "value": 8
+              },
+              {
+                "stat": "cd",
+                "value": 0.08
+              },
+              {
+                "stat": "flee",
+                "value": 0.08
+              },
+              {
+                "stat": "skill",
+                "value": 0.13,
+                "skill": "claymore_trap"
+              }
+            ],
+            "ilvl": 8,
+            "tier": 8,
+            "star": 8
+          },
+          {
+            "slot": "shield",
+            "itemId": 13412,
+            "cards": [
+              5004367,
+              5004134,
+              5004993,
+              5004276
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "vit",
+                "value": 10
+              },
+              {
+                "stat": "luk",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "armor",
+                "value": 4
+              },
+              {
+                "stat": "skill",
+                "value": 0.2,
+                "skill": "signum_crucis"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "garment",
+            "itemId": 2518,
+            "cards": [
+              4004359,
+              5004990
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "int",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "hp",
+                "value": 50
+              },
+              {
+                "stat": "skill",
+                "value": 0.16,
+                "skill": "poison_smoke"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "shoes",
+            "itemId": 2423,
+            "cards": [
+              4004168,
+              5004992
+            ],
+            "quality": 4,
+            "refine": 4,
+            "affixes": [
+              {
+                "stat": "int",
+                "value": 9
+              },
+              {
+                "stat": "str",
+                "value": 9
+              },
+              {
+                "stat": "crit",
+                "value": 0.09
+              },
+              {
+                "stat": "spd",
+                "value": 0.09
+              },
+              {
+                "stat": "skill",
+                "value": 0.13,
+                "skill": "ruwach"
+              }
+            ],
+            "ilvl": 1,
+            "tier": 9,
+            "star": 8
+          },
+          {
+            "slot": "acc1",
+            "itemId": 2639,
+            "cards": [
+              2004430,
+              5004197
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "str",
+                "value": 10
+              },
+              {
+                "stat": "luk",
+                "value": 10
+              },
+              {
+                "stat": "crit",
+                "value": 0.1
+              },
+              {
+                "stat": "armor",
+                "value": 4
+              },
+              {
+                "stat": "skill",
+                "value": 0.13,
+                "skill": "steal_coin"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          },
+          {
+            "slot": "acc2",
+            "itemId": 2639,
+            "cards": [
+              4004144,
+              4004238
+            ],
+            "quality": 4,
+            "refine": 0,
+            "affixes": [
+              {
+                "stat": "vit",
+                "value": 10
+              },
+              {
+                "stat": "luk",
+                "value": 10
+              },
+              {
+                "stat": "cd",
+                "value": 0.1
+              },
+              {
+                "stat": "flee",
+                "value": 0.1
+              },
+              {
+                "stat": "skill",
+                "value": 0.14,
+                "skill": "venom_knife"
+              }
+            ],
+            "ilvl": 99,
+            "tier": 10,
+            "star": 8
+          }
+        ],
+        "record": {
+          "stage": 12,
+          "bestLevel": 454,
+          "wins": 1030,
+          "runs": 2371,
+          "totalKills": 186829261,
+          "mvps": 14
+        },
+        "gs": 8736
+      },
+      "capturedAt": "2026-12-29T09:01:21.625Z"
     },
     "负电荷": {
       "name": "负电荷",

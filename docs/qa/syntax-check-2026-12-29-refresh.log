@@ -1,0 +1,15 @@
+PY_COMPILE OK scripts\build_desc_zh.py
+PY_COMPILE OK scripts\build_gear_lookup.py
+PY_COMPILE OK scripts\build_local_usage.py
+PY_COMPILE OK scripts\build_pages.py
+PY_COMPILE OK scripts\build_relay_pages.py
+PY_COMPILE OK scripts\qa_browser.py
+PY_COMPILE OK scripts\qa_live_effects.py
+PY_COMPILE OK scripts\qa_relay.py
+PY_COMPILE OK scripts\qa_site.py
+PY_COMPILE OK scripts\qa_wiki_browser.py
+PY_COMPILE OK scripts\update_profile_snapshot.py
+PY_COMPILE OK scripts\update_wiki.py
+NODE_CHECK OK src/app.js 
+NODE_CHECK OK src/i18n.js 
+NODE_CHECK OK src/wiki.js 

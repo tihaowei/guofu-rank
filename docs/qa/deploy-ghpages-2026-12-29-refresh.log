@@ -1,0 +1,8 @@
+[gh-pages] head=c46043fa9a418fd6ba98ff2d7fdfc4385e5cc48c remote_blobs=3669 local_files=3669 changed=8 deleted=0
+[gh-pages] changed_files=['app.js', 'build.json', 'data/profiles.json', 'data/wiki/gear-lookup.json', 'data/wiki/local-usage.json', 'index.html', 'wiki.html', 'wiki.js']
+[gh-pages] deleted_files=[]
+[gh-pages] uploaded_blobs=8
+[gh-pages] tree=d11dd546375aeea14f642a2abc5ba76894fdb613 subtrees=3 reused_subtrees=1
+[gh-pages] verified_blobs=3669 mismatched=0 extra=0 missing=0
+[gh-pages] commit=71a0669beaeda308ecbc60e24544a86388a27bb7 tree=d11dd546375aeea14f642a2abc5ba76894fdb613 parent=c46043fa9a418fd6ba98ff2d7fdfc4385e5cc48c uploaded_files=8 deleted_files=0
+[gh-pages] commit_message=deploy gh-pages: 2026-12-29 player snapshot refresh (9a8b39d184)

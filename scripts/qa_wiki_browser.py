@@ -797,7 +797,7 @@ async def test_wiki_enhancements(browser, signals_acc):
         check(
             "wiki.metabar.data",
             "官方数据版本" in meta and "数据时间" in meta and SOURCE_VERSION in meta
-            and "本服快照（28 名玩家）" in meta and "数据时间: —" not in meta,
+            and "本服快照（31 名玩家）" in meta and "数据时间: —" not in meta,
             repr(meta),
         )
         refresh_btn = page.locator("#wikiRefreshBtn")
@@ -811,7 +811,7 @@ async def test_wiki_enhancements(browser, signals_acc):
         first_used = await page.locator(".used-strip .used-card").first.inner_text() if used_cards else ""
         check(
             "wiki.home.local_usage",
-            "本服玩家正在使用" in home_text and "来自本服快照（28 名玩家）" in home_text
+            "本服玩家正在使用" in home_text and "来自本服快照（31 名玩家）" in home_text
             and 0 < used_cards <= 18 and "人" in first_used,
             f"count={used_cards} first={first_used!r}",
         )
@@ -839,8 +839,8 @@ async def test_wiki_enhancements(browser, signals_acc):
         holder_href = await page.locator("#localUsage .holder-link").first.get_attribute("href")
         check(
             "wiki.detail.local_usage",
-            "本服玩家正在使用" in panel and "来自本服快照（28 名玩家）" in panel
-            and "去重 10 人 · 共 10 次" in panel and "0o弑o0" in panel
+            "本服玩家正在使用" in panel and "来自本服快照（31 名玩家）" in panel
+            and "去重 12 人 · 共 12 次" in panel and "0o弑o0" in panel
             and holder_href is not None and "index.html?player=" in holder_href,
             f"{panel!r} href={holder_href!r}",
         )

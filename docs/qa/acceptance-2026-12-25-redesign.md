@@ -246,3 +246,51 @@
 - main 回填提交：`e322cdf690a88843dd927e7cabd6891e6acdd29b`。
 - 最终记录提交：`04e1a93a00fa242f6052e675e6234da62ed4a275`。
 - 最终日志提交：本文件所在提交（父 `04e1a93a00fa242f6052e675e6234da62ed4a275`）：入库 `docs/qa/deploy-main-record-2026-12-27-refresh.log` 并记录上述记录提交；`main` 与本地源码/文档快照一致（仅 `gh-pages` 额外含空 `.nojekyll`，符合预期）。
+
+## 11. 2026-12-29 实时抓取检查与国服玩家装备数据抓取刷新
+
+### 11.1 触发与范围
+
+- 用户要求：“先帮我检查一下实时抓取装备数据是否能用了 如果不能就帮我跑一遍国服的WS抓取”；抓取、合并、重建与本地 QA 完成后，用户要求“上线”。
+- 实时接口检查：上游 `http://45.207.215.237:3002` 与生产 relay `https://guofu-rank-relay.pages.dev` 的 `/api/inspect` 匿名及登录态请求均返回 HTTP 200、12 字节 `{"ok":true}`（仅 `ok` 字段），不含 `name`、`look`、`p` 等玩家资料，判定实时 inspect 数据尚未恢复；因此执行 WS 大厅广播被动抓取。检查期间 `/api/rank` 登录态首次请求 35s 超时，放宽到 45s 后返回 30 行；`/api/login` 与 `/api/logout` 均返回 200。
+- 范围：复用长期测试账号进入主城大厅，被动监听 Top30 玩家 profile 广播 900s；合并公开快照后重建 `local-usage.json`、`gear-lookup.json` 与生产 `dist`，完成本地 QA、`gh-pages` 发布与线上 QA。官方图鉴源数据、英文说明与既有中文译注文案不改，原始 capture（含真实昵称与角色 id）不提交，凭据不写入日志、仓库或构建产物。
+- 抓取脚本只登录并监听大厅广播，不发送 inspect、加好友、聊天、组队、交易或移动操作。
+
+### 11.2 抓取与快照合并
+
+- 首次调用即进入大厅：`lobby=1`，大厅在线 41 人，Top30 在线 27 人；900s 抓取完成并退出 0，`Top30 捕获 14/30`。原始输出 `default-workspace\guofu-snapshot-capture-2026-12-29\capture.json`（177,859 字节）仅保留在私有工作区，不提交。
+- 捕获 14 名玩家：Myth、刺杀天使、待到秋来九月八我花开后百花杀、皇帝、尖叫扭曲阴暗的爬行、0o弑o0、戴立辉、打人你就不对、妙手空空、欲买桂花同载酒终不似少年游、江山如此多娇引无数英雄竞折腰、第三方、人体攻击、胁迫。
+- 合并：`python scripts/update_profile_snapshot.py <capture.json>` → `SNAPSHOT MERGED players=31 added=3 retained=28 processed=14`；`data/profiles.json` 331,511 字节，sha256 `4df247c77cc6bd6b2a0d0922b21518e07a97cf07eda3af94d166100c6aee9583`，generatedAt `2026-12-29T09:03:30Z`，14 名玩家 capturedAt 为 `2026-12-29T09:01:12Z`–`09:02:39Z`。
+- 新增 3 名玩家：第三方（level 98 / jobLevel 70 / gs 9231）、人体攻击（99 / 70 / 8982）、胁迫（95 / 70 / 8736）。
+- 更新 11 名既有玩家：`0o弑o0` 99→99 / gs 16506→20649（look 变化）；`Myth` 95→99 / 35951→42243（look 变化）；`刺杀天使` 99→99 / 26105→35799（look 变化）；`妙手空空` 99→99 / 14248→14248（仅 record 变化）；`尖叫扭曲阴暗的爬行` 52→99 / 9680→22533（look 变化）；`待到秋来九月八我花开后百花杀` 99→99 / 20458→33387；`戴立辉` 99→99 / 9060→16746（look 变化）；`打人你就不对` 99→99 / 14499→16059；`欲买桂花同载酒终不似少年游` 99→99 / 9320→10547；`江山如此多娇引无数英雄竞折腰` 94→99 / 8676→10007（look 变化）；`皇帝` 99→99 / 18208→27482（look 变化）。其余 17 名既有玩家保留旧快照。
+
+### 11.3 数据与生产构建
+
+- 官方图鉴未刷新，仍为 `20261224d`：9,865 条（职业 40 / 技能 297 / 天赋 3,013 / 装备 846 / 道具 1,137 / 卡片 3,950 / 怪物 384 / 关卡 97 / 地图 45 / 宠物 56）；带说明记录 2,154 条（装备 836 / 道具 974 / 卡片 344），唯一英文说明 957 条；`desc-zh-source.json` 844,113 字节、`texts` 984 / `overrides` 0，官方英文说明与既有中文译注未改。
+- `python scripts/build_local_usage.py` → `LOCAL_USAGE OK players=31 jobs=6 pets=15 equipment=95 items=95 cards=99 skills=66 talents=206`；`data/wiki/local-usage.json` 93,667 字节，sha256 `f360f3003986539fb6794f458864e83dab96550bce3d80b3f53868937db9cf60`，generatedAt `2026-12-29T09:03:46Z`，playerCount 31。
+- `python scripts/build_gear_lookup.py` → `equipment=95 cards=327 skills=66 bytes=1028811 sha256=99c314a7360a4405265aa5fa93fe7a13fd2e1f0b3cedc634acd0006d4062a7b3`（快照宠物 `picky_acc` 不在导出的官方 wiki pack 中，保留 raw id；Windows 换行写入文件 1,028,812 字节；较上轮装备 91→95、卡牌 282→327、技能 59→66）。
+- `python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev` → `BUILD OK version=9a8b39d184 relayBase=https://guofu-rank-relay.pages.dev dev=False files=11 wikiFiles=3657 wikiBytes=36140838`；`dist/build.json` builtAt `2026-12-29T09:03:54Z`，sha256 `7402518359e6bd1f088f3f386cf134ee6d2900ef7f678eda6629b363d637dd17`；`data/profiles.json` 331,511 字节。
+- 复现校验：`python scripts/build_pages.py --relay-base https://guofu-rank-relay.pages.dev --out <临时目录>` 退出 0，版本与计数一致；首轮对比脚本因局部 `NameError` 中断（非构建问题），修正后 3,668 个 dist 文件除 `build.json` 的 builtAt 外逐字节一致（`REBUILD_COMPARE ... differing_except_build_json=0`），日志 `docs/qa/build-verify-2026-12-29-refresh.log`。
+
+### 11.4 本地 QA（静态 `dist`，`http://127.0.0.1:8000`）
+
+- `python -m py_compile scripts/*.py`（12 个脚本）与 `node --check src/app.js src/i18n.js src/wiki.js` 全部通过，日志 `docs/qa/syntax-check-2026-12-29-refresh.log`。
+- `python scripts/qa_site.py` → `QA_SITE CHECKS=68 FAILS=0`（日志 `docs/qa/qa-site-2026-12-29-refresh.log`）；`gear.lookup_official_fields` 期望已更新为装备 95 / 卡片 327 / 技能 66，首次运行因计数断言旧值失败 1 项后修正。
+- `node --test worker/test/worker.test.mjs` → `WORKER_TESTS PASS=24 FAIL=0`（日志 `docs/qa/worker-test-2026-12-29-refresh.log`）。
+- `python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000` → `WIKI_BROWSER CHECKS=265 FAILS=0`（日志 `docs/qa/local-wiki-browser-2026-12-29-refresh.log`）；玩家数断言更新为 31，首页/详情 5022 本服使用人数从 10 更新为 12（当前快照 12 名玩家、12 次使用）。
+- `python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --skip-live --skip-real-429` → `BROWSER_QA CHECKS=154 FAILS=0`（日志 `docs/qa/local-browser-2026-12-29-refresh.log`）；两个跳过开关仅跳过依赖上游实时接口的用例。
+- `python scripts/qa_live_effects.py --base http://127.0.0.1:8000 --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/local-refresh3-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0`），日志 `docs/qa/local-effects-2026-12-29-refresh.log`，截图 12 张 `docs/qa/local-refresh3-shots/`；装备 5022 卡片数量断言按当前快照更新为 4。
+
+### 11.5 生产发布与线上验收
+
+- `gh-pages` 发布：commit `71a0669beaeda308ecbc60e24544a86388a27bb7`，tree `d11dd546375aeea14f642a2abc5ba76894fdb613`（3,669 blobs，含空 `.nojekyll`；完整显式树校验 `mismatched=0 extra=0 missing=0`；单父 `c46043fa9a418fd6ba98ff2d7fdfc4385e5cc48c`，force 更新 `refs/heads/gh-pages`；上传 8 个变更 blob、0 删除：`app.js`、`build.json`、`data/profiles.json`、`data/wiki/gear-lookup.json`、`data/wiki/local-usage.json`、`index.html`、`wiki.html`、`wiki.js`；未变子树复用既有 tree SHA；日志 `docs/qa/deploy-ghpages-2026-12-29-refresh.log`）。
+- 轮询 `https://tihaowei.github.io/guofu-rank/build.json` 匹配本轮版本 `9a8b39d184`（builtAt `2026-12-29T09:03:54Z`，日志 `docs/qa/prod-build-2026-12-29-refresh.log`）。线上与本地 `dist` 的 20 个关键文件（清单同第 9 节）sha256 全部一致：`VERIFY_LIVE total=20 bad=0`，日志 `docs/qa/verify-live-2026-12-29-refresh.log`。
+- 线上图鉴浏览器专项：`python scripts/qa_wiki_browser.py --url https://tihaowei.github.io/guofu-rank` → `WIKI_BROWSER CHECKS=265 FAILS=0`，日志 `docs/qa/live-wiki-browser-2026-12-29-refresh.log`。
+- 线上效果/译注回归：`python scripts/qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/live-refresh3-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（`console_errors=0 page_errors=0 bad_responses=0 failed_requests=0 aborted_by_navigation=0`，请求主机仅 `guofu-rank-relay.pages.dev` 与 `tihaowei.github.io`），日志 `docs/qa/live-effects-2026-12-29-refresh.log`，截图 12 张 `docs/qa/live-refresh3-shots/`。
+
+### 11.6 提交与回填记录
+
+- main 发布提交：`__MAIN_A__`（待回填）。
+- main 回填提交：`__MAIN_B__`（待回填）。
+- 最终记录提交：`__MAIN_C__`（待回填）。
+- 最终日志提交：本文件所在提交（父 `__MAIN_C__`）：入库 `docs/qa/deploy-main-record-2026-12-29-refresh.log` 并记录上述记录提交；`main` 与本地源码/文档快照一致（仅 `gh-pages` 额外含空 `.nojekyll`，符合预期）。

@@ -1,0 +1,21 @@
+OK build.json local 2253 7402518359e6bd1f remote 2253 7402518359e6bd1f
+OK index.html local 10867 4100eb3c62e67d0c remote 10867 4100eb3c62e67d0c
+OK styles.css local 73116 b5806240ab02c9a2 remote 73116 b5806240ab02c9a2
+OK app.js local 118596 ae2ed0fdd8c4e0e3 remote 118596 ae2ed0fdd8c4e0e3
+OK i18n.js local 41575 0c72dde7d0f0d578 remote 41575 0c72dde7d0f0d578
+OK wiki.html local 4540 997399718befe82a remote 4540 997399718befe82a
+OK wiki.css local 21894 8fff475be4d2116e remote 21894 8fff475be4d2116e
+OK wiki.js local 53235 03d192706d153c87 remote 53235 03d192706d153c87
+OK config.js local 192 46e7cb1abd6e2b5d remote 192 46e7cb1abd6e2b5d
+OK favicon.svg local 328 d19a590f3639b08b remote 328 d19a590f3639b08b
+OK data/profiles.json local 331511 4df247c77cc6bd6b remote 331511 4df247c77cc6bd6b
+OK data/wiki/index.json local 3995023 d5e4697ad1608fc8 remote 3995023 d5e4697ad1608fc8
+OK data/wiki/meta.json local 1743 f2ce6d61f4d50df3 remote 1743 f2ce6d61f4d50df3
+OK data/wiki/gear-lookup.json local 1028812 99c314a7360a4405 remote 1028812 99c314a7360a4405
+OK data/wiki/items.json local 1364163 fd7bf6491e8d888e remote 1364163 fd7bf6491e8d888e
+OK data/wiki/maps.json local 8859 bf7dcbf34fb6cb36 remote 8859 bf7dcbf34fb6cb36
+OK data/wiki/local-usage.json local 93667 f360f3003986539f remote 93667 f360f3003986539f
+OK data/wiki/equipment.json local 1871608 51978a4c065c359e remote 1871608 51978a4c065c359e
+OK data/wiki/cards.json local 2334348 3ede397341af4d90 remote 2334348 3ede397341af4d90
+OK data/wiki/desc-zh-source.json local 844113 d2b736189a7d1234 remote 844113 d2b736189a7d1234
+VERIFY_LIVE total=20 bad=0

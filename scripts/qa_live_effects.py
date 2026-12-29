@@ -204,7 +204,7 @@ async def main() -> int:
     counts = {k: len(lookup.get(k) or {}) for k in ("equipment", "cards", "skills", "talents", "pets", "jobs")}
     check(
         "static.lookup.section_counts",
-        counts == {"equipment": 91, "cards": 282, "skills": 59, "talents": 3013, "pets": 56, "jobs": 40},
+        counts == {"equipment": 95, "cards": 327, "skills": 66, "talents": 3013, "pets": 56, "jobs": 40},
         json.dumps(counts),
     )
     card_raw = (lookup.get("cards") or {}).get("5004372") or {}
@@ -322,7 +322,7 @@ async def main() -> int:
         )
         card_rows = page.locator("#gearDetail .card-link")
         card_count = await card_rows.count()
-        check("desktop.gear.5022.card_count", card_count == 2, str(card_count))
+        check("desktop.gear.5022.card_count", card_count == 4, str(card_count))
         if card_count:
             first_card = norm(await card_rows.first.inner_text())
             check("desktop.gear.5022.card_name", "兽人英雄卡片" in first_card, first_card[:160])
@@ -452,7 +452,7 @@ async def main() -> int:
         wiki_usage = norm(await wiki.locator("#localUsage").inner_text())
         check(
             "redesign.wiki.local_usage",
-            "本服玩家正在使用" in wiki_usage and "来自本服快照（28 名玩家）" in wiki_usage,
+            "本服玩家正在使用" in wiki_usage and "来自本服快照（31 名玩家）" in wiki_usage,
             wiki_usage[:240],
         )
         await wiki.screenshot(path=str(out_dir / "live-redesign-wiki-metabar-local-usage.png"))
@@ -655,7 +655,7 @@ async def main() -> int:
         mobile_wiki_usage = norm(await mobile.locator("#localUsage").inner_text())
         check(
             "mobile.wiki.local_usage",
-            "本服玩家正在使用" in mobile_wiki_usage and "来自本服快照（28 名玩家）" in mobile_wiki_usage,
+            "本服玩家正在使用" in mobile_wiki_usage and "来自本服快照（31 名玩家）" in mobile_wiki_usage,
             mobile_wiki_usage[:200],
         )
         await mobile.click("#mobileMoreBtn")
