@@ -291,6 +291,6 @@
 ### 11.6 提交与回填记录
 
 - main 发布提交：`f22b21889695a7829c2b1b35e9f2bf599ae30af5`，tree `12381f322a7f266c231613db7f6fec989036b5b4`（4,017 blobs，上传 48 个变更 blob，0 删除；父 `f2a80226ea93df882de78ae48946bb8953940830`；完整显式树校验 `mismatched=0 extra=0 missing=0`；发布日志 `docs/qa/deploy-main-2026-12-29-refresh.log` 随本次回填提交入库）。
-- main 回填提交：`__MAIN_B__`（待回填）。
+- main 回填提交：`b8d1bcb49ec755e57ea8eefd4ef158a01c4fac06`，tree `7e78f10abfacdd030396462cd4c3e732e6b404f0`（4,018 blobs，上传 2 个变更 blob，0 删除；父 `f22b21889695a7829c2b1b35e9f2bf599ae30af5`；完整显式树校验 `mismatched=0 extra=0 missing=0`；变更：本验收文档回填 main 发布哈希、`docs/qa/deploy-main-2026-12-29-refresh.log` 入库；本次回填日志 `docs/qa/deploy-main-backfill-2026-12-29-refresh.log` 随下一次提交入库）。
 - 最终记录提交：`__MAIN_C__`（待回填）。
 - 最终日志提交：本文件所在提交（父 `__MAIN_C__`）：入库 `docs/qa/deploy-main-record-2026-12-29-refresh.log` 并记录上述记录提交；`main` 与本地源码/文档快照一致（仅 `gh-pages` 额外含空 `.nojekyll`，符合预期）。
