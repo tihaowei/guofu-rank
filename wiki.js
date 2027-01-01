@@ -6,7 +6,7 @@ import {
   hasKey,
   jobLabel,
   t,
-} from './i18n.js?v=9a8b39d184';
+} from './i18n.js?v=143edb6f7c';
 
 const CONFIG = Object.assign(
   {
