@@ -3,10 +3,10 @@
   "source": {
     "base": "http://45.207.215.237:3002/",
     "assetsBase": "http://45.207.215.237:3002/assets/",
-    "version": "20261224d",
-    "main": "http://45.207.215.237:3002/build/main-BNOcv2PN.hzd7813b31p31.js?v=20261224d",
-    "soul": "http://45.207.215.237:3002/build/soul_linker-DllBVIRO.hz46299086e.js?v=20261224d",
-    "officialNames": 2343,
+    "version": "7a844635bfdb69b50afa30e5",
+    "main": "http://45.207.215.237:3002/build/main-BNOcv2PN.hzd7813b31p31bd1.js?v=7a844635bfdb69b50afa30e5",
+    "soul": "http://45.207.215.237:3002/build/soul_linker-DllBVIRO.hz46299086ebd1.js?v=1b1edd35294950d7c40c0543",
+    "officialNames": 2384,
     "public": true
   },
   "notes": {
@@ -59,11 +59,11 @@
     "jobs": 40,
     "skills": 297,
     "talents": 3013,
-    "equipment": 846,
-    "items": 1137,
-    "cards": 3950,
-    "monsters": 384,
-    "stages": 97,
+    "equipment": 961,
+    "items": 1220,
+    "cards": 5472,
+    "monsters": 473,
+    "stages": 110,
     "maps": 45,
     "pets": 56
   }

@@ -196,8 +196,8 @@ def main() -> int:
 
     wiki_cats = ["jobs", "skills", "talents", "equipment", "items", "cards", "monsters", "stages", "maps", "pets"]
     expected_wiki_counts = {
-        "jobs": 40, "skills": 297, "talents": 3013, "equipment": 846, "items": 1137,
-        "cards": 3950, "monsters": 384, "stages": 97, "maps": 45, "pets": 56,
+        "jobs": 40, "skills": 297, "talents": 3013, "equipment": 961, "items": 1220,
+        "cards": 5472, "monsters": 473, "stages": 110, "maps": 45, "pets": 56,
     }
     try:
         wiki_meta = json.loads(read("data/wiki/meta.json"))
@@ -219,7 +219,7 @@ def main() -> int:
     check(
         "wiki.index_contract",
         isinstance(wiki_index, dict)
-        and wiki_index.get("count") == len(wiki_index_items) == 9865
+        and wiki_index.get("count") == len(wiki_index_items) == 11687
         and len(wiki_index_keys) == len(set(wiki_index_keys))
         and all(
             isinstance(entry, dict)
@@ -302,7 +302,7 @@ def main() -> int:
     ]
     check(
         "wiki.cards_official_effects",
-        len(cards_items) == 3950 and not cards_official_bad and not cards_localized_bad,
+        len(cards_items) == 5472 and not cards_official_bad and not cards_localized_bad,
         f"cards={len(cards_items)} missing={cards_official_bad[:5]} localizedBad={cards_localized_bad[:5]}",
     )
     equipment_official = {
@@ -348,11 +348,11 @@ def main() -> int:
         "wiki.equipment_official_fields",
         equipment_official == {
             "effects": 58,
-            "tierEffects": 756,
-            "wtypeName": 445,
-            "wtypeNameS": 301,
+            "tierEffects": 798,
+            "wtypeName": 502,
+            "wtypeNameS": 344,
         }
-        and len(equipment_items) == 846
+        and len(equipment_items) == 961
         and not equipment_tier_bad
         and not equipment_wtype_bad,
         f"counts={equipment_official} total={len(equipment_items)} "
@@ -384,13 +384,13 @@ def main() -> int:
     check(
         "wiki.build_manifest",
         wiki_manifest.get("counts") == expected_wiki_counts
-        and wiki_manifest.get("indexCount") == 9865
+        and wiki_manifest.get("indexCount") == 11687
         and wiki_manifest.get("files") == len(wiki_asset_files)
         and wiki_manifest.get("official") == {
-            "cardsWithEffects": 3950,
+            "cardsWithEffects": 5472,
             "equipmentWithEffects": 58,
-            "equipmentWithTierEffects": 756,
-            "equipmentWithWtypeName": 445,
+            "equipmentWithTierEffects": 798,
+            "equipmentWithWtypeName": 502,
         }
         and isinstance(wiki_manifest.get("sha256"), str)
         and len(wiki_manifest.get("sha256", "")) == 64,

@@ -294,3 +294,42 @@
 - main 回填提交：`b8d1bcb49ec755e57ea8eefd4ef158a01c4fac06`，tree `7e78f10abfacdd030396462cd4c3e732e6b404f0`（4,018 blobs，上传 2 个变更 blob，0 删除；父 `f22b21889695a7829c2b1b35e9f2bf599ae30af5`；完整显式树校验 `mismatched=0 extra=0 missing=0`；变更：本验收文档回填 main 发布哈希、`docs/qa/deploy-main-2026-12-29-refresh.log` 入库；本次回填日志 `docs/qa/deploy-main-backfill-2026-12-29-refresh.log` 随下一次提交入库）。
 - 最终记录提交：`b141c520f5dae5e26cb0cf5cd812ef857d76f59d`，tree `7a36d03f77d2ec3aa341a390f7bf0672fba453aa`（4,019 blobs，上传 2 个变更 blob，0 删除；父 `b8d1bcb49ec755e57ea8eefd4ef158a01c4fac06`；完整显式树校验 `mismatched=0 extra=0 missing=0`；变更：本验收文档记录回填提交、`docs/qa/deploy-main-backfill-2026-12-29-refresh.log` 入库）。
 - 最终日志提交：本文件所在提交（父 `b141c520f5dae5e26cb0cf5cd812ef857d76f59d`）：入库 `docs/qa/deploy-main-record-2026-12-29-refresh.log` 并记录上述记录提交；`main` 与本地源码/文档快照一致（仅 `gh-pages` 额外含空 `.nojekyll`，符合预期）。
+
+## 12. 2027-01-01 国服/汉斯服官方图鉴数据刷新（2027-01-02 发布）
+
+### 12.1 触发与范围
+
+- 用户要求：“国服和汉斯服都根据游戏官方数据更新一下图鉴”。范围为两站的官方图鉴数据与本地构建/QA：国服 `guofu-rank`、汉斯服 `RORank`。12.1–12.4 记录本地更新阶段（当时未创建 git commit、未推送、未部署 `gh-pages`）；12.5 记录 2027-01-02 的发布与线上验证。
+- 国服使用官方公开静态包 `soul_linker` / `main` 模块与资源清单；汉斯服使用官方 `ro.hans-webgametw.com` 当前 `soul_linker-DllBVIRO.hzb867f554.js` 与主模块数据。两站均保留本地旧记录中无法由官方 bundle 提供的扩展字段（市场、历史、GS、天赋/套装/宠物等）。
+
+### 12.2 国服图鉴数据与代码
+
+- `scripts/update_wiki.py`：官方零阶占位 bonus（`{noLap, bsp, bv: 0}`，空文本）跳过，其余空文本/异常仍立即失败；重新运行退出 0，官方数据版本 `7a844635bfdb69b50afa30e5`，资源索引 3,161 项、下载新资源 51 个、失败 0。
+- 图鉴计数：共 11,687 条（职业 40 / 技能 297 / 天赋 3,013 / 装备 961 / 道具 1,220 / 卡片 5,472 / 怪物 473 / 关卡 110 / 地图 45 / 宠物 56）；卡片 5,472 条全部带官方效果（简体 4,910 条），装备 58 条静态效果、798 条 12 阶效果、502 条武器类型名称。
+- 中文名称与译注：官方内置繁体名表可用条目继续优先使用，简体由官方转换表生成；带说明记录 2,318 条（装备 902 / 道具 1,057 / 卡片 359，去重后 1,027 条唯一英文说明）中 2,169 条有非官方中文译注（984 条唯一译文文本），其余 149 条新装备/道具暂无译注并回退官方英文原文。
+- 派生数据：`build_local_usage.py` → `players=31 jobs=6 pets=15 equipment=95 items=95 cards=99 skills=66 talents=206`，`local-usage.json` 93,667 字节；`build_gear_lookup.py` → `equipment=95 cards=327 skills=66 bytes=930796 sha256=c1e920f507c38f5eacb6bbb88f4f4cbb202c4cf4c602fef8459718f3f641b089`。
+- 构建：`build_pages.py --relay-base https://guofu-rank-relay.pages.dev` → `BUILD OK version=143edb6f7c ... files=11 wikiFiles=3723 wikiBytes=37773933`，`dist/build.json` builtAt `2027-01-01T16:05:03Z`；图鉴数据在 `data/wiki/` 与 `dist/data/wiki/`（发布记录见 12.5）。
+
+### 12.3 汉斯服图鉴数据与代码
+
+- 官方 bundle 抽取：`bT` 卡片 5,619（4 位基础卡 454，其余为高阶变体，不纳入基础图鉴）；`br` 装备 960；`g` 技能 297；`bj` 怪物 475；`cU` 职业 40；`ca` 关卡 111。效果提取（Playwright）：卡片基础效果 5,619 条、特殊效果 2,627 条（空占位 156 条）、装备静态效果 58 条、装备阶级效果 870 条，提取错误 0。
+- 合并结果（`RORank/app/wiki/wiki-data.json`）：卡片 344→454（+110）、装备 815→960（+145）、技能 246→297（+51）、怪物 439→531（+92，另保留 56 个官方当前 bundle 没有的旧怪）、职业 40→42（+2，另保留 2 个旧 rank3 职业）、关卡 33 维持且更新 33 关的官方波次/怪池/BOSS 数据；官方关卡的其余 78 个新章节/副本关（名称为西语）未纳入基础图鉴列表，避免污染中文列表；旧卡/装备的丰富字段（GS、市场、历史、来源、来源套装等）保留。新记录补齐 `b/src/tg/ca/sl/jn` 等前端所需默认字段；旧 70 张特殊效果卡继续使用 `cocard/cdesc` 其 22 档卡效注入。
+- 前端修复：`RORank/app/wiki/app.js` 支持 `mn[].st` 的 `{id,boss,verified}` 对象结构（怪物筛选/列表/详情不再显示 `[object Object]`）；懒加载 XP 分片改为到达时重新构建 `buildXP()`，修复 XP 页空标题/空表。
+- RORank 本地构建与验证：`_build_wiki2.py` `BUILD OK`（13 个页签、懒加载分片 `it/job/st/pt/mc/xp/bal` 生成、cocard/cdesc 与分片完整性检查通过）；`node --check RORank/app/wiki/app.js` 退出 0；`RORANK_BASE=http://127.0.0.1:8765 python RORank/app/_verify_final.py` → `CHECKS=10 TOTAL_BAD=0`（13 tabs、所有分页 h2 非空、默认页与深链、errors=0）；独立浏览器检查 `HANS_WIKI_CHECK_OK`（cd454 / it960 / sk297 / mn531 / sg33，深链 4013/1118/angelus/alligator/prontera 内容正确；唯一 404 为官方资产 `assets/items/1152_art.png` 缺失）。
+- 本次修改的汉斯文件：`RORank/app/wiki/wiki-data.json`、`RORank/app/wiki/app.js`、`RORank/app/wiki/wiki.html`、`RORank/app/assets/wiki/{it,job,st,pt,mc,xp,bal}.json`。
+
+### 12.4 国服本地 QA
+
+- `python scripts/qa_site.py` → `QA_SITE CHECKS=68 FAILS=0`（日志 `docs/qa/qa-site-2027-01-01-refresh.log`；期望计数/搜索索引/官方效果统计已随新数据更新）。
+- `node --test worker/test/worker.test.mjs` → `WORKER_TESTS PASS=24 FAIL=0`（日志 `docs/qa/worker-test-2027-01-01-refresh.log`）。
+- `python scripts/qa_browser.py --page-url http://127.0.0.1:8000/ --skip-live --skip-real-429` → `BROWSER_QA CHECKS=154 FAILS=0`（日志 `docs/qa/local-browser-2027-01-01-refresh.log`）。
+- `python scripts/qa_live_effects.py --base http://127.0.0.1:8000 --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/local-2027-01-01-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`，请求错误均为 0（日志 `docs/qa/local-effects-2027-01-01-refresh.log`，截图 12 张 `docs/qa/local-2027-01-01-shots/`）。
+- `python scripts/qa_wiki_browser.py --url http://127.0.0.1:8000` → `WIKI_BROWSER CHECKS=265 FAILS=0`（日志 `docs/qa/local-wiki-browser-2027-01-01-refresh.log`；首次 3 项失败为新官方短文案与原长文案断言不一致，已更新断言）。
+- 本地与汉斯服务已停止，临时抓取/对比脚本与备份未进入版本库；本地阶段变更当时未提交/推送，后续发布记录见 12.5。
+
+### 12.5 发布与线上验收（2027-01-02）
+
+- 国服发布：`gh-pages` 经 GitHub API 发布，commit `46d88691d0f7aa3cbb8891d7b00980d92de9ba43`（父 `71a0669beada308ecbc60e24544a86388a27bb7`，tree `3200f57f5721d694a288a0fc3a4037a0e86593da`）；本轮上传 84 个 blob，远端整树校验 3,735 个 blob 无缺失/多余/不匹配。首次尝试因整棵树请求过大返回 422 超时，改为复用未变的 `base_tree` 子树后重试成功。线上 `build.json` 于 `00:49:20`（Asia/Shanghai）匹配版本 `143edb6f7c`（builtAt `2027-01-01T16:05:03Z`，wiki 3,723 files / 37,773,933 B）；线上 `data/wiki/gear-lookup.json` 930,796 B、`meta.json` 1,795 B。
+- 国服线上 QA：`qa_live_effects.py --base https://tihaowei.github.io/guofu-rank --relay https://guofu-rank-relay.pages.dev --out-dir docs/qa/live-2027-01-02-shots` → `LIVE_EFFECTS CHECKS=94 FAILS=0 STATUS=PASS`（0 console/page error、0 坏响应、0 失败请求，日志 `docs/qa/live-effects-2027-01-02-refresh.log`，截图 12 张 `docs/qa/live-2027-01-02-shots/`）。`qa_wiki_browser.py --url https://tihaowei.github.io/guofu-rank` 首跑 265 项 1 失败：`translation.fallback` 中图片 `data/wiki/assets/items/13002.png` 的请求被页面导航中止（`net::ERR_ABORTED`），该线上资产实测返回 200/619 B；重跑 `WIKI_BROWSER CHECKS=265 FAILS=0`，日志 `docs/qa/live-wiki-browser-2027-01-02-refresh2.log`（首跑日志 `...-refresh.log` 保留）。
+- 汉斯服发布：`RORank/app/_prepare_pages.py` 重建 `app/pages` 后，`publish_gh.py --repo ro-rank` 发布 `main` 分支，上传 3 个文件（`wiki.html`、`assets/wiki/it.json`、`assets/wiki/job.json`，其余 2,162 个文件未变）；线上 https://tihaowei.github.io/ro-rank/wiki.html 已含新卡片 4013 且不再显示旧计数 344。线上复核 13 个分页全部渲染：卡片 454 / 装备 960 / 关卡 33 / 怪物 531 / 职业 42 / 技能 297 / 套装 16 / 宠物 44 / 机制 27 / 经验 24 关×6 段 / 合成 5 / 行情 264 / 版本 68；深链 4013、1118、angelus、alligator、prontera 与套装 `#st/st:angel` 正常，无页面异常，仅官方资产 `assets/items/1152_art.png` 404。`_verify_final.py` 在线调用时因每页仅等待 280ms、懒加载分片尚未返回而误报 8 个分页空；等待 6s 后全部正常（本地 `CHECKS=10 TOTAL_BAD=0`）。
+- 本轮未创建本地 git commit：`guofu-rank` 无 `.git`，其 `main` 源码/文档通过 GitHub API 发布；`RORank` 源仓库保持未提交状态，线上产物通过 `publish_gh.py` 发布。

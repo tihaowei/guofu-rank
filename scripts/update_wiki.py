@@ -174,18 +174,35 @@ def load_bundle_tables():
                         return typeof value === 'string' ? value : null;
                     };
                     const errors = [];
+                    const rowsOf = (id, label, bonuses) => {
+                        const rows = [];
+                        if (!Array.isArray(bonuses)) return rows;
+                        bonuses.forEach((bonus, index) => {
+                            const row = textOf(bonus);
+                            if (row) {
+                                rows.push(row);
+                                return;
+                            }
+                            // Zero-rank bonus placeholders in the official bundle
+                            // (for example {noLap: 1, bsp: id, bv: 0}) intentionally
+                            // produce no text and have nothing to display.
+                            if (bonus && bonus.bsp !== undefined) return;
+                            errors.push(label + ' ' + id + ' #' + index);
+                        });
+                        return rows;
+                    };
                     for (const [id, card] of Object.entries(m.bT || {})) {
-                        const rows = (card && Array.isArray(card.bonuses)) ? card.bonuses.map(textOf) : [];
-                        if (!Array.isArray(card && card.bonuses) || !card.bonuses.length) {
+                        if (!card || !Array.isArray(card.bonuses) || !card.bonuses.length) {
                             errors.push('card ' + id + ': no bonuses');
+                            continue;
                         }
-                        rows.forEach((row, index) => { if (!row) errors.push('card ' + id + ' #' + index); });
+                        const rows = rowsOf(id, 'card', card.bonuses);
+                        if (!rows.length) errors.push('card ' + id + ': no text rows');
                         texts.cards[id] = rows;
                     }
                     for (const [id, eq] of Object.entries(m.br || {})) {
                         const bonuses = (eq && Array.isArray(eq.bonuses)) ? eq.bonuses : [];
-                        const rows = bonuses.map(textOf);
-                        rows.forEach((row, index) => { if (!row) errors.push('equipment ' + id + ' bonus #' + index); });
+                        const rows = rowsOf(id, 'equipment', bonuses);
                         if (rows.length) texts.equipment[id] = rows;
                         const tiers = [];
                         let anyTier = false;
@@ -193,9 +210,8 @@ def load_bundle_tables():
                             let tierRows = [];
                             if (typeof m.bs === 'function') {
                                 const value = m.bs(id, tier);
-                                if (Array.isArray(value)) tierRows = value.map(textOf);
+                                if (Array.isArray(value)) tierRows = rowsOf(id, 'equipment tier ' + tier, value);
                             }
-                            tierRows.forEach((row, index) => { if (!row) errors.push('equipment ' + id + ' tier ' + tier + ' #' + index); });
                             if (tierRows.length) anyTier = true;
                             tiers.push(tierRows);
                         }

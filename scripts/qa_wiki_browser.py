@@ -21,11 +21,11 @@ CATEGORIES = [
     ("jobs", "职业", 40),
     ("skills", "技能", 297),
     ("talents", "天赋", 3013),
-    ("equipment", "装备", 846),
-    ("items", "道具", 1137),
-    ("cards", "卡片", 3950),
-    ("monsters", "怪物", 384),
-    ("stages", "关卡", 97),
+    ("equipment", "装备", 961),
+    ("items", "道具", 1220),
+    ("cards", "卡片", 5472),
+    ("monsters", "怪物", 473),
+    ("stages", "关卡", 110),
     ("maps", "地图", 45),
     ("pets", "宠物", 56),
 ]
@@ -441,7 +441,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
             await page.locator(".detail-id").inner_text() == "ID: 5004372"
             and "镶嵌部位" in main and "头饰" in main
             and "官方效果" in main and "+175% 肉类回复量" in main and "+7 HP/秒" in main
-            and "最大 HP +21%" in main and "37.5% 最大 HP 的护盾" in main and "【水漫金山】" in main
+            and "最大 HP +21%" in main and "护盾＋大水 3 倍伤害" in main and "寻宝率 +3%" in main
             and "+50% 肉类回复量" not in main
             and await page.locator(".detail-main-col .effect-list li").count() == 4
             and await page.locator(".raw-details").count() == 1,
@@ -467,7 +467,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
             "effects.card.base_variant",
             await page.locator(".detail-id").inner_text() == "ID: 4372"
             and "+50% 肉类回复量" in main and "+2 HP/秒" in main and "最大 HP +6%" in main
-            and "25% 最大 HP 的护盾" in main
+            and "护盾＋大水 2 倍伤害" in main and "寻宝率 +3%" in main
             and "+175% 肉类回复量" not in main
             and "头饰" in main and img_ok,
             f"image={img_ok} main={main[:420]!r}",
@@ -485,7 +485,7 @@ async def test_equipment_and_card_effects(browser, signals_acc):
             "白素貞卡片" in await page.locator(".detail-title").inner_text()
             and "鑲嵌部位" in main and "頭飾" in main and "官方效果" in main
             and "+50% 肉類回復量" in main and "最大 HP +6%" in main
-            and "【水漫金山】HP 低於 50% 時掀起大水" in main,
+            and "護盾＋大水 2 倍傷害" in main and "尋寶率 +3%" in main,
             main[:380],
         )
         await page.evaluate("() => { location.hash = '#wiki/equipment/13002'; }")
